@@ -7,7 +7,7 @@ class operations:
         raise NotImplementedError("Falta implementar la resta en esta rama.")
         
     def multiply(self, a: float, b: float) -> float:
-        raise NotImplementedError("Falta implementar la multiplicación en esta rama.")
+        return (a * b)
         
     def divide(self, a: float, b: float) -> float:
         raise NotImplementedError("Falta implementar la división en esta rama.")

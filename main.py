@@ -25,7 +25,10 @@ def run():
             num2 = float(input("Ingresa el segundo número: "))
             match option:
                 case "1":
-                   print(f"Resultado de la suma:")    
+                   print(f"Resultado de la suma:")
+                case "3":
+                    res = calc.multiply(num1, num2)
+                    print(f"Resultado de la suma: {res}")    
         except ValueError:
             print("Error: Ingresa solo números.")
 
