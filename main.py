@@ -29,8 +29,13 @@ def run():
                 case "3":
                     res = calc.multiply(num1, num2)
                     print(f"Resultado de la suma: {res}")    
+                case "4":
+                    res = calc.divide(num1, num2)
+                    print(f"Resultado de la división: {res}")
+        except ZeroDivisionError:
+            print("No se puede dividir por cero.")
         except ValueError:
             print("Error: Ingresa solo números.")
 
-if __name__ == "__main__":
+if __name__ == "__main__": 
     run()

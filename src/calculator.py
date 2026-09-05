@@ -9,5 +9,8 @@ class operations:
     def multiply(self, a: float, b: float) -> float:
         return (a * b)
         
-    def divide(self, a: float, b: float) -> float:
-        raise NotImplementedError("Falta implementar la división en esta rama.")
+    def divide(self, a , b):
+        if b == 0:
+            raise ZeroDivisionError("El divisor no puede ser cero.")
+        else:
+            return a / b;
