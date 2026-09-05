@@ -1,7 +1,7 @@
 class operations:
     
     def add(self, a: float, b: float) -> float:
-        raise NotImplementedError("Falta implementar la suma en esta rama.")
+        return (a + b)
         
     def subtract(self, a: float, b: float) -> float:
         raise NotImplementedError("Falta implementar la resta en esta rama.")
