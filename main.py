@@ -27,6 +27,9 @@ def run():
                 case "1":
                    res = calc.add(num1, num2)
                    print(f"Resultado de la suma: {res}")
+                case "2":
+                    res = calc.subtract(num1, num2)
+                    print(f"Resultado de la resta: {res}")
                 case "3":
                     res = calc.multiply(num1, num2)
                     print(f"Resultado de la suma: {res}")    
