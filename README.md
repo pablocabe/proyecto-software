@@ -3,4 +3,4 @@
 - Cabe Pablo
 - Isla Federico
 - Manese Martín
-- Tranquilini Nahuel
+- Tranquillini Nahuel
