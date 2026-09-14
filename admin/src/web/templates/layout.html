@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{% endblock %}</title>
+</head>
+<body>
+    <header>
+        {% block header %}
+            <h1></h1>
+        {% endblock %}
+    </header>
+
+    <nav>
+        {% block nav %}
+            <!-- Menú de navegación -->
+        {% endblock %}
+    </nav>
+
+    <main>
+        {% block content %}
+            <!-- Contenido principal -->
+        {% endblock %}
+    </main>
+
+    <footer>
+        {% block footer %}
+        <p>Derechos Reservados<p>
+        {% endblock %}
+    </footer>
+</body>
+</html>
