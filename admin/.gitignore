@@ -1,0 +1,26 @@
+# Caché de Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Entornos virtuales (Poetry)
+.venv/
+venv/
+env/
+
+# Pytest
+.pytest_cache/
+
+# Flask: config y datos locales (no versionar)
+instance/
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Editor y SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
