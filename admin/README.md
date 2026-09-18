@@ -137,7 +137,7 @@ poetry env info
 Correr la app (desarrollo):
 
 ```bash
-poetry run flask --app src.web:create_app run --debug
+poetry run flask --app web:create_app run --debug
 ```
 
 ---

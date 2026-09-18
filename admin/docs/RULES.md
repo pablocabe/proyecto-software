@@ -78,7 +78,7 @@ No es requisito de la cátedra. Vamos a utilizar Docker **solo para PostgreSQL 1
 Comando de desarrollo de referencia (clase MVC):
 
 ```bash
-poetry run flask --app src.web:create_app run --debug
+poetry run flask --app web:create_app run --debug
 ```
 
 `--debug` solo en desarrollo. Secretos y claves fuera del código (variables de entorno / config local no versionada).
