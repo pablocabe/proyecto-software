@@ -14,6 +14,12 @@ env/
 # Flask: config y datos locales (no versionar)
 instance/
 
+# Flask-Session con backend filesystem: solo ignora la carpeta de
+# archivos de sesión generados en local. No afecta el paquete
+# flask-session ni el código que lo use (poetry add / imports / config).
+flask_session/
+.flask_session/
+
 # Variables de entorno
 .env
 .env.*
