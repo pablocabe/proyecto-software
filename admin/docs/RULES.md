@@ -1,0 +1,332 @@
+# Reglas del equipo — Proyecto de Software 2026
+
+Convenciones para trabajar en grupo en la **Etapa 1** (aplicación privada Flask + Jinja, modelo de datos, API).
+
+> Si agregamos una regla nueva (de clase, práctica o decisión del grupo), la anotamos acá en la sección que corresponda.  
+> El lenguaje del **negocio** (roles, pedidos, cupos, etc.) vive en `[DOMAIN.md](./DOMAIN.md)`.
+
+---
+
+## 📌 Reglas de Merge Request: Uso de "Delete source branch"
+
+Al aceptar un Merge Request (MR) en GitLab, siempre van a ver una casilla de verificación antes de confirmar:
+
+[] Delete source branch when merge request is accepted
+
+Esta opción elimina del servidor (GitLab) la rama desde la cual estás enviando los cambios (la rama de origen) una vez que se completa el merge. Para evitar problemas y mantener el repositorio ordenado, sigamos estas reglas según el caso:
+
+#### 🟢 Cuándo DEJAR TILDADA la opción (Recomendado para Features)
+
+Cuando estés integrando una rama de trabajo temporal (por ejemplo, feature/login, fix/errores-css) hacia development.
+
+Por qué: una vez que la funcionalidad o arreglo ya está en development, la rama de origen ya cumplió su propósito. Borrarla ayuda a mantener el repositorio limpio y evita acumular decenas de ramas sin uso.
+
+#### 🔴 Cuándo DESTILDAR la opción (Ramas Permanentes)
+
+Cuando estés haciendo merge desde una rama de uso continuo que no debe desaparecer.
+
+Ejemplo principal: Cuando hagamos merge de development hacia main.
+
+Por qué: development es nuestra rama base de trabajo diario. Si dejamos la opción tildada, GitLab la borrará y bloquearemos el trabajo de todo el equipo hasta que alguien la restaure manualmente.
+
+Otro caso: Si estás adelantando código de una feature a development pero todavía te falta trabajo y vas a seguir usando esa misma rama.
+
+En resumen: Borramos las ramas "descartables" de feature cuando terminamos, pero protegemos manualmente las ramas estructurales como development destildando la opción.
+
+---
+
+
+
+## 1. Stack y versiones (Etapa 1)
+
+Versiones del **servidor de la cátedra** (entrega se evalúa ahí). Desarrollar alineado a esto:
+
+
+| Componente                  | Versión exigida / de referencia                       | Notas                                                                 |
+| --------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------- |
+| Python                      | **3.14.4**                                            | Fijar en `pyproject.toml` (`python = "3.14.4"` o `~3.14.4`)           |
+| Poetry                      | **2.4.1**                                             | Gestión obligatoria de deps; no `pip install` suelto en el repo       |
+| PostgreSQL                  | **16**                                                | Misma major que el servidor                                           |
+| Servidor web (prod cátedra) | **nginx 1.28.3** (Ubuntu)                             | Solo despliegue de cátedra; en local no hace falta nginx              |
+| Flask                       | versión **fijada** en Poetry                          | Framework de la app privada + API                                     |
+| Jinja2                      | la que traiga / fije el proyecto con Flask            | Motor de plantillas obligatorio (app privada)                         |
+| SQLAlchemy                  | versión **fijada** en Poetry                          | Único acceso a BD (anti SQL injection)                                |
+| Flask-Session               | versión **fijada** en Poetry                          | Sesiones en servidor                                                  |
+| Hash de contraseñas         | bcrypt / Argon2 (u equivalente)                       | Versión fijada en Poetry                                              |
+| Frontend Etapa 2            | Vue.js **3** + `package.json` con versiones definidas | Fuera de alcance de Etapa 1                                           |
+| CSS (opcional)              | Bootstrap / Tailwind                                  | Elegir **uno**; fijar versión. El profe **no recomienda mezclarlos**. |
+
+
+Reglas de dependencias:
+
+- Toda librería Python va en `pyproject.toml` / `poetry.lock` con versión definida.
+- En Etapa 2, lo mismo con `package.json` / lockfile.
+- Antes de sumar una lib “conveniente”, que todo el grupo pueda explicar qué hace; si hay duda, consultar al profesor.
+- **Prohibido** abstraer el login completo (p. ej. Flask-Login).
+- **CSS:** si usamos framework (Bootstrap, Tailwind, etc.), elegir **uno solo**. El profe no recomienda mezclarlos (chocan utilidades/clases y complica el mantenimiento).
+
+
+
+### Docker
+
+No es requisito de la cátedra. Vamos a utilizar Docker **solo para PostgreSQL 16** (`docker compose`), y correr Flask + Poetry en la máquina local.
+
+- **A favor (solo Postgres):** mismo motor/versión para todos, setup rápido, menos “en mi PC anda”.
+- **Flask dentro de Docker:** opcional; complica el día a día (debug, hot-reload, Poetry) sin beneficio claro en Etapa 1.
+- Más adelante sí lo implementamos, por ahora no.
+
+Comando de desarrollo de referencia (clase MVC):
+
+```bash
+poetry run flask --app src.web:create_app run --debug
+```
+
+`--debug` solo en desarrollo. Secretos y claves fuera del código (variables de entorno / config local no versionada).
+
+---
+
+
+
+## 2. Arquitectura MVC (mapa de la cátedra)
+
+Flask **no** impone MVC; lo usamos para separar responsabilidades.
+
+
+| Responsabilidad   | Dónde vive                   | Qué hace / qué no hace                                                                                |
+| ----------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Controlador**   | `src/web/controllers/`       | Interpreta HTTP, llama al modelo/core, elige template o JSON. No concentra toda la lógica de negocio. |
+| **Modelo / core** | `src/core/`                  | Datos, reglas de dominio, persistencia. No conoce `request` ni genera HTML.                           |
+| **Vista**         | `src/web/templates/` (Jinja) | Presenta datos. No ejecuta SQL ni decide permisos de negocio.                                         |
+
+
+
+
+### Atención con los nombres (teoría)
+
+- Flask llama **view function** a la función asociada a una ruta.
+- En el mapa MVC de la materia, esa función es principalmente el **controlador**.
+- Jinja produce la presentación: eso es la **vista**.
+- **No confundir el nombre de la API del framework con la responsabilidad del código.**
+
+
+
+### Criterio mental (sin sumar capas extra)
+
+No adoptamos Clean Architecture formal. Como chequeo rápido al ubicar una regla de negocio:
+
+> ¿Puedo probar esta regla sin levantar Flask ni la base de datos?
+
+Si la respuesta es sí, la regla está bien separada del framework. Lectura opcional: [Clean Architecture — Santiago Roldán](https://medium.com/@_sroldan/clean-architecture-la-forma-de-crear-c%C3%B3digo-limpio-testable-y-escalable-9af26ccf2028).
+
+Estructura de referencia (clase MVC):
+
+```text
+proyecto/
+├── src/
+│   ├── __init__.py
+│   ├── core/                 # modelo / reglas / operaciones
+│   │   └── ...
+│   └── web/
+│       ├── __init__.py       # Application Factory: create_app()
+│       ├── controllers/      # Blueprints = controladores
+│       ├── templates/
+│       └── static/
+└── pyproject.toml
+```
+
+- Usar **Application Factory** (`create_app`) y **Blueprints** por módulo.
+- Templates heredan de un `layout.html` con `{% extends %}` / `{% block %}`.
+- Enlaces con `url_for('blueprint.endpoint')`, no rutas hardcodeadas al disco.
+
+
+
+### Escape de datos en templates (Jinja)
+
+```html
+<p>{{ observacion }}</p>
+```
+
+- En templates HTML de Flask, Jinja **escapa solo** los valores (`<`, `>`, etc.).
+- **No** usar `|safe` en contenido aportado por usuarios para “arreglar cómo se ve”.
+- El escape **no reemplaza** permisos, CSRF ni otras defensas.
+
+---
+
+
+
+## 3. Estilo de código Python
+
+Seguimos **PEP 8** como base.
+
+
+| Tema                                  | Convención                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------- |
+| Indentación (Python)                  | **4 espacios** en el archivo (PEP 8). Ver nota abajo.                           |
+| Indentación (HTML/CSS/JS / templates) | **2 espacios**. Ver nota abajo.                                                 |
+| Longitud de línea                     | Preferir ≤ 88–100 caracteres (Black/Ruff si los agregamos)                      |
+| Archivos / módulos                    | `snake_case.py`                                                                 |
+| Funciones y variables                 | `snake_case`                                                                    |
+| Clases                                | `PascalCase`                                                                    |
+| Constantes                            | `UPPER_SNAKE_CASE`                                                              |
+| Privado “interno”                     | prefijo `_nombre`                                                               |
+| Strings                               | comillas consistentes en el archivo; preferir `"` salvo que sea más legible `'` |
+| Imports                               | estándar → terceros → locales; ordenados; evitar `*`                            |
+| Type hints                            | Recomendados en funciones públicas de `core` y firmas de API                    |
+
+
+
+
+### Indentación: Tab en el teclado
+
+**Se debe utilizar la tecla Tab.**
+
+
+| Forma de trabajar                                          | ¿OK?                                                                             |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Apretás **Tab** y el editor inserta espacios (“soft tabs”) | ✅ Así hay que trabajar                                                           |
+| Apretás Space varias veces                                 | ✅ Válido, pero más incómodo y propenso a errores VALEEEEEEEEEEEENNNNNN!!!!!!! xd |
+
+
+La regla del equipo está en el `.editorconfig` de la raíz del repo (`code/`):
+
+- **Python** (y el resto por defecto): `indent_size = 4`
+- **HTML, CSS, JS** (templates Jinja y front): `indent_size = 2`
+- También 2 espacios en `md`, `yml`/`yaml` y `json`
+
+**Obligatorio en Cursor / VS Code:** instalar la extensión **[EditorConfig for VS Code](https://marketplace.visualstudio.com/items?itemName=EditorConfig.EditorConfig)** (`EditorConfig.EditorConfig`). Sin esa extensión el archivo no se aplica solo.
+
+No usamos `.vscode/settings.json` para esto: alcanza con EditorConfig y las reglas funcionan aunque alguien abra `admin/` o `code/` como carpeta de trabajo.
+
+### Nombres en código vs. UI
+
+- **Código, rutas, blueprints, permisos, tablas, columnas, JSON de API:** inglés o identificadores técnicos en minúsculas (`snake_case` / `kebab` en URLs si aplica).
+- **Textos visibles al usuario (templates, mensajes flash, errores de formulario):** español.
+- **Commits:** ver sección 5.
+- **Comentarios y docstrings:** español, breves, solo cuando aportan contexto.
+
+Permisos (requisito del enunciado): patrón `modulo_accion`, ej. `user_index`, `user_new`, `user_update`.
+
+---
+
+
+
+## 4. Organización de ramas (Git / GitLab)
+
+- Rama principal (estable): `main` 
+- Rama de desarrollo: `development`
+- Trabajo diario en ramas cortas: `feat/…`, `fix/…`, `docs/…`, `chore/…`.
+- Un Merge Request por cambio revisable; evitar commits gigantes “de todo el módulo”.
+- No pushear secretos (`.env`, contraseñas, dumps con datos reales).
+
+---
+
+
+
+## 5. Mensajes de commit — Conventional Commits
+
+Especificación: [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).
+
+### Formato
+
+```text
+<type obligatorio en ingles>[alcance opcional en ingles]: <descripción obligatoria en español>
+
+[cuerpo opcional en español]
+
+[footer opcional en español]
+```
+
+
+
+### Regla del grupo
+
+
+| Parte                                    | Idioma      | Ejemplo                                |
+| ---------------------------------------- | ----------- | -------------------------------------- |
+| `type` (y `scope/alcance` si hay)        | **inglés**  | `feat`, `fix`, `docs`                  |
+| Descripción, cuerpo y footers narrativos | **español** | `agregar listado paginado de usuarios` |
+
+
+
+
+### Types que usamos
+
+
+| Type       | Cuándo                                                                         |
+| ---------- | ------------------------------------------------------------------------------ |
+| `feat`     | Nueva funcionalidad                                                            |
+| `fix`      | Corrección de bug                                                              |
+| `docs`     | Solo documentación                                                             |
+| `style`    | Formato (sin cambio de lógica)                                                 |
+| `refactor` | Cambio interno sin feat/fix. La funcionalidad se mantiene pero se refactorizó. |
+| `test`     | Tests                                                                          |
+| `chore`    | Mantenimiento (deps, config, ignore)                                           |
+| `ci`       | Pipeline / CI                                                                  |
+| `perf`     | Mejoras de rendimiento                                                         |
+
+
+Breaking change: `!` después del type/scope, o footer `BREAKING CHANGE: …`.
+
+### Ejemplos correctos
+
+```text
+feat(users): agregar CRUD de usuarios para el administrador
+
+fix(auth): impedir login de usuarios bloqueados
+
+docs: aclarar convención MVC de view function vs controlador
+
+chore(poetry): agregar dependencia Flask-Session
+```
+
+
+
+### Ejemplos incorrectos
+
+```text
+feat: Add user CRUD          # descripción en inglés
+Added users module           # sin type
+FEAT(users): algo            # type en mayúsculas (evitar)
+```
+
+---
+
+
+
+## 6. Reglas de producto que afectan el código (Etapa 1)
+
+Resumen operativo; el glosario completo está en `DOMAIN.md`.
+
+1. Validar en **cliente y servidor**; el servidor es la fuente de verdad.
+2. Contraseñas: hash seguro; nunca en listados, logs ni respuestas de API.
+3. Soft-delete / desactivar cuando haya historial (usuarios, sectores, personal); no borrar si hay operaciones asociadas.
+4. Listados: paginación en servidor (máx. 25 por página, o el valor de configuración del sistema).
+5. Login de la app privada: obligatorio; sin Flask-Login.
+6. Roles y permisos pueden sembrarse por migración/seed; no hace falta UI de ABM de permisos en esta etapa.
+7. **Usuario** ≠ **Personal** (ver dominio): no mezclar tablas ni conceptos.
+
+---
+
+
+
+## 7. Cómo sumar reglas nuevas
+
+Cuando salga algo en una clase de teoría/práctica:
+
+1. Anotar en la sección correcta de este archivo (o en `DOMAIN.md` si es del negocio).
+2. Incluir un ejemplo ✅ / ❌ si evita confusiones.
+3. Avisar al grupo en el canal del equipo.
+
+---
+
+
+
+## 8. Checklist rápido antes de un MR
+
+- [ ] Poetry actualizado (`poetry.lock` coherente)
+- [ ] PEP 8 / indentación 4 espacios
+- [ ] Lógica de negocio fuera del controlador cuando corresponda
+- [ ] Templates sin SQL ni reglas de autorización “de verdad”
+- [ ] Textos de UI en español; identificadores técnicos consistentes
+- [ ] Commit(s) con Conventional Commits (type EN + descripción ES)
+- [ ] Sin secretos ni datos sensibles
