@@ -1,9 +1,14 @@
-
 from flask import Flask
 from flask import render_template
 from web.handlers.error import not_found, unauthorized, forbidden, internal_server_error, bad_request
-def create_app(env="development", static_folder=""):
-    app = Flask(__name__)
+from .config import config
+
+# env es para definir si el entorno es de desarrollo, testing o producción
+# static_folder es para definir la carpeta de archivos estáticos
+def create_app(env="development", static_folder="../../static"):
+    app = Flask(__name__, static_folder=static_folder)
+
+    app.config.from_object(config[env])
 
     @app.route('/')
     def home():
