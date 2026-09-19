@@ -161,8 +161,7 @@ Seguimos **PEP 8** como base.
 
 | Tema                                  | Convención                                                                      |
 | ------------------------------------- | ------------------------------------------------------------------------------- |
-| Indentación (Python)                  | **4 espacios** en el archivo (PEP 8). Ver nota abajo.                           |
-| Indentación (HTML/CSS/JS / templates) | **2 espacios**. Ver nota abajo.                                                 |
+| Indentación                           | **4 espacios** en todos los archivos (Python, HTML, CSS, JS, etc.). Ver nota abajo. |
 | Longitud de línea                     | Preferir ≤ 88–100 caracteres (Black/Ruff si los agregamos)                      |
 | Archivos / módulos                    | `snake_case.py`                                                                 |
 | Funciones y variables                 | `snake_case`                                                                    |
@@ -189,9 +188,7 @@ Seguimos **PEP 8** como base.
 
 La regla del equipo está en el `.editorconfig` de la raíz del repo (`code/`):
 
-- **Python** (y el resto por defecto): `indent_size = 4`
-- **HTML, CSS, JS** (templates Jinja y front): `indent_size = 2`
-- También 2 espacios en `md`, `yml`/`yaml` y `json`
+- **Todos los archivos:** `indent_style = space` e `indent_size = 4` (Python, HTML, CSS, JS, templates, etc.)
 
 **Obligatorio en Cursor / VS Code:** instalar la extensión **[EditorConfig for VS Code](https://marketplace.visualstudio.com/items?itemName=EditorConfig.EditorConfig)** (`EditorConfig.EditorConfig`). Sin esa extensión el archivo no se aplica solo.
 
