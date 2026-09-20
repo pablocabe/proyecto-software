@@ -42,19 +42,19 @@ En resumen: Borramos las ramas "descartables" de feature cuando terminamos, pero
 Versiones del **servidor de la cátedra** (entrega se evalúa ahí). Desarrollar alineado a esto:
 
 
-| Componente                  | Versión exigida / de referencia                       | Notas                                                                 |
-| --------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------- |
-| Python                      | **3.14.4**                                            | Fijar en `pyproject.toml` (`python = "3.14.4"` o `~3.14.4`)           |
-| Poetry                      | **2.4.1**                                             | Gestión obligatoria de deps; no `pip install` suelto en el repo       |
-| PostgreSQL                  | **16**                                                | Misma major que el servidor                                           |
-| Servidor web (prod cátedra) | **nginx 1.28.3** (Ubuntu)                             | Solo despliegue de cátedra; en local no hace falta nginx              |
-| Flask                       | versión **fijada** en Poetry                          | Framework de la app privada + API                                     |
-| Jinja2                      | la que traiga / fije el proyecto con Flask            | Motor de plantillas obligatorio (app privada)                         |
-| SQLAlchemy                  | versión **fijada** en Poetry                          | Único acceso a BD (anti SQL injection)                                |
-| Flask-Session               | versión **fijada** en Poetry                          | Sesiones en servidor                                                  |
-| Hash de contraseñas         | bcrypt / Argon2 (u equivalente)                       | Versión fijada en Poetry                                              |
-| Frontend Etapa 2            | Vue.js **3** + `package.json` con versiones definidas | Fuera de alcance de Etapa 1                                           |
-| CSS (opcional)              | Bootstrap / Tailwind                                  | Elegir **uno**; fijar versión. El profe **no recomienda mezclarlos**. |
+| Componente                  | Versión exigida / de referencia                       | Notas                                                                      |
+| --------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------- |
+| Python                      | **3.14.4**                                            | Fijar en `pyproject.toml` (`python = "3.14.4"` o `~3.14.4`)                |
+| Poetry                      | **2.4.1**                                             | Gestión obligatoria de deps; no `pip install` suelto en el repo            |
+| PostgreSQL                  | **16**                                                | Misma major que el servidor                                                |
+| Servidor web (prod cátedra) | **nginx 1.28.3** (Ubuntu)                             | Solo despliegue de cátedra; en local no hace falta nginx                   |
+| Flask                       | versión **fijada** en Poetry                          | Framework de la app privada + API                                          |
+| Jinja2                      | la que traiga / fije el proyecto con Flask            | Motor de plantillas obligatorio (app privada)                              |
+| SQLAlchemy                  | versión **fijada** en Poetry                          | Único acceso a BD (anti SQL injection)                                     |
+| Flask-Session               | versión **fijada** en Poetry                          | Sesiones en servidor                                                       |
+| Hash de contraseñas         | bcrypt / Argon2 (u equivalente)                       | Versión fijada en Poetry                                                   |
+| Frontend Etapa 2            | Vue.js **3** + `package.json` con versiones definidas | Fuera de alcance de Etapa 1                                                |
+| CSS                         | **Bootstrap 5.3.8** (vendor local)                    | Un solo framework como recomendó el profe. Ver `[LAYOUT.md](./LAYOUT.md)`. |
 
 
 Reglas de dependencias:
@@ -63,17 +63,14 @@ Reglas de dependencias:
 - En Etapa 2, lo mismo con `package.json` / lockfile.
 - Antes de sumar una lib “conveniente”, que todo el grupo pueda explicar qué hace; si hay duda, consultar al profesor.
 - **Prohibido** abstraer el login completo (p. ej. Flask-Login).
-- **CSS:** si usamos framework (Bootstrap, Tailwind, etc.), elegir **uno solo**. El profe no recomienda mezclarlos (chocan utilidades/clases y complica el mantenimiento).
-
-
+- **CSS:** usamos **Bootstrap 5.3.8** vendoreado en `admin/static/vendor/bootstrap-5.3.8/` (sin CDN). No mezclar con Tailwind. Con respecto a la paleta de colores, tipografías self-host y `data-theme`: `[LAYOUT.md](./LAYOUT.md)`.
 
 ### Docker
 
 No es requisito de la cátedra. Vamos a utilizar Docker **solo para PostgreSQL 16** (`docker compose`), y correr Flask + Poetry en la máquina local.
 
-- **A favor (solo Postgres):** mismo motor/versión para todos, setup rápido, menos “en mi PC anda”.
-- **Flask dentro de Docker:** opcional; complica el día a día (debug, hot-reload, Poetry) sin beneficio claro en Etapa 1.
-- Más adelante sí lo implementamos, por ahora no.
+- **A favor (solo Postgres):** mismo motor/versión para todos, setup rápido, menos “en mi PC anda”. Más adelante sí lo implementamos, por ahora no.
+- **Flask dentro de Docker:** complica el día a día (debug, hot-reload, Poetry) sin beneficio claro en Etapa 1.
 
 Comando de desarrollo de referencia (clase MVC):
 
@@ -84,8 +81,6 @@ poetry run flask --app web:create_app run --debug
 `--debug` solo en desarrollo. Secretos y claves fuera del código (variables de entorno / config local no versionada).
 
 ---
-
-
 
 ## 2. Arquitectura MVC (mapa de la cátedra)
 
@@ -136,6 +131,7 @@ proyecto/
 
 - Usar **Application Factory** (`create_app`) y **Blueprints** por módulo.
 - Templates heredan de un `layout.html` con `{% extends %}` / `{% block %}`.
+- Decisiones de la cáscara (nav, flashes, bloques): `[LAYOUT.md](./LAYOUT.md)`.
 - Enlaces con `url_for('blueprint.endpoint')`, no rutas hardcodeadas al disco.
 
 
@@ -156,21 +152,21 @@ proyecto/
 
 ## 3. Estilo de código Python
 
-Seguimos **PEP 8** como base.
+Seguimos **PEP 8** como base. Podemos aplicar docstrings en el código.
 
 
-| Tema                                  | Convención                                                                      |
-| ------------------------------------- | ------------------------------------------------------------------------------- |
-| Indentación                           | **4 espacios** en todos los archivos (Python, HTML, CSS, JS, etc.). Ver nota abajo. |
-| Longitud de línea                     | Preferir ≤ 88–100 caracteres (Black/Ruff si los agregamos)                      |
-| Archivos / módulos                    | `snake_case.py`                                                                 |
-| Funciones y variables                 | `snake_case`                                                                    |
-| Clases                                | `PascalCase`                                                                    |
-| Constantes                            | `UPPER_SNAKE_CASE`                                                              |
-| Privado “interno”                     | prefijo `_nombre`                                                               |
-| Strings                               | comillas consistentes en el archivo; preferir `"` salvo que sea más legible `'` |
-| Imports                               | estándar → terceros → locales; ordenados; evitar `*`                            |
-| Type hints                            | Recomendados en funciones públicas de `core` y firmas de API                    |
+| Tema                  | Convención                                                                          |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| Indentación           | **4 espacios** en todos los archivos (Python, HTML, CSS, JS, etc.). Ver nota abajo. |
+| Longitud de línea     | Preferir ≤ 88–100 caracteres                                                        |
+| Archivos / módulos    | `snake_case.py`                                                                     |
+| Funciones y variables | `snake_case`                                                                        |
+| Clases                | `PascalCase`                                                                        |
+| Constantes            | `UPPER_SNAKE_CASE`                                                                  |
+| Privado “interno”     | prefijo `_nombre`                                                                   |
+| Strings               | comillas consistentes en el archivo; preferir `"` salvo que sea más legible `'`     |
+| Imports               | estándar → terceros → locales; ordenados; evitar `*`                                |
+| Type hints            | Recomendados en funciones públicas de `core` y firmas de API                        |
 
 
 
@@ -190,7 +186,7 @@ La regla del equipo está en el `.editorconfig` de la raíz del repo (`code/`):
 
 - **Todos los archivos:** `indent_style = space` e `indent_size = 4` (Python, HTML, CSS, JS, templates, etc.)
 
-**Obligatorio en Cursor / VS Code:** instalar la extensión **[EditorConfig for VS Code](https://marketplace.visualstudio.com/items?itemName=EditorConfig.EditorConfig)** (`EditorConfig.EditorConfig`). Sin esa extensión el archivo no se aplica solo.
+**Obligatorio en Cursor / VS Code:** instalar la extensión **EditorConfig**. Sin esa extensión el archivo no se aplica solo.
 
 No usamos `.vscode/settings.json` para esto: alcanza con EditorConfig y las reglas funcionan aunque alguien abra `admin/` o `code/` como carpeta de trabajo.
 
