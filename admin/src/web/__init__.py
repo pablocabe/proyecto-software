@@ -1,6 +1,6 @@
 from flask import Flask
 from flask import render_template
-from web.handlers.error import not_found, unauthorized, forbidden, internal_server_error, bad_request
+from .handlers.error import not_found, unauthorized, forbidden, internal_server_error, bad_request
 from .config import config
 from core import database
 
@@ -10,6 +10,17 @@ def create_app(env="development", static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
 
     app.config.from_object(config[env])
+    print(f"Configuración cargada: {env}")
+
+    # Más adelante podemos sacar el print de la configuración
+    engines = app.config.get('SQLALCHEMY_ENGINES') or {}
+    if not engines.get('default'):
+        raise RuntimeError(
+            f"Falta la URL de la base de datos para el entorno '{env}'. "
+            "En producción definí la variable de entorno DATABASE_URL."
+        )
+
+    database.init_app(app)
 
     @app.route('/')
     def home():
