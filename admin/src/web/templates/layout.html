@@ -1,35 +1,113 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="light" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}{% endblock %}</title>
-
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <title>{% block title %}Administración{% endblock %} · Alimentación</title>
+    <script>
+        (function () {
+            try {
+                var theme = localStorage.getItem("admin-theme");
+                if (theme !== "dark" && theme !== "light") {
+                    theme = "light";
+                }
+                document.documentElement.setAttribute("data-theme", theme);
+                document.documentElement.setAttribute("data-bs-theme", theme);
+            } catch (error) {
+                document.documentElement.setAttribute("data-theme", "light");
+                document.documentElement.setAttribute("data-bs-theme", "light");
+            }
+        })();
+    </script>
+    {# Primero Bootstrap, después styles.css.
+    Así nuestros estilos pisan lo del framework cuando hace falta (colores, sidebar).
+    Al revés Bootstrap nos podría pisar. #}
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-5.3.8/css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
 <body>
-    <header>
-        {% block header %}
-            <h1></h1>
-        {% endblock %}
-    </header>
+    <div class="app">
+        <header class="topbar">
+            <a class="brand" href="{{ url_for('home') }}">
+                <span class="brand-name">Alimentación</span>
+                <span class="brand-tag">Administración</span>
+            </a>
 
-    <nav>
-        {% block nav %}
-            <!-- Menú de navegación -->
-        {% endblock %}
-    </nav>
+            <div class="account">
+                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Cambiar tema claro u oscuro">
+                    <span class="theme-label-light">Oscuro</span>
+                    <span class="theme-label-dark">Claro</span>
+                </button>
 
-    <main>
-        {% block content %}
-            <!-- Contenido principal -->
-        {% endblock %}
-    </main>
+                <p class="account-user mb-0">
+                    {% if session.get('user_name') %}
+                        {{ session.get('user_name') }}
+                    {% else %}
+                        Sesión no iniciada
+                    {% endif %}
+                </p>
 
-    <footer>
-        {% block footer %}
-        <p>Derechos Reservados<p>
-        {% endblock %}
-    </footer>
+                <nav class="account-menu" aria-label="Cuenta">
+                    <a class="link-secondary" href="#">Ver perfil</a>
+                    <a class="link-secondary" href="#">Cerrar sesión</a>
+                </nav>
+            </div>
+        </header>
+
+        <div class="shell">
+            <nav class="sidenav" aria-label="Módulos">
+                <ul class="nav flex-column">
+                    <li class="nav-item">
+                        <a class="nav-link{% if request.endpoint == 'home' %} active{% endif %}"
+                           href="{{ url_for('home') }}">
+                            Inicio
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link is-unavailable" href="#">Usuarios</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link is-unavailable" href="#">Sectores</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link is-unavailable" href="#">Personal</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link is-unavailable" href="#">Tipos de menú</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link is-unavailable" href="#">Ajustes</a>
+                    </li>
+                </ul>
+            </nav>
+
+            <div class="workspace">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            {# flash() acepta cualquier categoría; Bootstrap usa alert-danger (no alert-error).
+                            Permitimos "error" y "danger" para el mismo estilo. #}
+                            {% set bootstrap_category = "danger" if category in ["error", "danger"] else category %}
+                            <div class="alert alert-{{ bootstrap_category }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <main class="content-panel">
+                    {% block content %}{% endblock %}
+                </main>
+            </div>
+        </div>
+
+        <footer class="site-footer">
+            <p>Servicio de Alimentación y Dietética · Hospital Sor María Ludovica</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='vendor/bootstrap-5.3.8/js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </body>
 </html>

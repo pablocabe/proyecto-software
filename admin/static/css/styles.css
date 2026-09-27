@@ -1,0 +1,336 @@
+/* Fuentes self-host (latin 400/600/700) */
+
+@font-face {
+    font-family: "Outfit";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/outfit/outfit-latin-400.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Outfit";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../fonts/outfit/outfit-latin-600.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Outfit";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../fonts/outfit/outfit-latin-700.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Source Sans 3";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/source-sans-3/source-sans-3-latin-400.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Source Sans 3";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../fonts/source-sans-3/source-sans-3-latin-600.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Source Sans 3";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../fonts/source-sans-3/source-sans-3-latin-700.woff2") format("woff2");
+}
+
+/*
+  Tokens de tema:
+  - fondos neutros fríos
+  - un solo acento de marca (#37003C / lavanda en oscuro)
+  - sidebar y footer NO son un bloque oscuro aparte: siguen --bg / --surface
+*/
+
+:root,
+[data-theme="light"] {
+    --bg: #f4f3f5;
+    --surface: #ffffff;
+    --fg: #140f16;
+    --fg-muted: #5c5663;
+    --border: #ddd8e0;
+    --accent: #37003c;
+    --accent-hover: #4d1a55;
+    --accent-muted: color-mix(in srgb, #37003c 12%, white);
+    --on-accent: #ffffff;
+    --danger: #b42318;
+
+    --bs-primary: #37003c;
+    --bs-primary-rgb: 55, 0, 60;
+    --bs-danger: #b42318;
+    --bs-danger-rgb: 180, 35, 24;
+    --bs-body-bg: #f4f3f5;
+    --bs-body-color: #140f16;
+    --bs-border-color: #ddd8e0;
+    --bs-secondary-color: #5c5663;
+    --bs-link-color: #37003c;
+    --bs-link-hover-color: #4d1a55;
+    --bs-font-sans-serif: "Source Sans 3", system-ui, sans-serif;
+}
+
+[data-theme="dark"] {
+    --bg: #0f0b12;
+    --surface: #1a151f;
+    --fg: #f0ebf2;
+    --fg-muted: #a39baa;
+    --border: #2e2835;
+    --accent: #c4a0d8;
+    --accent-hover: #d4b8e4;
+    --accent-muted: color-mix(in srgb, #c4a0d8 15%, transparent);
+    --on-accent: #0f0b12;
+    --danger: #f04438;
+
+    --bs-primary: #c4a0d8;
+    --bs-primary-rgb: 196, 160, 216;
+    --bs-danger: #f04438;
+    --bs-danger-rgb: 240, 68, 56;
+    --bs-body-bg: #0f0b12;
+    --bs-body-color: #f0ebf2;
+    --bs-border-color: #2e2835;
+    --bs-secondary-color: #a39baa;
+    --bs-link-color: #c4a0d8;
+    --bs-link-hover-color: #d4b8e4;
+    --bs-font-sans-serif: "Source Sans 3", system-ui, sans-serif;
+}
+
+body {
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: "Source Sans 3", system-ui, sans-serif;
+    min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+.brand-name {
+    font-family: "Outfit", system-ui, sans-serif;
+}
+
+.app {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1.25rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.brand {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+    color: var(--fg);
+}
+
+.brand:hover,
+.brand:focus {
+    color: var(--fg);
+}
+
+.brand-name {
+    font-weight: 700;
+    font-size: 1.15rem;
+    line-height: 1.2;
+}
+
+.brand-tag {
+    font-size: 0.8rem;
+    color: var(--fg-muted);
+}
+
+.account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem 1rem;
+}
+
+.account-user {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--fg-muted);
+}
+
+.account-menu {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.account-menu a {
+    color: var(--fg-muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+.account-menu a:hover,
+.account-menu a:focus {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.theme-toggle {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--fg);
+    border-radius: 0.5rem;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.theme-toggle .theme-label-dark {
+    display: none;
+}
+
+[data-theme="dark"] .theme-toggle .theme-label-light {
+    display: none;
+}
+
+[data-theme="dark"] .theme-toggle .theme-label-dark {
+    display: inline;
+}
+
+.shell {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    background: var(--bg);
+}
+
+.sidenav {
+    width: 240px;
+    flex-shrink: 0;
+    background: var(--bg);
+    border-right: 1px solid var(--border);
+    padding: 1rem 0.75rem;
+}
+
+.sidenav .nav {
+    gap: 0.25rem;
+}
+
+.sidenav .nav-link {
+    color: var(--fg);
+    border-radius: 0.5rem;
+    padding: 0.55rem 0.85rem;
+}
+
+.sidenav .nav-link:hover,
+.sidenav .nav-link:focus {
+    color: var(--fg);
+    background: var(--accent-muted);
+}
+
+.sidenav .nav-link.active {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+}
+
+.sidenav .nav-link.active:hover,
+.sidenav .nav-link.active:focus {
+    background: var(--accent-hover);
+    color: var(--on-accent);
+}
+
+.sidenav .nav-link.is-unavailable {
+    color: var(--fg-muted);
+}
+
+.workspace {
+    flex: 1;
+    min-width: 0;
+    padding: 1.5rem;
+    background: var(--bg);
+}
+
+.content-panel {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+}
+
+.site-footer {
+    background: var(--surface);
+    color: var(--fg-muted);
+    border-top: 1px solid var(--border);
+    text-align: center;
+    padding: 0.85rem 1rem;
+    font-size: 0.85rem;
+}
+
+.site-footer p {
+    margin: 0;
+}
+
+.error-code {
+    display: block;
+    font-family: "Outfit", system-ui, sans-serif;
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--fg-muted);
+}
+
+@media (max-width: 767.98px) {
+    .shell {
+        flex-direction: column;
+    }
+
+    .sidenav {
+        width: 100%;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+        padding: 0.5rem;
+    }
+
+    .sidenav .nav {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 0.25rem;
+    }
+
+    .sidenav .nav-link {
+        white-space: nowrap;
+    }
+
+    .workspace {
+        padding: 1rem;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 1024px) {
+    .sidenav {
+        width: 200px;
+    }
+}
