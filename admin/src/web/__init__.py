@@ -20,7 +20,10 @@ def create_app(env="development", static_folder="../../static"):
             "En producción definí la variable de entorno DATABASE_URL."
         )
 
+    # Cada vez que se levanta el servidor se crean las tablas que falten
     database.init_app(app)
+    with app.app_context():
+        database.create_tables()
 
     @app.route('/')
     def home():

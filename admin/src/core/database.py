@@ -14,6 +14,11 @@ class BaseModel(DeclarativeBase):
 
     __abstract__ = True
 
+def create_tables():
+    # from models import modelo específico
+
+    BaseModel.metadata.create_all(db.engine)
+
 def reset_db():
     #Usar solo cuando se quiere resetear la base de datos
     BaseModel.metadata.drop_all(db.engine)
