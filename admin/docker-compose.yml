@@ -4,6 +4,9 @@ services:
   db:
     image: postgres:16
     environment:
+      # Hora de Argentina (UTC-3) al mostrar fechas.
+      # Con timestamptz Postgres igual guarda el instante en UTC.
+      TZ: America/Argentina/Buenos_Aires
       POSTGRES_USER: ${DB_USER:-admin}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-admin}
       POSTGRES_DB: ${DB_NAME:-ludovica}
