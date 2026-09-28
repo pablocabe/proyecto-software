@@ -27,6 +27,7 @@ class User(BaseModel):
 
     role: Mapped["Role"] = relationship(back_populates="users")
     sector: Mapped["Sector | None"] = relationship(back_populates="chiefs_of_sector")
+    personnel: Mapped["Personnel | None"] = relationship(back_populates="user", uselist=False)
 
     #__repr__ es el método que usa Python para mostrar el objeto cuando
     # se imprime en la consola, en el shell de Flask o en un log.

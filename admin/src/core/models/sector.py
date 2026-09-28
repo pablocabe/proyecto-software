@@ -18,6 +18,8 @@ class Sector(BaseModel):
 
     # chiefs_of_sector es una relación de uno a muchos (list) con la tabla users porque un sector puede tener muchos jefes
     chiefs_of_sector: Mapped[list["User"]] = relationship(back_populates="sector")
+    # personnel es la relación uno a muchos con la tabla personnel (personal asignado a este sector)
+    personnel: Mapped[list["Personnel"]] = relationship(back_populates="sector")
 
     def __repr__(self) -> str:
         return f"<Sector ID: {self.id}, Name: {self.name}>"
