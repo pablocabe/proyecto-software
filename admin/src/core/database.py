@@ -17,6 +17,9 @@ def create_tables():
     print("Creating database tables...")
     # importamos todos los modelos de la carpeta models
     # consultarle al profe si es una mala práctica importar los modelos acá
+    from core.models import MenuType  # pyright: ignore[reportUnusedImport]
+    from core.models import Personnel  # pyright: ignore[reportUnusedImport]
+    from core.models import PersonnelType  # pyright: ignore[reportUnusedImport]
     from core.models import Role  # pyright: ignore[reportUnusedImport]
     from core.models import Sector  # pyright: ignore[reportUnusedImport]
     from core.models import User  # pyright: ignore[reportUnusedImport]
@@ -25,6 +28,9 @@ def create_tables():
 # Utilizar solo cuando se quiere resetear la base de datos
 def reset_db():
     print("Resetting database...")
+    from core.models import MenuType  # pyright: ignore[reportUnusedImport]
+    from core.models import Personnel  # pyright: ignore[reportUnusedImport]
+    from core.models import PersonnelType  # pyright: ignore[reportUnusedImport]
     from core.models import Role  # pyright: ignore[reportUnusedImport]
     from core.models import Sector  # pyright: ignore[reportUnusedImport]
     from core.models import User  # pyright: ignore[reportUnusedImport]
