@@ -23,6 +23,8 @@ def create_tables():
     from core.models import Role  # pyright: ignore[reportUnusedImport]
     from core.models import Sector  # pyright: ignore[reportUnusedImport]
     from core.models import User  # pyright: ignore[reportUnusedImport]
+    from core.models import MealType  # pyright: ignore[reportUnusedImport]
+    from core.models import Quota  # pyright: ignore[reportUnusedImport]
     BaseModel.metadata.create_all(db.engine)
 
 # Utilizar solo cuando se quiere resetear la base de datos
@@ -34,5 +36,7 @@ def reset_db():
     from core.models import Role  # pyright: ignore[reportUnusedImport]
     from core.models import Sector  # pyright: ignore[reportUnusedImport]
     from core.models import User  # pyright: ignore[reportUnusedImport]
+    from core.models import MealType  # pyright: ignore[reportUnusedImport]
+    from core.models import Quota  # pyright: ignore[reportUnusedImport]
     BaseModel.metadata.drop_all(db.engine)
     BaseModel.metadata.create_all(db.engine)

@@ -4,5 +4,7 @@ from core.models.personnel_type import PersonnelType
 from core.models.role import Role
 from core.models.sector import Sector
 from core.models.user import User
+from core.models.meal_type import MealType
+from core.models.quota import Quota
 
-__all__ = ["MenuType", "Personnel", "PersonnelType", "Role", "Sector", "User"]
+__all__ = ["MenuType", "Personnel", "PersonnelType", "Role", "Sector", "User", "MealType", "Quota"]
