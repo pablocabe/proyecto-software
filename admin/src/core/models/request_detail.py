@@ -1,0 +1,18 @@
+from datetime import date
+from sqlalchemy import Date, String, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column
+from src.core.database import BaseModel
+
+class RequestDetail(BaseModel):
+    __tablename__ = 'request_details'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey('orders.id')) # idPedido
+    personnel_id: Mapped[int] = mapped_column(ForeignKey('personnel.id')) # idPersonal
+    meal_date: Mapped[date] = mapped_column(Date) # fecha
+    condition: Mapped[str] = mapped_column(String(50)) # condicion: Regular/Excepcion
+    meal_type_id: Mapped[int] = mapped_column(ForeignKey('meal_types.id')) # idComida
+    menu_type_id: Mapped[int] = mapped_column(ForeignKey('menu_types.id')) # idMenu
+
+    def __repr__(self) -> str:
+        return f"<RequestDetail ID: {self.id}, Personnel: {self.personnel_id}, Condition: {self.condition}>"
