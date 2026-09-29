@@ -12,7 +12,6 @@ class BaseModel(DeclarativeBase):
     """Base model class for all models."""
 
     __abstract__ = True
-
 def create_tables():
     print("Creating database tables...")
     # importamos todos los modelos de la carpeta models
