@@ -89,9 +89,19 @@ Flask **no** impone MVC; lo usamos para separar responsabilidades.
 
 | Responsabilidad   | Dónde vive                   | Qué hace / qué no hace                                                                                |
 | ----------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Controlador**   | `src/web/controllers/`       | Interpreta HTTP, llama al modelo/core, elige template o JSON. No concentra toda la lógica de negocio. |
-| **Modelo / core** | `src/core/`                  | Datos, reglas de dominio, persistencia. No conoce `request` ni genera HTML.                           |
+| **Controlador**   | `src/web/controllers/`       | Interpreta HTTP. Lee `request`, delega la lógica a los **Servicios** y devuelve template. No toca BD. |
+| **Servicio**      | `src/core/services/`         | **Lógica de negocio** pura (reglas de `DOMAIN.md`). Llama a los Repositorios. No conoce Flask ni HTTP. |
+| **Repositorio**   | `src/core/repositories/`     | **Único** lugar que usa SQLAlchemy (`db.session`). Hace las consultas. No toma decisiones de negocio. |
+| **Modelos (BD)**  | `src/core/models/`           | Definición de las tablas. Solo guardan datos, no deben tener funciones que consulten a la base.       |
 | **Vista**         | `src/web/templates/` (Jinja) | Presenta datos. No ejecuta SQL ni decide permisos de negocio.                                         |
+
+###  Flujo de interacción obligatorio 
+Para que el código escale a la Etapa 2 sin romper nada, el camino de los datos debe ser **siempre** unidireccional:
+1. El **Controlador** recibe el dato web (ej. un POST de un formulario) y se lo envía a un **Servicio**.
+2. El **Servicio** valida las reglas del hospital. Si todo está bien, llama a un **Repositorio** para guardar. Si falla, lanza un error (`ValueError`).
+3. El **Repositorio** agarra el objeto y lo inserta en PostgreSQL.
+4. El **Controlador** atrapa la respuesta y muestra un mensaje flash.
+
 
 
 
