@@ -5,11 +5,11 @@
  */
 
 (function () {
-    var storageKey = "admin-theme";
-    var root = document.documentElement;
+    const storageKey = "admin-theme";
+    const root = document.documentElement;
 
     function applyTheme(theme) {
-        var next = theme === "dark" ? "dark" : "light";
+        const next = theme === "dark" ? "dark" : "light";
         root.setAttribute("data-theme", next);
         root.setAttribute("data-bs-theme", next);
         try {
@@ -23,7 +23,7 @@
         return root.getAttribute("data-theme") === "dark" ? "dark" : "light";
     }
 
-    var toggle = document.getElementById("theme-toggle");
+    const toggle = document.getElementById("theme-toggle");
     if (!toggle) {
         return;
     }
