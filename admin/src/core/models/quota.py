@@ -23,3 +23,9 @@ class Quota(BaseModel):
 
     meal_type: Mapped["MealType"] = relationship(back_populates="quotas_of_meal_type")
     sector: Mapped["Sector"] = relationship(back_populates="quotas_of_sector")
+
+    def __repr__(self) -> str:
+        return (
+            f"<Quota ID: {self.id}, Sector: {self.sector_id}, "
+            f"MealType: {self.meal_type_id}, Amount: {self.amount}>"
+        )
