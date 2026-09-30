@@ -8,5 +8,6 @@ from core.models.meal_type import MealType
 from core.models.quota import Quota
 from core.models.permission import Permission
 from core.models.role_permission import RolePermission
+from core.models.order import Order
 
-__all__ = ["MenuType", "Personnel", "PersonnelType", "Role", "Sector", "User", "MealType", "Quota", "Permission", "RolePermission"]
+__all__ = ["MenuType", "Personnel", "PersonnelType", "Role", "Sector", "User", "MealType", "Quota", "Permission", "RolePermission", "Order"]
