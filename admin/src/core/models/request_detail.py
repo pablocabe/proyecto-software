@@ -1,7 +1,7 @@
 from datetime import date
 from sqlalchemy import Date, String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from src.core.database import BaseModel
+from core.database import BaseModel
 
 class RequestDetail(BaseModel):
     __tablename__ = 'request_details'

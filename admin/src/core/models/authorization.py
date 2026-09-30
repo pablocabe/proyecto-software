@@ -1,7 +1,7 @@
 from datetime import datetime
 from sqlalchemy import DateTime, String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from src.core.database import BaseModel
+from core.database import BaseModel
 
 class Authorization(BaseModel):
     __tablename__ = 'authorizations'
