@@ -3,8 +3,19 @@ from core.models.personnel import Personnel
 from core.models.personnel_type import PersonnelType
 from core.models.role import Role
 from core.models.sector import Sector
+from core.models.system_setting import SystemSetting
 from core.models.user import User
 from core.models.meal_type import MealType
 from core.models.quota import Quota
 
-__all__ = ["MenuType", "Personnel", "PersonnelType", "Role", "Sector", "User", "MealType", "Quota"]
+__all__ = [
+    "MenuType",
+    "Personnel",
+    "PersonnelType",
+    "Role",
+    "Sector",
+    "SystemSetting",
+    "User",
+    "MealType",
+    "Quota",
+]
