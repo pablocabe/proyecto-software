@@ -12,3 +12,6 @@ class MealType(BaseModel):
     type: Mapped[str] = mapped_column(String(15), nullable=False, unique=True)
 
     quotas_of_meal_type: Mapped[list["Quota"]] = relationship(back_populates="meal_type")
+
+    def __repr__(self) -> str:
+        return f"<MealType ID: {self.id}, Type: {self.type}>"
