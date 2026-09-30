@@ -6,5 +6,7 @@ from core.models.sector import Sector
 from core.models.user import User
 from core.models.meal_type import MealType
 from core.models.quota import Quota
+from core.models.permission import Permission
+from core.models.role_permission import RolePermission
 
-__all__ = ["MenuType", "Personnel", "PersonnelType", "Role", "Sector", "User", "MealType", "Quota"]
+__all__ = ["MenuType", "Personnel", "PersonnelType", "Role", "Sector", "User", "MealType", "Quota", "Permission", "RolePermission"]
