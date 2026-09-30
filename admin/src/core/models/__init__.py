@@ -10,7 +10,9 @@ from core.models.quota import Quota
 from core.models.permission import Permission
 from core.models.role_permission import RolePermission
 from core.models.order import Order
-
+from core.models.request_detail import RequestDetail
+from core.models.authorization import Authorization
+from core.models.delivery import Delivery
 __all__ = [
     "MenuType",
     "Personnel",
@@ -24,4 +26,7 @@ __all__ = [
     "Permission",
     "RolePermission",
     "Order",
+    "RequestDetail",
+    "Authorization",
+    "Delivery"
 ]

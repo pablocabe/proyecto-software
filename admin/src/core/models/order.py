@@ -35,3 +35,5 @@ class Order(BaseModel):
 
     sector: Mapped["Sector"] = relationship()
     service_chief: Mapped["User"] = relationship()
+    requests: Mapped[list["RequestDetail"]] = relationship(back_populates="order")
+    

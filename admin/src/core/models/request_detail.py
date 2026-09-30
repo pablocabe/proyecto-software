@@ -1,6 +1,6 @@
 from datetime import date
 from sqlalchemy import Date, String, ForeignKey
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.core.database import BaseModel
 
 class RequestDetail(BaseModel):
@@ -13,6 +13,15 @@ class RequestDetail(BaseModel):
     condition: Mapped[str] = mapped_column(String(50)) # condicion: Regular/Excepcion
     meal_type_id: Mapped[int] = mapped_column(ForeignKey('meal_types.id')) # idComida
     menu_type_id: Mapped[int] = mapped_column(ForeignKey('menu_types.id')) # idMenu
+
+    # Relaciones de navegación
+    order: Mapped["Order"] = relationship(back_populates="requests")
+    personnel: Mapped["Personnel"] = relationship()
+    meal_type: Mapped["MealType"] = relationship()
+    menu_type: Mapped["MenuType"] = relationship()
+    
+    # Una solicitud puede tener una autorizacion (0..1)
+    authorization: Mapped["Authorization | None"] = relationship(back_populates="request_detail", uselist=False)
 
     def __repr__(self) -> str:
         return f"<RequestDetail ID: {self.id}, Personnel: {self.personnel_id}, Condition: {self.condition}>"

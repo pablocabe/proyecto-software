@@ -1,6 +1,6 @@
 from datetime import datetime
 from sqlalchemy import DateTime, String, ForeignKey
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.core.database import BaseModel
 
 class Delivery(BaseModel):
@@ -12,6 +12,10 @@ class Delivery(BaseModel):
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id')) # idUsuario (EmpComedor)
     delivered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True)) # fechaHora
     pickup_person: Mapped[str] = mapped_column(String(100)) # responsable_retiro
+
+        # Relaciones
+    authorization: Mapped["Authorization"] = relationship(back_populates="delivery")
+    user: Mapped["User"] = relationship()  # El empleado del comedor
 
     def __repr__(self) -> str:
         return f"<Delivery ID: {self.id}, Pickup By: {self.pickup_person}, Auth: {self.authorization_id}>"
