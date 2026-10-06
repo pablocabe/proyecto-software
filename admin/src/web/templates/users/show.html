@@ -1,0 +1,56 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ user.last_name }}, {{ user.first_name }}{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+            <h1 class="h3 mb-1">{{ user.last_name }}, {{ user.first_name }}</h1>
+            <p class="mb-0 text-body-secondary">{{ user.email }}</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-secondary" href="{{ url_for('users.index') }}">Listado</a>
+            <a class="btn btn-primary" href="{{ url_for('users.edit', user_id=user.id) }}">Editar</a>
+        </div>
+    </div>
+
+    <dl class="row mb-4">
+        <dt class="col-sm-3">DNI</dt>
+        <dd class="col-sm-9">{{ user.dni }}</dd>
+
+        <dt class="col-sm-3">Rol</dt>
+        <dd class="col-sm-9">{{ user.role.name if user.role else '—' }}</dd>
+
+        <dt class="col-sm-3">Sector</dt>
+        <dd class="col-sm-9">{{ user.sector.name if user.sector else '—' }}</dd>
+
+        <dt class="col-sm-3">Estado</dt>
+        <dd class="col-sm-9">
+            {% if user.is_active %}
+                <span class="badge badge-status-active">Activo</span>
+            {% else %}
+                <span class="badge badge-status-blocked">Bloqueado</span>
+            {% endif %}
+            {% if user.is_system_admin %}
+                <span class="badge badge-status-admin">Admin de sistema</span>
+            {% endif %}
+        </dd>
+
+        <dt class="col-sm-3">Alta</dt>
+        <dd class="col-sm-9">{{ user.created_at | hora_ar }}</dd>
+
+        <dt class="col-sm-3">Última actualización</dt>
+        <dd class="col-sm-9">{{ user.updated_at | hora_ar }}</dd>
+    </dl>
+
+    {% if protected %}
+        <p class="text-body-secondary mb-0">
+            Este usuario es administrador y no se puede eliminar ni bloquear desde acá.
+        </p>
+    {% else %}
+        <form method="post" action="{{ url_for('users.delete', user_id=user.id) }}"
+              onsubmit="return confirm('¿Desactivar este usuario?');">
+            <button type="submit" class="btn btn-outline-danger">Desactivar usuario</button>
+        </form>
+    {% endif %}
+{% endblock %}
