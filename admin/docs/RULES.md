@@ -87,24 +87,37 @@ poetry run flask --app web:create_app run --debug
 Flask **no** impone MVC; lo usamos para separar responsabilidades.
 
 
-| Responsabilidad   | Dónde vive                   | Qué hace / qué no hace                                                                                |
-| ----------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Controlador**   | `src/web/controllers/`       | Interpreta HTTP. Lee `request`, delega la lógica a los **Servicios** y devuelve template. No toca BD. |
-| **Servicio**      | `src/core/services/`         | **Lógica de negocio** pura (reglas de `DOMAIN.md`). Llama a los Repositorios. No conoce Flask ni HTTP. |
-| **Repositorio**   | `src/core/repositories/`     | **Único** lugar que usa SQLAlchemy (`db.session`). Hace las consultas. No toma decisiones de negocio. |
-| **Modelos (BD)**  | `src/core/models/`           | Definición de las tablas. Solo guardan datos, no deben tener funciones que consulten a la base.       |
-| **Vista**         | `src/web/templates/` (Jinja) | Presenta datos. No ejecuta SQL ni decide permisos de negocio.                                         |
+| Responsabilidad   | Dónde vive                   | Qué hace / qué no hace                                                                                                      |
+| ----------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Controlador**   | `src/web/controllers/`       | Interpreta HTTP. Lee `request`, delega la lógica a los **Servicios** y devuelve template. No toca BD ni repositorios.       |
+| **Servicio**      | `src/core/services/`         | **Lógica de negocio** pura (reglas de `DOMAIN.md`). Habla con **su** repositorio; si necesita otro dominio, con **otro servicio**. No conoce Flask ni HTTP. |
+| **Repositorio**   | `src/core/repositories/`     | **Único** lugar que usa SQLAlchemy (`db.session`). Hace las consultas. No toma decisiones de negocio.                       |
+| **Modelos (BD)**  | `src/core/models/`           | Definición de las tablas. Solo guardan datos, no deben tener funciones que consulten a la base.                             |
+| **Vista**         | `src/web/templates/` (Jinja) | Presenta datos. No ejecuta SQL ni decide permisos de negocio.                                                               |
 
-###  Flujo de interacción obligatorio 
+### Flujo de interacción obligatorio
+
 Para que el código escale a la Etapa 2 sin romper nada, el camino de los datos debe ser **siempre** unidireccional:
+
 1. El **Controlador** recibe el dato web (ej. un POST de un formulario) y se lo envía a un **Servicio**.
-2. El **Servicio** valida las reglas del hospital. Si todo está bien, llama a un **Repositorio** para guardar. Si falla, lanza un error (`ValueError`).
+2. El **Servicio** valida las reglas del hospital. Si todo está bien, llama a **su** **Repositorio** para guardar. Si falla, lanza un error tipado (p. ej. con códigos en inglés).
 3. El **Repositorio** agarra el objeto y lo inserta en PostgreSQL.
 4. El **Controlador** atrapa la respuesta y muestra un mensaje flash.
 
+#### Cruce entre dominios
 
+- Cada servicio habla solo con **su** repositorio.
+- Si una regla necesita otro dominio (rol, sector, pedidos), el servicio llama al **servicio** de ese dominio, no a su repositorio.
+- El controlador nunca habla con repositorios.
 
+Ejemplo (módulo usuarios):
 
+```text
+UsersController → UserService → UserRepository
+                      ↓
+                 RoleService → RoleRepository
+                 SectorService → SectorRepository
+```
 
 ### Atención con los nombres (teoría)
 
@@ -296,7 +309,29 @@ FEAT(users): algo            # type en mayúsculas (evitar)
 
 
 
-## 6. Reglas de producto que afectan el código (Etapa 1)
+## 6. API HTTP JSON (Etapa 1)
+
+Usaremos una **API HTTP JSON orientada a recursos**; eso solo **no demuestra REST completo**.
+
+REST es un **estilo arquitectónico** (no «CRUD con JSON»). Incluye, entre otras restricciones: cliente–servidor, solicitudes **sin estado de sesión** en el servidor, caché, capas e **interfaz uniforme**. La interfaz uniforme abarca recursos, representaciones, mensajes autodescriptivos e **hipermedia**.
+
+En la práctica de la materia:
+
+- Diseñamos contrato JSON por **recursos** (URL + método HTTP), no por “funciones” del servidor.
+- JSON es una **representación**; el objeto ORM no cruza la red.
+- No pretendemos HATEOAS / hipermedia completa: somos conscientes de que no es “REST al 100 %”.
+
+### Errores HTTP (contrato de la API)
+
+Distinguimos situaciones con códigos coherentes; **aquí elegimos 422 para validación**.
+
+- **422** no reemplaza al **400**: el 400 es sintaxis del cuerpo; el 422 es semántica (validación de negocio).
+
+---
+
+
+
+## 7. Reglas de producto que afectan el código (Etapa 1)
 
 Resumen operativo; el glosario completo está en `DOMAIN.md`.
 
@@ -312,7 +347,7 @@ Resumen operativo; el glosario completo está en `DOMAIN.md`.
 
 
 
-## 7. Cómo sumar reglas nuevas
+## 8. Cómo sumar reglas nuevas
 
 Cuando salga algo en una clase de teoría/práctica:
 
@@ -324,7 +359,7 @@ Cuando salga algo en una clase de teoría/práctica:
 
 
 
-## 8. Checklist rápido antes de un MR
+## 9. Checklist rápido antes de un MR
 
 - [ ] Poetry actualizado (`poetry.lock` coherente)
 - [ ] PEP 8 / indentación 4 espacios
