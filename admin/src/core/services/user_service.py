@@ -178,8 +178,13 @@ class UserService:
         return None
 
     @staticmethod
-    def _is_protected_admin(user: User) -> bool:
+    def is_protected_admin(user: User) -> bool:
+        """True si no se puede bloquear ni eliminar (system admin o rol Administrador)."""
         if user.is_system_admin:
             return True
         role = RoleService.get(user.role_id)
         return role is not None and role.name == ROLE_ADMINISTRADOR
+
+    @staticmethod
+    def _is_protected_admin(user: User) -> bool:
+        return UserService.is_protected_admin(user)

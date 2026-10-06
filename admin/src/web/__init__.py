@@ -1,7 +1,7 @@
 from flask import Flask
 from flask import render_template
 from .handlers.error import not_found, unauthorized, forbidden, internal_server_error, bad_request
-from .filters import register_filters
+from .helpers.jinja_filters import register_filters
 from .config import config
 from core import database
 
@@ -29,9 +29,9 @@ def create_app(env="development", static_folder="../../static"):
     # Filtros de Jinja (p. ej. hora_ar para mostrar fechas en hora de Argentina)
     register_filters(app)
 
-    from .controllers.example_controller import example_bp
+    from .controllers.users_controller import users_bp
 
-    app.register_blueprint(example_bp)
+    app.register_blueprint(users_bp)
 
     @app.route('/')
     def home():
