@@ -19,7 +19,7 @@ class SectorFormDTO(BaseModel):
 
     Acá no hay consultas. El nombre repetido, que cada id sea un Jefe de
     Servicio, que no pertenezca a otro sector y si el sector se puede borrar
-    se resuelven más adelante, en el repositorio.
+    se resuelven más adelante en el servicio (las consultas van al repositorio).
     """
 
     name: str = Field(min_length=1, max_length=50)

@@ -13,9 +13,11 @@ _NAME_PATTERN = re.compile(r"^[^\W\d_]+(?:[ '\-][^\W\d_]+)*$")
 class UserFormDTO(BaseModel):
     """Campos que el alta y la edición validan de forma idéntica por lo que heredan de esta clase.
 
+    Solo valida la forma del envío (capa 1), sin consultas a la base.
     El controlador no arma esta clase: usa UserCreateDTO o UserUpdateDTO, que la heredan.
     El controlador elige el mensaje de error al atrapar ValidationError, usando el type de cada error.
     El texto del segundo argumento de PydanticCustomError es una descripción interna, en inglés.
+    Unicidad, rol y sector se resuelven en UserService.
     """
 
     first_name: str = Field(min_length=1, max_length=50)
@@ -116,12 +118,11 @@ class UserUpdateDTO(UserFormDTO):
     """Datos de edición de un usuario, como llegan del formulario o del JSON.
 
     La contraseña viaja vacía cuando no se cambia: queda en None y el
-    controlador conserva el hash actual. Si viene una clave nueva, tiene que
+    servicio conserva el hash actual. Si viene una clave nueva, tiene que
     cumplir el largo mínimo y coincidir con la confirmación.
 
     is_active es el Sí/No del formulario. Si el rol es Jefe de Servicio, la
-    obligación del sector se chequea después, con la base, igual que el email
-    repetido.
+    obligación del sector se chequea en UserService, igual que el email repetido.
     """
 
     password: str | None = Field(default=None, min_length=8)

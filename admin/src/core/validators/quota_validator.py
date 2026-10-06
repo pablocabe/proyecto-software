@@ -10,7 +10,7 @@ class QuotaFormDTO(BaseModel):
 
     Acá no hay consultas. Que el sector exista y esté activo, y que no haya
     otro cupo para el mismo sector y el mismo tipo de comida, se resuelven
-    más adelante, en el repositorio.
+    más adelante en el servicio (las consultas van al repositorio).
     """
 
     sector_id: int = Field(gt=0)
