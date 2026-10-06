@@ -1,6 +1,7 @@
 from flask import Flask
 from flask import render_template
 from .handlers.error import not_found, unauthorized, forbidden, internal_server_error, bad_request
+from .filters import register_filters
 from .config import config
 from core import database
 
@@ -25,6 +26,13 @@ def create_app(env="development", static_folder="../../static"):
     with app.app_context():
         database.create_tables()
 
+    # Filtros de Jinja (p. ej. hora_ar para mostrar fechas en hora de Argentina)
+    register_filters(app)
+
+    from .controllers.example_controller import example_bp
+
+    app.register_blueprint(example_bp)
+
     @app.route('/')
     def home():
         return render_template('home.html')
@@ -35,11 +43,21 @@ def create_app(env="development", static_folder="../../static"):
     app.register_error_handler(404, not_found)
     app.register_error_handler(500, internal_server_error)
 
-
     @app.cli.command('reset-db')
     def reset_db():
+        """Borra y recrea las tablas, y vuelve a cargar los seeds."""
         database.reset_db()
+        from core.seeds import run as run_seeds
+
+        run_seeds()
         print('Base de datos reiniciada.')
+
+    @app.cli.command('seed')
+    def seed():
+        """Carga datos iniciales (roles, permisos, admin). Idempotente."""
+        from core.seeds import run as run_seeds
+
+        run_seeds()
 
     return app
 
