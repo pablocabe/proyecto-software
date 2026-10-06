@@ -107,15 +107,22 @@ Solo subset latin. Se declaran con `@font-face` en `styles.css`.
 
 ## Navegación
 
-Ítems del enunciado: Usuarios, Sectores, Personal, Tipos de menú, Ajustes. Más **Inicio**, que es la única ruta que existe hoy (`url_for('home')`).
+Ítems del enunciado: Usuarios, Sectores, Personal, Tipos de menú, Ajustes. Más **Inicio** (`url_for('home')`).
 
-Los demás van con `href="#"` y la clase `is-unavailable`. **No** utilizar `url_for('users.index')` hasta que exista el blueprint: Flask revienta al renderizar.
+Hoy con ruta real:
+
+- **Inicio** → `url_for('home')`
+- **Usuarios** → `url_for('users.index')` (activo si `request.endpoint` empieza con `users.`)
+
+Los módulos que aún no existen van con `href="#"` y la clase `is-unavailable`.
 
 Cuando nazca un módulo, en el mismo MR:
 
 1. Cambiar ese ítem a `url_for('nombre_del_blueprint.endpoint')`.
 2. Sacar `is-unavailable`.
 3. Marcar activo con la clase Bootstrap `active` según `request.endpoint`.
+
+**Paleta en componentes Bootstrap:** las clases compiladas (`.btn-primary`, `.page-link`, focus de inputs, badges semánticos) usan el azul/verde por defecto de Bootstrap aunque `--bs-primary` esté en `:root`. En `styles.css` se remapean a los tokens de esta página. No usar `text-bg-success` / `text-bg-info` (verde/cyan); para estados de usuario usar `badge-status-active`, `badge-status-blocked`, `badge-status-admin`.
 
 ---
 

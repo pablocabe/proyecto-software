@@ -151,7 +151,7 @@ Alcance principal del **Administrador** (Flask + Jinja), más la API para la eta
 7. **Cupos** (configuración del Servicio de Alimentación vía API: se definen una vez, se pueden modificar; no son carga diaria; el Jefe solo consulta los de su sector).
 8. **Ajustes del sistema** (tamaño de página, mantenimiento, mensaje) — solo Admin.
 
-Detalle funcional: enunciado `Etapa1_Trabajo_Integrador_2026.pdf` (versión actualizada del enunciado de cátedra).
+Detalle funcional: [ENUNCIADO.md](./ENUNCIADO.md) (transcripción del PDF de cátedra).
 
 ---
 

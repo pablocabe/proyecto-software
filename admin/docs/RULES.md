@@ -94,7 +94,7 @@ Flask **no** impone MVC; lo usamos para separar responsabilidades.
 | Responsabilidad     | Dónde vive                   | Qué hace / qué no hace                                                                                                                                             |
 | ------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Controlador**     | `src/web/controllers/`       | Interpreta HTTP. Lee `request`, arma el DTO, delega al **Servicio** y elige template/redirect. Traduce errores a español (`web/helpers/`). No toca BD ni repos.    |
-| **Validador (DTO)** | `src/core/validators/`       | **Forma** del envío (Pydantic): tipos, largos, formato, contraseñas iguales. Sin BD ni Flask. Códigos en inglés.                                                   |
+| **Validador (DTO)** | `src/core/validators/`       | **Forma** del envío (Pydantic): tipos, largos, formato, contraseñas iguales. Sin BD ni Flask. Códigos en inglés.
 | **Servicio**        | `src/core/services/`         | **Lógica de negocio** (reglas de `DOMAIN.md`): unicidad, FKs, hash, orquestación. Habla con **su** repo; otro dominio → **otro servicio**. Sin Flask/HTTP/español. |
 | **Repositorio**     | `src/core/repositories/`     | **Único** lugar que usa SQLAlchemy (`db.session`). Hace las consultas. No toma decisiones de negocio.                                                              |
 | **Modelos (BD)**    | `src/core/models/`           | Definición de las tablas. Solo guardan datos, no deben tener funciones que consulten a la base.                                                                    |
@@ -163,7 +163,7 @@ proyecto/
 │   └── web/
 │       ├── __init__.py       # Application Factory: create_app()
 │       ├── controllers/      # Blueprints = controladores
-│       ├── helpers/          # p. ej. form_errors (español)
+│       ├── helpers/          # form_errors, jinja_filters (hora_ar)
 │       ├── templates/
 │       └── static/
 └── pyproject.toml
