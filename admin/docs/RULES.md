@@ -52,7 +52,7 @@ Versiones del **servidor de la cátedra** (entrega se evalúa ahí). Desarrollar
 | Jinja2                      | la que traiga / fije el proyecto con Flask            | Motor de plantillas obligatorio (app privada)                              |
 | SQLAlchemy                  | versión **fijada** en Poetry                          | Único acceso a BD (anti SQL injection)                                     |
 | Flask-Session               | versión **fijada** en Poetry                          | Sesiones en servidor                                                       |
-| Hash de contraseñas         | bcrypt / Argon2 (u equivalente)                       | Versión fijada en Poetry                                                   |
+| Hash de contraseñas         | bcrypt                                                | Versión fijada en Poetry                                                   |
 | Frontend Etapa 2            | Vue.js **3** + `package.json` con versiones definidas | Fuera de alcance de Etapa 1                                                |
 | CSS                         | **Bootstrap 5.3.8** (vendor local)                    | Un solo framework como recomendó el profe. Ver `[LAYOUT.md](./LAYOUT.md)`. |
 
@@ -61,9 +61,11 @@ Reglas de dependencias:
 
 - Toda librería Python va en `pyproject.toml` / `poetry.lock` con versión definida.
 - En Etapa 2, lo mismo con `package.json` / lockfile.
-- Antes de sumar una lib “conveniente”, que todo el grupo pueda explicar qué hace; si hay duda, consultar al profesor.
+- Antes de sumar una lib “conveniente”, que todos podamos explicar qué hace; si hay duda, consultar al profe.
 - **Prohibido** abstraer el login completo (p. ej. Flask-Login).
 - **CSS:** usamos **Bootstrap 5.3.8** vendoreado en `admin/static/vendor/bootstrap-5.3.8/` (sin CDN). No mezclar con Tailwind. Con respecto a la paleta de colores, tipografías self-host y `data-theme`: `[LAYOUT.md](./LAYOUT.md)`.
+
+
 
 ### Docker
 
@@ -82,27 +84,35 @@ poetry run flask --app web:create_app run --debug
 
 ---
 
+
+
 ## 2. Arquitectura MVC (mapa de la cátedra)
 
 Flask **no** impone MVC; lo usamos para separar responsabilidades.
 
 
-| Responsabilidad   | Dónde vive                   | Qué hace / qué no hace                                                                                                      |
-| ----------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| **Controlador**   | `src/web/controllers/`       | Interpreta HTTP. Lee `request`, delega la lógica a los **Servicios** y devuelve template. No toca BD ni repositorios.       |
-| **Servicio**      | `src/core/services/`         | **Lógica de negocio** pura (reglas de `DOMAIN.md`). Habla con **su** repositorio; si necesita otro dominio, con **otro servicio**. No conoce Flask ni HTTP. |
-| **Repositorio**   | `src/core/repositories/`     | **Único** lugar que usa SQLAlchemy (`db.session`). Hace las consultas. No toma decisiones de negocio.                       |
-| **Modelos (BD)**  | `src/core/models/`           | Definición de las tablas. Solo guardan datos, no deben tener funciones que consulten a la base.                             |
-| **Vista**         | `src/web/templates/` (Jinja) | Presenta datos. No ejecuta SQL ni decide permisos de negocio.                                                               |
+| Responsabilidad     | Dónde vive                   | Qué hace / qué no hace                                                                                                                                             |
+| ------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Controlador**     | `src/web/controllers/`       | Interpreta HTTP. Lee `request`, arma el DTO, delega al **Servicio** y elige template/redirect. Traduce errores a español (`web/helpers/`). No toca BD ni repos.    |
+| **Validador (DTO)** | `src/core/validators/`       | **Forma** del envío (Pydantic): tipos, largos, formato, contraseñas iguales. Sin BD ni Flask. Códigos en inglés.                                                   |
+| **Servicio**        | `src/core/services/`         | **Lógica de negocio** (reglas de `DOMAIN.md`): unicidad, FKs, hash, orquestación. Habla con **su** repo; otro dominio → **otro servicio**. Sin Flask/HTTP/español. |
+| **Repositorio**     | `src/core/repositories/`     | **Único** lugar que usa SQLAlchemy (`db.session`). Hace las consultas. No toma decisiones de negocio.                                                              |
+| **Modelos (BD)**    | `src/core/models/`           | Definición de las tablas. Solo guardan datos, no deben tener funciones que consulten a la base.                                                                    |
+| **Vista**           | `src/web/templates/` (Jinja) | Presenta datos. No ejecuta SQL ni decide permisos de negocio.                                                                                                      |
+
+
+
 
 ### Flujo de interacción obligatorio
 
 Para que el código escale a la Etapa 2 sin romper nada, el camino de los datos debe ser **siempre** unidireccional:
 
-1. El **Controlador** recibe el dato web (ej. un POST de un formulario) y se lo envía a un **Servicio**.
-2. El **Servicio** valida las reglas del hospital. Si todo está bien, llama a **su** **Repositorio** para guardar. Si falla, lanza un error tipado (p. ej. con códigos en inglés).
-3. El **Repositorio** agarra el objeto y lo inserta en PostgreSQL.
-4. El **Controlador** atrapa la respuesta y muestra un mensaje flash.
+1. El **Controlador** recibe el POST y arma el **DTO** (capa 1). Si falla `ValidationError`, traduce y re-renderiza el form.
+2. El **Servicio** aplica reglas de negocio / referencias (capa 2). Si falla, lanza error tipado con códigos en inglés.
+3. Si todo cierra, el servicio llama a **su** **Repositorio** para persistir.
+4. El **Controlador** atrapa el resultado (flash + redirect, o errores de capa 2 traducidos al form).
+
+Capa 1 = solo este envío (DTO). Capa 2 = lo que necesita leer la base (en el servicio, no en el DTO).
 
 #### Cruce entre dominios
 
@@ -113,11 +123,13 @@ Para que el código escale a la Etapa 2 sin romper nada, el camino de los datos 
 Ejemplo (módulo usuarios):
 
 ```text
-UsersController → UserService → UserRepository
-                      ↓
-                 RoleService → RoleRepository
-                 SectorService → SectorRepository
+UsersController → UserCreateDTO → UserService → UserRepository
+                                      ↓
+                                 RoleService → RoleRepository
+                                 SectorService → SectorRepository
 ```
+
+
 
 ### Atención con los nombres (teoría)
 
@@ -143,10 +155,15 @@ proyecto/
 ├── src/
 │   ├── __init__.py
 │   ├── core/                 # modelo / reglas / operaciones
+│   │   ├── models/
+│   │   ├── validators/       # DTOs Pydantic (capa 1)
+│   │   ├── services/         # negocio + capa 2
+│   │   ├── repositories/
 │   │   └── ...
 │   └── web/
 │       ├── __init__.py       # Application Factory: create_app()
 │       ├── controllers/      # Blueprints = controladores
+│       ├── helpers/          # p. ej. form_errors (español)
 │       ├── templates/
 │       └── static/
 └── pyproject.toml
@@ -355,16 +372,3 @@ Cuando salga algo en una clase de teoría/práctica:
 2. Incluir un ejemplo ✅ / ❌ si evita confusiones.
 3. Avisar al grupo en el canal del equipo.
 
----
-
-
-
-## 9. Checklist rápido antes de un MR
-
-- [ ] Poetry actualizado (`poetry.lock` coherente)
-- [ ] PEP 8 / indentación 4 espacios
-- [ ] Lógica de negocio fuera del controlador cuando corresponda
-- [ ] Templates sin SQL ni reglas de autorización “de verdad”
-- [ ] Textos de UI en español; identificadores técnicos consistentes
-- [ ] Commit(s) con Conventional Commits (type EN + descripción ES)
-- [ ] Sin secretos ni datos sensibles
