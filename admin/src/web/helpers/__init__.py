@@ -1,1 +1,1 @@
-"""Helpers de la capa web (traducción de errores, etc.)."""
+"""Helpers de la capa web (errores de formulario y filtros Jinja)."""
