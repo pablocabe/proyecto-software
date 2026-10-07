@@ -9,13 +9,12 @@ class User(BaseModel):
 
     __tablename__ = 'users'
 
-    # alias creo que no hace falta
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     first_name: Mapped[str] = mapped_column(String(50), nullable=False)
     last_name: Mapped[str] = mapped_column(String(50), nullable=False)
-    email: Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
+    email: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     dni: Mapped[str] = mapped_column(String(8), nullable=False, unique=True)
-    # falta password: ver como hashear la contraseña
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     is_system_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -27,6 +26,7 @@ class User(BaseModel):
 
     role: Mapped["Role"] = relationship(back_populates="users")
     sector: Mapped["Sector | None"] = relationship(back_populates="chiefs_of_sector")
+    personnel: Mapped["Personnel | None"] = relationship(back_populates="user", uselist=False)
 
     #__repr__ es el método que usa Python para mostrar el objeto cuando
     # se imprime en la consola, en el shell de Flask o en un log.

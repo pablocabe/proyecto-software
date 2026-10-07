@@ -1,29 +1,48 @@
 import os
+from datetime import timedelta
+
+from cachelib import FileSystemCache
+
 
 class Config:
     # Si no existe la variable de entorno SECRET_KEY se utiliza por defecto 'mysecretkey'
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'mysecretkey')
+    SECRET_KEY = os.environ.get("SECRET_KEY", "mysecretkey")
     TESTING = False
-    SESSION_TYPE = 'filesystem'
+
+    # Flask-Session (server-side). 'filesystem' está deprecado; usar cachelib.
+    SESSION_TYPE = "cachelib"
+    # Cada sesión es un archivo en flask_session/ (máximo 500)
+    SESSION_CACHELIB = FileSystemCache(cache_dir="flask_session", threshold=500)
+    SESSION_PERMANENT = True
+    # Duración de la sesión permanente (1 hora)
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=1)
+    # Javascript no puede leer la cookie (protección ante XSS)
+    SESSION_COOKIE_HTTPONLY = True
+    # No se envía la cookie desde formularios de otros sitios (anti CSRF)
+    SESSION_COOKIE_SAMESITE = "Lax"
+    # En desarrollo (HTTP) False; en producción se sobrescribe a True.
+    SESSION_COOKIE_SECURE = False
+
 
 # Las siguientes clases heredan de Config
 class DevelopmentConfig(Config):
     TESTING = False
-    DB_USER = os.environ.get('DB_USER', 'admin')
-    DB_PASSWORD = os.environ.get('DB_PASSWORD', 'admin')
-    DB_HOST = os.environ.get('DB_HOST', 'localhost')
-    DB_PORT = os.environ.get('DB_PORT', '5432')
-    DB_NAME = os.environ.get('DB_NAME', 'ludovica')
+    DB_USER = os.environ.get("DB_USER", "admin")
+    DB_PASSWORD = os.environ.get("DB_PASSWORD", "admin")
+    DB_HOST = os.environ.get("DB_HOST", "localhost")
+    DB_PORT = os.environ.get("DB_PORT", "5432")
+    DB_NAME = os.environ.get("DB_NAME", "ludovica")
     # DB_URI = 'postgresql+psycopg://postgres:postgres@localhost:5432/mydatabase'
     SQLALCHEMY_ENGINES = {
         # Se podría poner de forma plana pero es mejor usar variables de entorno para evitar hardcodear las credenciales
-        'default': f'postgresql+psycopg://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}'
+        "default": f"postgresql+psycopg://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
     }
 
+
 class ProductionConfig(Config):
-    SQLALCHEMY_ENGINES = {
-        'default': os.environ.get('DATABASE_URL')
-    }
+    SESSION_COOKIE_SECURE = True
+    SQLALCHEMY_ENGINES = {"default": os.environ.get("DATABASE_URL")}
+
 
 class TestingConfig(Config):
     TESTING = True
@@ -31,7 +50,7 @@ class TestingConfig(Config):
 
 # Diccionario de configuraciones
 config = {
-    'development': DevelopmentConfig,
-    'production': ProductionConfig,
-    'testing': TestingConfig
+    "development": DevelopmentConfig,
+    "production": ProductionConfig,
+    "testing": TestingConfig,
 }

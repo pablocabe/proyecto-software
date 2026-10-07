@@ -1,0 +1,136 @@
+# src/core/repositories/user_repository.py
+from sqlalchemy import Select, asc, desc, func, or_, select
+
+from core.database import db
+from core.models.user import User
+
+# Tope del enunciado (§2). Cuando exista seed de SystemSetting, el servicio
+# puede pedir ese valor; el repo igual no deja pasar de 25.
+_MAX_PER_PAGE = 25
+
+_SORT_FIELDS = frozenset({"created_at", "name", "email"})
+
+
+class UserRepository:
+    """Acceso a BD de la entidad User. No consulta otras tablas."""
+
+    @staticmethod
+    def get_by_id(user_id: int) -> User | None:
+        return db.session.get(User, user_id)
+
+    @staticmethod
+    def get_by_email(email: str) -> User | None:
+        return db.session.scalar(select(User).filter_by(email=email))
+
+    @staticmethod
+    def get_by_dni(dni: str) -> User | None:
+        return db.session.scalar(select(User).filter_by(dni=dni))
+
+    @staticmethod
+    def list_all() -> list[User]:
+        return list(db.session.scalars(select(User)).all())
+
+    @staticmethod
+    def list_paginated(
+        *,
+        email: str | None = None,
+        name: str | None = None,
+        dni: str | None = None,
+        is_active: bool | None = None,
+        role_id: int | None = None,
+        sector_id: int | None = None,
+        sort_by: str = "created_at",
+        sort_dir: str = "desc",
+        page: int = 1,
+        per_page: int = _MAX_PER_PAGE,
+    ) -> tuple[list[User], int]:
+        """Lista usuarios con filtros combinables, orden y paginación.
+
+        Devuelve (filas de la página, total de filas que cumplen los filtros).
+        Los filtros vacíos se ignoran; los presentes se aplican todos a la vez.
+        """
+        stmt: Select[tuple[User]] = select(User)
+        stmt = UserRepository._apply_filters(
+            stmt,
+            email=email,
+            name=name,
+            dni=dni,
+            is_active=is_active,
+            role_id=role_id,
+            sector_id=sector_id,
+        )
+
+        total = db.session.scalar(
+            select(func.count()).select_from(stmt.subquery())
+        ) or 0
+
+        stmt = UserRepository._apply_sort(stmt, sort_by=sort_by, sort_dir=sort_dir)
+
+        page = max(1, page)
+        per_page = min(max(1, per_page), _MAX_PER_PAGE)
+        stmt = stmt.offset((page - 1) * per_page).limit(per_page)
+
+        items = list(db.session.scalars(stmt).all())
+        return items, total
+
+    @staticmethod
+    def save(user: User) -> User:
+        db.session.add(user)
+        db.session.commit()
+        return user
+
+    @staticmethod
+    def delete(user: User) -> None:
+        """Borrado físico. Solo usarlo cuando el servicio confirme que no hay historial."""
+        db.session.delete(user)
+        db.session.commit()
+
+    @staticmethod
+    def _apply_filters(
+        stmt: Select[tuple[User]],
+        *,
+        email: str | None,
+        name: str | None,
+        dni: str | None,
+        is_active: bool | None,
+        role_id: int | None,
+        sector_id: int | None,
+    ) -> Select[tuple[User]]:
+        if email:
+            stmt = stmt.where(User.email.ilike(f"%{email.strip()}%"))
+        if name:
+            term = f"%{name.strip()}%"
+            stmt = stmt.where(
+                or_(
+                    User.first_name.ilike(term),
+                    User.last_name.ilike(term),
+                )
+            )
+        if dni:
+            stmt = stmt.where(User.dni.ilike(f"%{dni.strip()}%"))
+        if is_active is not None:
+            stmt = stmt.where(User.is_active.is_(is_active))
+        if role_id is not None:
+            stmt = stmt.where(User.role_id == role_id)
+        if sector_id is not None:
+            stmt = stmt.where(User.sector_id == sector_id)
+        return stmt
+
+    @staticmethod
+    def _apply_sort(
+        stmt: Select[tuple[User]],
+        *,
+        sort_by: str,
+        sort_dir: str,
+    ) -> Select[tuple[User]]:
+        direction = asc if sort_dir == "asc" else desc
+        field = sort_by if sort_by in _SORT_FIELDS else "created_at"
+
+        if field == "name":
+            return stmt.order_by(
+                direction(User.last_name),
+                direction(User.first_name),
+            )
+        if field == "email":
+            return stmt.order_by(direction(User.email))
+        return stmt.order_by(direction(User.created_at))

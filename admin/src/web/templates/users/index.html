@@ -1,0 +1,153 @@
+{% extends "layout.html" %}
+
+{% block title %}Usuarios{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0">Usuarios</h1>
+        <a class="btn btn-primary" href="{{ url_for('users.new') }}">Nuevo usuario</a>
+    </div>
+
+    <form method="get" action="{{ url_for('users.index') }}" class="row g-2 align-items-end mb-4">
+        <div class="col-md-3">
+            <label class="form-label" for="filter-email">Email</label>
+            <input class="form-control" type="search" id="filter-email" name="email"
+                   value="{{ filters.email }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="filter-name">Nombre / apellido</label>
+            <input class="form-control" type="search" id="filter-name" name="name"
+                   value="{{ filters.name }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="filter-dni">DNI</label>
+            <input class="form-control" type="search" id="filter-dni" name="dni"
+                   value="{{ filters.dni }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="filter-active">Estado</label>
+            <select class="form-select" id="filter-active" name="is_active">
+                <option value="">Todos</option>
+                <option value="1" {% if filters.is_active == '1' %}selected{% endif %}>Activos</option>
+                <option value="0" {% if filters.is_active == '0' %}selected{% endif %}>Bloqueados</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="filter-role">Rol</label>
+            <select class="form-select" id="filter-role" name="role_id">
+                <option value="">Todos</option>
+                {% for role in roles %}
+                    <option value="{{ role.id }}"
+                        {% if filters.role_id|string == role.id|string %}selected{% endif %}>
+                        {{ role.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="filter-sector">Sector</label>
+            <select class="form-select" id="filter-sector" name="sector_id">
+                <option value="">Todos</option>
+                {% for sector in sectors %}
+                    <option value="{{ sector.id }}"
+                        {% if filters.sector_id|string == sector.id|string %}selected{% endif %}>
+                        {{ sector.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="sort-by">Ordenar por</label>
+            <select class="form-select" id="sort-by" name="sort_by">
+                <option value="created_at" {% if filters.sort_by == 'created_at' %}selected{% endif %}>Alta</option>
+                <option value="name" {% if filters.sort_by == 'name' %}selected{% endif %}>Apellido</option>
+                <option value="email" {% if filters.sort_by == 'email' %}selected{% endif %}>Email</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="sort-dir">Dirección</label>
+            <select class="form-select" id="sort-dir" name="sort_dir">
+                <option value="desc" {% if filters.sort_dir == 'desc' %}selected{% endif %}>Descendente</option>
+                <option value="asc" {% if filters.sort_dir == 'asc' %}selected{% endif %}>Ascendente</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-outline-primary w-100">Filtrar</button>
+        </div>
+    </form>
+
+    <p class="text-body-secondary mb-2">
+        {{ total }} resultado{% if total != 1 %}s{% endif %}
+        · página {{ page }} de {{ total_pages }}
+        · máx. {{ per_page }} por página
+    </p>
+
+    {% if users %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Apellido y nombre</th>
+                        <th>Email</th>
+                        <th>DNI</th>
+                        <th>Rol</th>
+                        <th>Estado</th>
+                        <th>Alta</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                        <tr>
+                            <td>{{ user.last_name }}, {{ user.first_name }}</td>
+                            <td>{{ user.email }}</td>
+                            <td>{{ user.dni }}</td>
+                            <td>{{ user.role.name if user.role else '—' }}</td>
+                            <td>
+                                {% if user.is_active %}
+                                    <span class="badge badge-status-active">Activo</span>
+                                {% else %}
+                                    <span class="badge badge-status-blocked">Bloqueado</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ user.created_at | hora_ar }}</td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-secondary"
+                                   href="{{ url_for('users.show', user_id=user.id) }}">Ver</a>
+                                <a class="btn btn-sm btn-outline-primary"
+                                   href="{{ url_for('users.edit', user_id=user.id) }}">Editar</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if total_pages > 1 %}
+            <nav aria-label="Paginación de usuarios">
+                <ul class="pagination">
+                    <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+                        <a class="page-link"
+                           href="{{ url_for('users.index', page=page - 1, **filters) if page > 1 else '#' }}">
+                            Anterior
+                        </a>
+                    </li>
+                    {% for p in range(1, total_pages + 1) %}
+                        <li class="page-item {% if p == page %}active{% endif %}">
+                            <a class="page-link"
+                               href="{{ url_for('users.index', page=p, **filters) }}">{{ p }}</a>
+                        </li>
+                    {% endfor %}
+                    <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+                        <a class="page-link"
+                           href="{{ url_for('users.index', page=page + 1, **filters) if page < total_pages else '#' }}">
+                            Siguiente
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        {% endif %}
+    {% else %}
+        <p class="mb-0 text-body-secondary">No hay usuarios con esos filtros.</p>
+    {% endif %}
+{% endblock %}

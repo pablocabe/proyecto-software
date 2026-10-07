@@ -1,0 +1,62 @@
+"""Traducción de errores de validación a frases en español (capa web)."""
+
+from pydantic import ValidationError
+
+_POR_CAMPO = {
+    ("email", "email_format"): "Ingresá un email válido.",
+    ("email", "email_taken"): "Ese email ya está registrado.",
+    ("email", "missing"): "El email es obligatorio.",
+    ("email", "string_too_short"): "El email es obligatorio.",
+    ("dni", "dni_digits"): "El DNI debe tener entre 7 y 8 dígitos.",
+    ("dni", "dni_taken"): "Ese DNI ya está registrado.",
+    ("password", "string_too_short"): "La contraseña debe tener al menos 8 caracteres.",
+    ("password", "missing"): "La contraseña es obligatoria.",
+    ("password", "password_required"): "La contraseña es obligatoria.",
+    ("confirm_password", "string_too_short"): "La contraseña debe tener al menos 8 caracteres.",
+    ("confirm_password", "passwords_mismatch"): "Las contraseñas no coinciden.",
+    ("role_id", "missing"): "El rol es obligatorio.",
+    ("role_id", "int_parsing"): "El rol es inválido.",
+    ("role_id", "greater_than"): "El rol es inválido.",
+    ("role_id", "role_not_found"): "El rol no existe.",
+    ("sector_id", "int_parsing"): "El sector es inválido.",
+    ("sector_id", "greater_than"): "El sector es inválido.",
+    ("sector_id", "sector_required"): "El jefe de servicio tiene que tener un sector.",
+    ("sector_id", "sector_not_found"): "El sector no existe.",
+    ("sector_id", "sector_inactive"): "No se puede asociar un sector inactivo.",
+    ("form", "admin_not_destroyable"): "No se puede eliminar un administrador.",
+    ("is_active", "admin_not_blockable"): "No se puede bloquear un administrador.",
+}
+
+_POR_TIPO = {
+    "missing": "Este campo es obligatorio.",
+    "string_too_short": "Este campo es obligatorio.",
+    "string_too_long": "Este campo no puede superar los {max_length} caracteres.",
+    "int_parsing": "Ingresá un número entero.",
+    "greater_than": "El valor tiene que ser mayor que {gt}.",
+    "name_format": "Usá solo letras, espacios, guion o apóstrofe.",
+}
+
+
+def mensajes_en_espanol(error: ValidationError) -> dict[str, str]:
+    """Arma la frase de cada campo a partir del type que mandó Pydantic."""
+    salida: dict[str, str] = {}
+    for item in error.errors():
+        campo = str(item["loc"][0]) if item["loc"] else "form"
+        if campo in salida:
+            continue
+        tipo = item["type"]
+        ctx = item.get("ctx") or {}
+        plantilla = _POR_CAMPO.get((campo, tipo)) or _POR_TIPO.get(tipo)
+        if plantilla is None:
+            salida[campo] = "Revisá este campo."
+        else:
+            salida[campo] = plantilla.format(**ctx)
+    return salida
+
+
+def codigos_en_espanol(errors: dict[str, str]) -> dict[str, str]:
+    """Traduce campo -> código (capa 2 del servicio) a frases en español."""
+    return {
+        campo: _POR_CAMPO.get((campo, codigo), "Revisá este campo.")
+        for campo, codigo in errors.items()
+    }

@@ -1,6 +1,9 @@
 from flask import Flask
 from flask import render_template
+from flask_session import Session
+
 from .handlers.error import not_found, unauthorized, forbidden, internal_server_error, bad_request
+from .helpers.jinja_filters import register_filters
 from .config import config
 from core import database
 
@@ -20,14 +23,34 @@ def create_app(env="development", static_folder="../../static"):
             "En producción definí la variable de entorno DATABASE_URL."
         )
 
+    # Sesiones server-side (Flask-Session). El cliente solo guarda el session id.
+    Session(app)
+
     # Cada vez que se levanta el servidor se crean las tablas que falten
     database.init_app(app)
     with app.app_context():
         database.create_tables()
+        # En producción: carga inicial idempotente (roles, permisos, admin, sectores).
+        # En development/testing: usar `flask seed` o `flask reset-db`.
+        if env == "production":
+            from core.seeds import run as run_seeds
 
-    @app.route('/')
+            run_seeds()
+
+    # Filtros de Jinja (p. ej. hora_ar para mostrar fechas en hora de Argentina)
+    register_filters(app)
+
+    from .controllers.auth_controller import auth_bp
+    from .controllers.users_controller import users_bp
+    from .helpers.auth import login_required
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(users_bp)
+
+    @app.route("/")
+    @login_required
     def home():
-        return render_template('home.html')
+        return render_template("home.html")
 
     app.register_error_handler(400, bad_request)
     app.register_error_handler(401, unauthorized)
@@ -35,11 +58,21 @@ def create_app(env="development", static_folder="../../static"):
     app.register_error_handler(404, not_found)
     app.register_error_handler(500, internal_server_error)
 
-
     @app.cli.command('reset-db')
     def reset_db():
+        """Borra y recrea las tablas, y vuelve a cargar los seeds."""
         database.reset_db()
+        from core.seeds import run as run_seeds
+
+        run_seeds()
         print('Base de datos reiniciada.')
+
+    @app.cli.command('seed')
+    def seed():
+        """Carga datos iniciales (roles, permisos, admin). Idempotente."""
+        from core.seeds import run as run_seeds
+
+        run_seeds()
 
     return app
 
