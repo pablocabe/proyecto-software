@@ -1,0 +1,263 @@
+"""Lógica de negocio del módulo personal. Sin Flask."""
+
+import csv
+import io
+from typing import Any
+
+from pydantic import ValidationError
+
+from core.constants.personnel_types import (
+    PERSONNEL_TYPE_PERSONAL_FIJO,
+    PERSONNEL_TYPE_RESIDENTE,
+)
+from core.models.personnel import Personnel
+from core.repositories.personnel_repository import PersonnelRepository
+from core.services.menu_type_service import MenuTypeService
+from core.services.personnel_type_service import PersonnelTypeService
+from core.services.sector_service import SectorService
+from core.validators.personnel_validator import PersonnelFormDTO
+
+
+class PersonnelValidationError(Exception):
+    """Errores de negocio/capa 2. `errors` es campo -> código en inglés."""
+
+    def __init__(self, errors: dict[str, str]) -> None:
+        self.errors = errors
+        super().__init__(errors)
+
+
+class PersonnelNotFoundError(Exception):
+    """La persona solicitada no existe."""
+
+
+class PersonnelService:
+    """Lógica de negocio de la entidad Personnel."""
+
+    @staticmethod
+    def get(person_id: int) -> Personnel:
+        person = PersonnelRepository.get_by_id(person_id)
+        if person is None:
+            raise PersonnelNotFoundError()
+        return person
+
+    @staticmethod
+    def find_by_dni(dni: str) -> Personnel | None:
+        return PersonnelRepository.get_by_dni(dni)
+
+    @staticmethod
+    def list(
+        *,
+        dni: str | None = None,
+        name: str | None = None,
+        sector_id: int | None = None,
+        personnel_type_id: int | None = None,
+        is_active: bool | None = None,
+        sort_by: str = "created_at",
+        sort_dir: str = "desc",
+        page: int = 1,
+        per_page: int = 25,
+    ) -> tuple[list[Personnel], int]:
+        return PersonnelRepository.list_paginated(
+            dni=dni,
+            name=name,
+            sector_id=sector_id,
+            personnel_type_id=personnel_type_id,
+            is_active=is_active,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
+            page=page,
+            per_page=per_page,
+        )
+
+    @staticmethod
+    def create(dto: PersonnelFormDTO) -> Personnel:
+        errors = PersonnelService._validate_references(dto)
+        if errors:
+            raise PersonnelValidationError(errors)
+
+        sector_id = PersonnelService._resolve_sector(
+            dto.personnel_type_id, dto.sector_id
+        )
+
+        person = Personnel(
+            first_name=dto.first_name,
+            last_name=dto.last_name,
+            dni=dto.dni,
+            is_active=dto.is_active,
+            personnel_type_id=dto.personnel_type_id,
+            sector_id=sector_id,
+            menu_type_id=dto.menu_type_id,
+        )
+        return PersonnelRepository.save(person)
+
+    @staticmethod
+    def update(person_id: int, dto: PersonnelFormDTO) -> Personnel:
+        person = PersonnelRepository.get_by_id(person_id)
+        if person is None:
+            raise PersonnelNotFoundError()
+
+        errors = PersonnelService._validate_references(dto, person_id=person_id)
+        if errors:
+            raise PersonnelValidationError(errors)
+
+        sector_id = PersonnelService._resolve_sector(
+            dto.personnel_type_id, dto.sector_id
+        )
+
+        person.first_name = dto.first_name
+        person.last_name = dto.last_name
+        person.dni = dto.dni
+        person.is_active = dto.is_active
+        person.personnel_type_id = dto.personnel_type_id
+        person.sector_id = sector_id
+        person.menu_type_id = dto.menu_type_id
+
+        return PersonnelRepository.save(person)
+
+    @staticmethod
+    def destroy(person_id: int) -> str:
+        """Elimina físicamente si no tiene historial; si tiene historial, desactiva."""
+        person = PersonnelRepository.get_by_id(person_id)
+        if person is None:
+            raise PersonnelNotFoundError()
+
+        if PersonnelRepository.has_history(person_id):
+            person.is_active = False
+            PersonnelRepository.save(person)
+            return "deactivated"
+
+        PersonnelRepository.delete(person)
+        return "deleted"
+
+    @staticmethod
+    def import_from_csv(stream: Any) -> dict[str, Any]:
+        """Procesa e importa personal desde un archivo CSV.
+
+        Espera cabeceras: dni, first_name, last_name, personnel_type, sector, menu_type
+        Retorna diccionario con total_processed, imported_count, rejected_count y errors.
+        """
+        text_data = stream.read()
+        if isinstance(text_data, bytes):
+            # Detectar encoding utf-8 o latin-1 típico de Excel
+            try:
+                decoded = text_data.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                decoded = text_data.decode("latin-1")
+        else:
+            decoded = str(text_data)
+
+        # Detectar delimitador (, o ;)
+        sample = decoded[:2048] if len(decoded) > 2048 else decoded
+        try:
+            dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
+            delimiter = dialect.delimiter
+        except Exception:
+            delimiter = ","
+
+        reader = csv.DictReader(io.StringIO(decoded), delimiter=delimiter)
+        
+        # Normalizar cabeceras a minúsculas y sin espacios
+        if reader.fieldnames:
+            reader.fieldnames = [
+                f.strip().lower().replace(" ", "_") for f in reader.fieldnames if f
+            ]
+
+        # Mapeos rápidos para evitar queries en loop
+        personnel_types = {pt.name.lower(): pt.id for pt in PersonnelTypeService.list_all()}
+        menu_types = {mt.name.lower(): mt.id for mt in MenuTypeService.list_all()}
+        sectors = {s.name.lower(): s.id for s in SectorService.list_active()}
+
+        results = {
+            "total_processed": 0,
+            "imported_count": 0,
+            "rejected_count": 0,
+            "errors": [],
+        }
+
+        for row_number, row in enumerate(reader, start=2):
+            results["total_processed"] += 1
+            dni = (row.get("dni") or "").strip()
+            first_name = (row.get("first_name") or row.get("nombre") or "").strip()
+            last_name = (row.get("last_name") or row.get("apellido") or "").strip()
+            pt_name = (row.get("personnel_type") or row.get("tipo_personal") or "").strip().lower()
+            sector_name = (row.get("sector") or "").strip().lower()
+            mt_name = (row.get("menu_type") or row.get("menu") or row.get("tipo_menu") or "").strip().lower()
+
+            # Resolver IDs
+            pt_id = personnel_types.get(pt_name)
+            mt_id = menu_types.get(mt_name)
+            sec_id = sectors.get(sector_name) if sector_name else None
+
+            raw_dict = {
+                "first_name": first_name,
+                "last_name": last_name,
+                "dni": dni,
+                "personnel_type_id": pt_id or 0,
+                "sector_id": sec_id,
+                "menu_type_id": mt_id or 0,
+                "is_active": True,
+            }
+
+            try:
+                dto = PersonnelFormDTO(**raw_dict)
+                PersonnelService.create(dto)
+                results["imported_count"] += 1
+            except ValidationError as err:
+                msg = ", ".join(f"{e['loc'][0]}: {e['msg']}" for e in err.errors())
+                results["rejected_count"] += 1
+                results["errors"].append(f"Fila {row_number} (DNI {dni}): {msg}")
+            except PersonnelValidationError as err:
+                msg = ", ".join(f"{k}: {v}" for k, v in err.errors.items())
+                results["rejected_count"] += 1
+                results["errors"].append(f"Fila {row_number} (DNI {dni}): {msg}")
+            except Exception as e:
+                results["rejected_count"] += 1
+                results["errors"].append(f"Fila {row_number} (DNI {dni}): {str(e)}")
+
+        return results
+
+    @staticmethod
+    def _validate_references(
+        data: PersonnelFormDTO,
+        *,
+        person_id: int | None = None,
+    ) -> dict[str, str]:
+        """Reglas de negocio que consultan la base de datos."""
+        errors: dict[str, str] = {}
+
+        # 1. Unicidad de DNI
+        existing = PersonnelRepository.get_by_dni(data.dni)
+        if existing is not None and existing.id != person_id:
+            errors["dni"] = "dni_taken"
+
+        # 2. Existencia de Tipo de Personal
+        pt = PersonnelTypeService.get(data.personnel_type_id)
+        if pt is None:
+            errors["personnel_type_id"] = "personnel_type_not_found"
+            return errors
+
+        # 3. Reglas de Sector según Tipo de Personal
+        if pt.name == PERSONNEL_TYPE_PERSONAL_FIJO:
+            if data.sector_id is None:
+                errors["sector_id"] = "sector_required"
+            else:
+                sector = SectorService.get(data.sector_id)
+                if sector is None:
+                    errors["sector_id"] = "sector_not_found"
+                elif not sector.is_active:
+                    errors["sector_id"] = "sector_inactive"
+
+        # 4. Existencia de Tipo de Menú
+        mt = MenuTypeService.get(data.menu_type_id)
+        if mt is None:
+            errors["menu_type_id"] = "menu_type_not_found"
+
+        return errors
+
+    @staticmethod
+    def _resolve_sector(personnel_type_id: int, sector_id: int | None) -> int | None:
+        """Personal Fijo conserva sector; Residente se fuerza a None."""
+        pt = PersonnelTypeService.get(personnel_type_id)
+        if pt is not None and pt.name == PERSONNEL_TYPE_RESIDENTE:
+            return None
+        return sector_id
