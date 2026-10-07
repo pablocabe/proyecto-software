@@ -1,1 +1,1 @@
-"""Constantes de dominio compartidas (roles, etc.)."""
+"""Constantes de dominio compartidas (roles, tipos de personal/menú, etc.)."""

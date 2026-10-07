@@ -1,7 +1,6 @@
-"""Datos iniciales de la base (roles, permisos, admin, sectores, ajustes).
+"""Datos iniciales de la base (roles, permisos, admin, sectores, catálogos, ajustes).
 
 Idempotente: se puede volver a ejecutar sin duplicar filas.
-Más adelante se extiende acá con tipos de menú, etc.
 
 Credenciales del admin bootstrap (solo al crear, no al re-ejecutar):
   ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_DNI (variables de entorno).
@@ -12,9 +11,18 @@ import os
 
 from sqlalchemy import select
 
-from core.constants.roles import ROLE_ADMINISTRADOR, ROLE_NAMES
+from core.constants.menu_types import MENU_TYPE_NAMES
+from core.constants.personnel_types import PERSONNEL_TYPE_NAMES
+from core.constants.roles import (
+    ROLE_ADMINISTRADOR,
+    ROLE_JEFE_DE_SERVICIO,
+    ROLE_NAMES,
+    ROLE_SERVICIO_ALIMENTACION,
+)
 from core.database import db
+from core.models.menu_type import MenuType
 from core.models.permission import Permission
+from core.models.personnel_type import PersonnelType
 from core.models.role import Role
 from core.models.role_permission import RolePermission
 from core.models.sector import Sector
@@ -33,6 +41,15 @@ USER_PERMISSION_NAMES = (
     "user_update",
     "user_destroy",
     "user_show",
+)
+
+# Permisos del módulo personal (enunciado §6, mismo patrón).
+PERSONNEL_PERMISSION_NAMES = (
+    "personnel_index",
+    "personnel_new",
+    "personnel_update",
+    "personnel_destroy",
+    "personnel_show",
 )
 
 # Sectores/servicios del enunciado [*2]. Todos, activos, para desarrollo.
@@ -110,6 +127,26 @@ def _get_or_create_sector(name: str, description: str) -> Sector:
     return sector
 
 
+def _get_or_create_personnel_type(name: str) -> PersonnelType:
+    row = db.session.scalar(select(PersonnelType).filter_by(name=name))
+    if row is None:
+        row = PersonnelType(name=name)
+        db.session.add(row)
+        db.session.flush()
+        print(f"  + tipo de personal: {name}")
+    return row
+
+
+def _get_or_create_menu_type(name: str) -> MenuType:
+    row = db.session.scalar(select(MenuType).filter_by(name=name))
+    if row is None:
+        row = MenuType(name=name)
+        db.session.add(row)
+        db.session.flush()
+        print(f"  + tipo de menú: {name}")
+    return row
+
+
 def _ensure_role_permission(role: Role, permission: Permission) -> None:
     link = db.session.scalar(
         select(RolePermission).filter_by(
@@ -136,15 +173,42 @@ def seed_user_permissions() -> list[Permission]:
     return [_get_or_create_permission(name) for name in USER_PERMISSION_NAMES]
 
 
+def seed_personnel_permissions() -> list[Permission]:
+    """Carga los permisos del módulo personal (no los asigna a roles)."""
+    print("Permisos de personal...")
+    return [_get_or_create_permission(name) for name in PERSONNEL_PERMISSION_NAMES]
+
+
 def seed_admin_permissions(
     roles: dict[str, Role],
     permissions: list[Permission],
 ) -> None:
-    """Asigna los permisos user_* al rol Administrador."""
-    print("Permisos del Administrador...")
+    """Asigna permisos user_* al rol Administrador."""
+    print("Permisos del Administrador (usuarios)...")
     admin_role = roles[ROLE_ADMINISTRADOR]
     for permission in permissions:
         _ensure_role_permission(admin_role, permission)
+
+
+def seed_personnel_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Asigna permisos personnel_* a quien gestiona personal (enunciado §6).
+
+    Administrador, Jefe de Servicio y Servicio de Alimentación.
+    Sector Comedor no gestiona personal desde la app privada.
+    """
+    print("Permisos de personal por rol...")
+    role_names = (
+        ROLE_ADMINISTRADOR,
+        ROLE_JEFE_DE_SERVICIO,
+        ROLE_SERVICIO_ALIMENTACION,
+    )
+    for role_name in role_names:
+        role = roles[role_name]
+        for permission in permissions:
+            _ensure_role_permission(role, permission)
 
 
 def seed_sectors() -> list[Sector]:
@@ -154,6 +218,18 @@ def seed_sectors() -> list[Sector]:
         _get_or_create_sector(name, f"Sector/servicio: {name}")
         for name in _SEED_SECTOR_NAMES
     ]
+
+
+def seed_personnel_types() -> list[PersonnelType]:
+    """Catálogo de tipos de personal (enunciado [*1])."""
+    print("Tipos de personal...")
+    return [_get_or_create_personnel_type(name) for name in PERSONNEL_TYPE_NAMES]
+
+
+def seed_menu_types() -> list[MenuType]:
+    """Catálogo de tipos de menú (enunciado [*3])."""
+    print("Tipos de menú...")
+    return [_get_or_create_menu_type(name) for name in MENU_TYPE_NAMES]
 
 
 def seed_system_settings() -> SystemSetting:
@@ -231,9 +307,13 @@ def run(
     """Punto de entrada del seed. Extender acá futuros catálogos."""
     print("Cargando seeds...")
     roles = seed_roles()
-    permissions = seed_user_permissions()
-    seed_admin_permissions(roles, permissions)
+    user_permissions = seed_user_permissions()
+    personnel_permissions = seed_personnel_permissions()
+    seed_admin_permissions(roles, user_permissions)
+    seed_personnel_role_permissions(roles, personnel_permissions)
     seed_sectors()
+    seed_personnel_types()
+    seed_menu_types()
     seed_system_settings()
     seed_system_admin(
         roles,
