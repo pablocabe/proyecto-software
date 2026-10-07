@@ -2,7 +2,13 @@
 
 Idempotente: se puede volver a ejecutar sin duplicar filas.
 Más adelante se extiende acá con tipos de menú, etc.
+
+Credenciales del admin bootstrap (solo al crear, no al re-ejecutar):
+  ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_DNI (variables de entorno).
+  Si no están, se usan defaults locales de desarrollo.
 """
+
+import os
 
 from sqlalchemy import select
 
@@ -63,10 +69,10 @@ _SEED_SECTOR_NAMES = (
     "Genetica Idip",
 )
 
-# Credenciales solo para desarrollo local. Cambiar en producción.
-_ADMIN_EMAIL = "admin@hospital.local"
-_ADMIN_PASSWORD = "adminpass"
-_ADMIN_DNI = "30000001"
+# Defaults solo para desarrollo local. En producción: ADMIN_EMAIL / ADMIN_PASSWORD.
+_DEFAULT_ADMIN_EMAIL = "admin@hospital.local"
+_DEFAULT_ADMIN_PASSWORD = "adminpass"
+_DEFAULT_ADMIN_DNI = "30000001"
 
 
 def _get_or_create_role(name: str) -> Role:
@@ -145,40 +151,62 @@ def seed_sectors() -> list[Sector]:
     ]
 
 
-def seed_system_admin(roles: dict[str, Role]) -> None:
+def seed_system_admin(
+    roles: dict[str, Role],
+    *,
+    email: str | None = None,
+    password: str | None = None,
+    dni: str | None = None,
+) -> None:
     """Usuario bootstrap: rol Administrador + is_system_admin=True.
 
     is_system_admin no es un rol: es el flag de protección (p. ej. no bloqueable).
     El rol sigue siendo la fila 'Administrador' en roles.
+
+    Si el usuario ya existe, no toca la password (idempotente).
+    Nunca imprime la contraseña.
     """
+    email = email or os.environ.get("ADMIN_EMAIL", _DEFAULT_ADMIN_EMAIL)
+    password = password or os.environ.get(
+        "ADMIN_PASSWORD", _DEFAULT_ADMIN_PASSWORD
+    )
+    dni = dni or os.environ.get("ADMIN_DNI", _DEFAULT_ADMIN_DNI)
+
     print("Usuario administrador de sistema...")
-    existing = db.session.scalar(select(User).filter_by(email=_ADMIN_EMAIL))
+    existing = db.session.scalar(select(User).filter_by(email=email))
     if existing is not None:
-        print(f"  = ya existe: {_ADMIN_EMAIL}")
+        print(f"  = ya existe: {email}")
         return
 
     admin = User(
         first_name="Admin",
         last_name="Sistema",
-        email=_ADMIN_EMAIL,
-        dni=_ADMIN_DNI,
-        password_hash=hash_password(_ADMIN_PASSWORD),
+        email=email,
+        dni=dni,
+        password_hash=hash_password(password),
         is_active=True,
         is_system_admin=True,
         role_id=roles[ROLE_ADMINISTRADOR].id,
         sector_id=None,
     )
     db.session.add(admin)
-    print(f"  + {_ADMIN_EMAIL} (password: {_ADMIN_PASSWORD})")
+    print(f"  + {email}")
 
 
-def run() -> None:
+def run(
+    admin_email: str | None = None,
+    admin_password: str | None = None,
+) -> None:
     """Punto de entrada del seed. Extender acá futuros catálogos."""
     print("Cargando seeds...")
     roles = seed_roles()
     permissions = seed_user_permissions()
     seed_admin_permissions(roles, permissions)
     seed_sectors()
-    seed_system_admin(roles)
+    seed_system_admin(
+        roles,
+        email=admin_email,
+        password=admin_password,
+    )
     db.session.commit()
     print("Seeds cargados.")
