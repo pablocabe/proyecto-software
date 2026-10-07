@@ -29,12 +29,15 @@ def create_app(env="development", static_folder="../../static"):
     # Cada vez que se levanta el servidor se crean las tablas que falten
     database.init_app(app)
     with app.app_context():
-        database.create_tables()
-        # En producción: carga inicial idempotente (roles, permisos, admin, sectores).
-        # En development/testing: usar `flask seed` o `flask reset-db`.
+        if os.environ.get("resetdb"):
+            database.reset_db()
+            from core.seeds import run as run_seeds
+            run_seeds()
+        else:
+            database.create_tables()
+            
         if env == "production":
             from core.seeds import run as run_seeds
-
             run_seeds()
 
     # Filtros de Jinja (p. ej. hora_ar para mostrar fechas en hora de Argentina)
