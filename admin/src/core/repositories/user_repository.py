@@ -4,8 +4,9 @@ from sqlalchemy import Select, asc, desc, func, or_, select
 from core.database import db
 from core.models.user import User
 
-# Tope del enunciado (§2). Cuando exista seed de SystemSetting, el servicio
-# puede pedir ese valor; el repo igual no deja pasar de 25.
+# Tope duro del enunciado (§3 usuarios: máx. 25). El valor efectivo de
+# paginado vive en SystemSetting.items_per_page (seed §8); el servicio
+# puede leerlo y pasarlo acá. El repo igual no deja pasar de 25.
 _MAX_PER_PAGE = 25
 
 _SORT_FIELDS = frozenset({"created_at", "name", "email"})

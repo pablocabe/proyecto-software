@@ -1,4 +1,4 @@
-"""Datos iniciales de la base (roles, permisos, admin, sectores).
+"""Datos iniciales de la base (roles, permisos, admin, sectores, ajustes).
 
 Idempotente: se puede volver a ejecutar sin duplicar filas.
 Más adelante se extiende acá con tipos de menú, etc.
@@ -18,8 +18,13 @@ from core.models.permission import Permission
 from core.models.role import Role
 from core.models.role_permission import RolePermission
 from core.models.sector import Sector
+from core.models.system_setting import SystemSetting
 from core.models.user import User
 from core.utils.hashing import hash_password
+
+# Defaults del enunciado §8 (ajustes) / tope de paginación §3.
+_DEFAULT_ITEMS_PER_PAGE = 25
+_DEFAULT_MAINTENANCE_MESSAGE = ""
 
 # Permisos del módulo usuarios (enunciado §3, patrón modulo_accion).
 USER_PERMISSION_NAMES = (
@@ -151,6 +156,32 @@ def seed_sectors() -> list[Sector]:
     ]
 
 
+def seed_system_settings() -> SystemSetting:
+    """Fila única de ajustes del sistema (enunciado §8).
+
+    id=1 fijo (CheckConstraint singleton). Si ya existe, no la modifica.
+    """
+    print("Ajustes del sistema...")
+    existing = db.session.get(SystemSetting, 1)
+    if existing is not None:
+        print("  = ya existe: system_settings id=1")
+        return existing
+
+    settings = SystemSetting(
+        id=1,
+        items_per_page=_DEFAULT_ITEMS_PER_PAGE,
+        is_maintenance=False,
+        maintenance_message=_DEFAULT_MAINTENANCE_MESSAGE,
+    )
+    db.session.add(settings)
+    db.session.flush()
+    print(
+        f"  + items_per_page={_DEFAULT_ITEMS_PER_PAGE}, "
+        "is_maintenance=False"
+    )
+    return settings
+
+
 def seed_system_admin(
     roles: dict[str, Role],
     *,
@@ -203,6 +234,7 @@ def run(
     permissions = seed_user_permissions()
     seed_admin_permissions(roles, permissions)
     seed_sectors()
+    seed_system_settings()
     seed_system_admin(
         roles,
         email=admin_email,
