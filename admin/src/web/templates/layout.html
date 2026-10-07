@@ -84,9 +84,14 @@
                     <li class="nav-item">
                         <a class="nav-link is-unavailable" href="#">Sectores</a>
                     </li>
+                    {% if 'personnel_index' in session.get('permissions', []) %}
                     <li class="nav-item">
-                        <a class="nav-link is-unavailable" href="#">Personal</a>
+                        <a class="nav-link{% if request.endpoint and request.endpoint.startswith('personnel.') %} active{% endif %}"
+                           href="{{ url_for('personnel.index') }}">
+                            Personal
+                        </a>
                     </li>
+                    {% endif %}
                     <li class="nav-item">
                         <a class="nav-link is-unavailable" href="#">Tipos de menú</a>
                     </li>
