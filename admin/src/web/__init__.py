@@ -1,5 +1,7 @@
 from flask import Flask
 from flask import render_template
+from flask_session import Session
+
 from .handlers.error import not_found, unauthorized, forbidden, internal_server_error, bad_request
 from .helpers.jinja_filters import register_filters
 from .config import config
@@ -21,6 +23,9 @@ def create_app(env="development", static_folder="../../static"):
             "En producción definí la variable de entorno DATABASE_URL."
         )
 
+    # Sesiones server-side (Flask-Session). El cliente solo guarda el session id.
+    Session(app)
+
     # Cada vez que se levanta el servidor se crean las tablas que falten
     database.init_app(app)
     with app.app_context():
@@ -35,13 +40,17 @@ def create_app(env="development", static_folder="../../static"):
     # Filtros de Jinja (p. ej. hora_ar para mostrar fechas en hora de Argentina)
     register_filters(app)
 
+    from .controllers.auth_controller import auth_bp
     from .controllers.users_controller import users_bp
+    from .helpers.auth import login_required
 
+    app.register_blueprint(auth_bp)
     app.register_blueprint(users_bp)
 
-    @app.route('/')
+    @app.route("/")
+    @login_required
     def home():
-        return render_template('home.html')
+        return render_template("home.html")
 
     app.register_error_handler(400, bad_request)
     app.register_error_handler(401, unauthorized)
