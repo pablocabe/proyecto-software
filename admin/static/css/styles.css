@@ -196,14 +196,18 @@ h3,
     gap: 0.75rem;
 }
 
-.account-menu a {
+.account-menu a,
+.account-menu button.link-secondary {
     color: var(--fg-muted);
     text-decoration: none;
     font-size: 0.9rem;
+    cursor: pointer;
 }
 
 .account-menu a:hover,
-.account-menu a:focus {
+.account-menu a:focus,
+.account-menu button.link-secondary:hover,
+.account-menu button.link-secondary:focus {
     color: var(--accent);
     text-decoration: underline;
 }
@@ -242,6 +246,64 @@ h3,
     flex: 1;
     min-height: 0;
     background: var(--bg);
+}
+
+/* Login / pantallas sin sidenav: ocupar el alto útil y centrar el bloque */
+.shell--guest {
+    flex-direction: column;
+}
+
+.workspace--guest {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    width: 100%;
+    flex: 1;
+    padding: 2rem 1.25rem 2.5rem;
+}
+
+.workspace--guest .flash-stack {
+    width: 100%;
+    max-width: 26rem;
+}
+
+.workspace--guest .content-panel {
+    width: 100%;
+    max-width: 26rem;
+    display: flex;
+    justify-content: center;
+}
+
+.auth-stage {
+    width: 100%;
+}
+
+.auth-panel {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1.75rem 1.5rem 1.5rem;
+}
+
+.auth-form .form-control {
+    width: 100%;
+}
+
+.auth-submit {
+    width: 100%;
+}
+
+@media (min-width: 768px) {
+    .workspace--guest {
+        padding: 3rem 1.5rem;
+    }
+
+    .auth-panel {
+        padding: 2rem 2rem 1.75rem;
+    }
 }
 
 .sidenav {
@@ -296,6 +358,52 @@ h3,
     border: 0;
     border-radius: 0;
     padding: 0;
+}
+
+/*
+  Formularios y detalle en 2 columnas (md+).
+  Ancho acotado para no estirar inputs; listados siguen a todo el ancho.
+*/
+.page-form {
+    width: 100%;
+    max-width: 52rem;
+}
+
+.page-narrow {
+    width: 100%;
+    max-width: 40rem;
+}
+
+/* Enlaces de navegación secundaria (volver al listado / detalle) */
+.back-link {
+    color: var(--fg-muted);
+    text-decoration: none;
+    font-size: 0.95rem;
+}
+
+.back-link:hover,
+.back-link:focus {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.detail-item {
+    padding: 0.85rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    height: 100%;
+}
+
+.detail-label {
+    font-size: 0.8rem;
+    color: var(--fg-muted);
+    margin-bottom: 0.25rem;
+}
+
+.detail-value {
+    color: var(--fg);
+    word-break: break-word;
 }
 
 .site-footer {
