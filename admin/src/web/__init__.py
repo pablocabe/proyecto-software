@@ -46,11 +46,13 @@ def create_app(env="development", static_folder="../../static"):
     register_filters(app)
 
     from .controllers.auth_controller import auth_bp
+    from .controllers.personnel_controller import personnel_bp
     from .controllers.users_controller import users_bp
     from .helpers.auth import login_required
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(users_bp)
+    app.register_blueprint(personnel_bp)
 
     @app.route("/")
     @login_required
