@@ -52,6 +52,15 @@ PERSONNEL_PERMISSION_NAMES = (
     "personnel_show",
 )
 
+# Permisos del módulo sectores (enunciado §5, mismo patrón).
+SECTOR_PERMISSION_NAMES = (
+    "sector_index",
+    "sector_new",
+    "sector_update",
+    "sector_destroy",
+    "sector_show",
+)
+
 # Sectores/servicios del enunciado [*2]. Todos, activos, para desarrollo.
 _SEED_SECTOR_NAMES = (
     "Medicos Internos",
@@ -179,12 +188,18 @@ def seed_personnel_permissions() -> list[Permission]:
     return [_get_or_create_permission(name) for name in PERSONNEL_PERMISSION_NAMES]
 
 
+def seed_sector_permissions() -> list[Permission]:
+    """Carga los permisos del módulo sectores (no los asigna a roles)."""
+    print("Permisos de sectores...")
+    return [_get_or_create_permission(name) for name in SECTOR_PERMISSION_NAMES]
+
+
 def seed_admin_permissions(
     roles: dict[str, Role],
     permissions: list[Permission],
 ) -> None:
-    """Asigna permisos user_* al rol Administrador."""
-    print("Permisos del Administrador (usuarios)...")
+    """Asigna permisos al rol Administrador (user_*, sector_*, etc.)."""
+    print("Permisos del Administrador...")
     admin_role = roles[ROLE_ADMINISTRADOR]
     for permission in permissions:
         _ensure_role_permission(admin_role, permission)
@@ -308,8 +323,9 @@ def run(
     print("Cargando seeds...")
     roles = seed_roles()
     user_permissions = seed_user_permissions()
+    sector_permissions = seed_sector_permissions()
     personnel_permissions = seed_personnel_permissions()
-    seed_admin_permissions(roles, user_permissions)
+    seed_admin_permissions(roles, user_permissions + sector_permissions)
     seed_personnel_role_permissions(roles, personnel_permissions)
     seed_sectors()
     seed_personnel_types()
