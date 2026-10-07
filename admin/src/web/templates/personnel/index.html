@@ -1,0 +1,189 @@
+{% extends "layout.html" %}
+
+{% block title %}Personal del hospital{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0">Personal del hospital</h1>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#modalCsv">
+                Importar CSV
+            </button>
+            <a class="btn btn-primary" href="{{ url_for('personnel.new') }}">Nuevo personal</a>
+        </div>
+    </div>
+
+    {# Formulario de filtros #}
+    <form method="get" action="{{ url_for('personnel.index') }}" class="row g-2 align-items-end mb-4">
+        <div class="col-md-2">
+            <label class="form-label" for="filter-dni">DNI</label>
+            <input class="form-control" type="search" id="filter-dni" name="dni"
+                   value="{{ filters.dni }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="filter-name">Nombre / apellido</label>
+            <input class="form-control" type="search" id="filter-name" name="name"
+                   value="{{ filters.name }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="filter-type">Tipo</label>
+            <select class="form-select" id="filter-type" name="personnel_type_id">
+                <option value="">Todos</option>
+                {% for pt in personnel_types %}
+                    <option value="{{ pt.id }}"
+                        {% if filters.personnel_type_id|string == pt.id|string %}selected{% endif %}>
+                        {{ pt.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="filter-sector">Sector</label>
+            <select class="form-select" id="filter-sector" name="sector_id">
+                <option value="">Todos</option>
+                {% for sector in sectors %}
+                    <option value="{{ sector.id }}"
+                        {% if filters.sector_id|string == sector.id|string %}selected{% endif %}>
+                        {{ sector.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="filter-active">Estado</label>
+            <select class="form-select" id="filter-active" name="is_active">
+                <option value="">Todos</option>
+                <option value="1" {% if filters.is_active == '1' %}selected{% endif %}>Activos</option>
+                <option value="0" {% if filters.is_active == '0' %}selected{% endif %}>Inactivos</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="sort-by">Ordenar por</label>
+            <select class="form-select" id="sort-by" name="sort_by">
+                <option value="created_at" {% if filters.sort_by == 'created_at' %}selected{% endif %}>Alta</option>
+                <option value="name" {% if filters.sort_by == 'name' %}selected{% endif %}>Apellido y nombre</option>
+                <option value="dni" {% if filters.sort_by == 'dni' %}selected{% endif %}>DNI</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="sort-dir">Dirección</label>
+            <select class="form-select" id="sort-dir" name="sort_dir">
+                <option value="desc" {% if filters.sort_dir == 'desc' %}selected{% endif %}>Descendente</option>
+                <option value="asc" {% if filters.sort_dir == 'asc' %}selected{% endif %}>Ascendente</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-outline-primary w-100">Filtrar</button>
+        </div>
+    </form>
+
+    <p class="text-body-secondary mb-2">
+        {{ total }} resultado{% if total != 1 %}s{% endif %}
+        · página {{ page }} de {{ total_pages }}
+        · máx. {{ per_page }} por página
+    </p>
+
+    {% if personnel %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Apellido y nombre</th>
+                        <th>DNI</th>
+                        <th>Tipo</th>
+                        <th>Sector</th>
+                        <th>Menú</th>
+                        <th>Estado</th>
+                        <th>Alta</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in personnel %}
+                        <tr>
+                            <td>{{ p.last_name }}, {{ p.first_name }}</td>
+                            <td>{{ p.dni }}</td>
+                            <td>
+                                <span class="badge bg-secondary">
+                                    {{ p.personnel_type.name if p.personnel_type else '—' }}
+                                </span>
+                            </td>
+                            <td>{{ p.sector.name if p.sector else 'Sin sector' }}</td>
+                            <td>{{ p.menu_type.name if p.menu_type else 'General' }}</td>
+                            <td>
+                                {% if p.is_active %}
+                                    <span class="badge badge-status-active">Activo</span>
+                                {% else %}
+                                    <span class="badge badge-status-blocked">Inactivo</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ p.created_at | hora_ar }}</td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-secondary"
+                                   href="{{ url_for('personnel.show', person_id=p.id) }}">Ver</a>
+                                <a class="btn btn-sm btn-outline-primary"
+                                   href="{{ url_for('personnel.edit', person_id=p.id) }}">Editar</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if total_pages > 1 %}
+            <nav aria-label="Paginación de personal">
+                <ul class="pagination">
+                    <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+                        <a class="page-link"
+                           href="{{ url_for('personnel.index', page=page - 1, **filters) if page > 1 else '#' }}">
+                            Anterior
+                        </a>
+                    </li>
+                    {% for p in range(1, total_pages + 1) %}
+                        <li class="page-item {% if p == page %}active{% endif %}">
+                            <a class="page-link"
+                               href="{{ url_for('personnel.index', page=p, **filters) }}">{{ p }}</a>
+                        </li>
+                    {% endfor %}
+                    <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+                        <a class="page-link"
+                           href="{{ url_for('personnel.index', page=page + 1, **filters) if page < total_pages else '#' }}">
+                            Siguiente
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        {% endif %}
+    {% else %}
+        <p class="mb-0 text-body-secondary">No se encontró personal con esos filtros.</p>
+    {% endif %}
+
+    {# Modal de Importación CSV #}
+    <div class="modal fade" id="modalCsv" tabindex="-1" aria-labelledby="modalCsvLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="post" action="{{ url_for('personnel.import_csv') }}" enctype="multipart/form-data">
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="modalCsvLabel">Importar personal desde CSV</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-body-secondary">
+                            El archivo CSV debe incluir las siguientes columnas:
+                            <br><code>dni, first_name, last_name, personnel_type, sector, menu_type</code>
+                        </p>
+                        <div class="mb-3">
+                            <label for="csv_file" class="form-label">Seleccionar archivo (.csv)</label>
+                            <input class="form-control" type="file" id="csv_file" name="csv_file" accept=".csv" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-success">Procesar importación</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+

@@ -1,0 +1,109 @@
+{# Campos compartidos de alta/edición de Personal. Espera: form, errores, personnel_types, menu_types, sectors, residente_type_id, mode ('create'|'edit') #}
+
+{% if errores.form %}
+    <div class="alert alert-danger" role="alert">{{ errores.form }}</div>
+{% endif %}
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label class="form-label" for="first_name">Nombre</label>
+        <input class="form-control" type="text" id="first_name" name="first_name"
+               value="{{ form.get('first_name', '') }}" required maxlength="50"
+               autocomplete="given-name">
+        {% if errores.first_name %}<div class="form-text text-danger">{{ errores.first_name }}</div>{% endif %}
+    </div>
+
+    <div class="col-md-6">
+        <label class="form-label" for="last_name">Apellido</label>
+        <input class="form-control" type="text" id="last_name" name="last_name"
+               value="{{ form.get('last_name', '') }}" required maxlength="50"
+               autocomplete="family-name">
+        {% if errores.last_name %}<div class="form-text text-danger">{{ errores.last_name }}</div>{% endif %}
+    </div>
+
+    <div class="col-md-6">
+        <label class="form-label" for="dni">DNI</label>
+        <input class="form-control" type="text" id="dni" name="dni"
+               value="{{ form.get('dni', '') }}" required maxlength="8" inputmode="numeric"
+               autocomplete="off">
+        {% if errores.dni %}<div class="form-text text-danger">{{ errores.dni }}</div>{% endif %}
+    </div>
+
+    <div class="col-md-6">
+        <label class="form-label" for="personnel_type_id">Tipo de personal</label>
+        <select class="form-select" id="personnel_type_id" name="personnel_type_id" required>
+            <option value="">Elegí un tipo de personal</option>
+            {% for pt in personnel_types %}
+                <option value="{{ pt.id }}"
+                    {% if form.get('personnel_type_id')|string == pt.id|string %}selected{% endif %}>
+                    {{ pt.name }}
+                </option>
+            {% endfor %}
+        </select>
+        {% if errores.personnel_type_id %}<div class="form-text text-danger">{{ errores.personnel_type_id }}</div>{% endif %}
+    </div>
+
+    <div class="col-md-6" id="sector-field">
+        <label class="form-label" for="sector_id">Sector (obligatorio para Personal Fijo)</label>
+        <select class="form-select" id="sector_id" name="sector_id">
+            <option value="">Sin sector</option>
+            {% for sector in sectors %}
+                <option value="{{ sector.id }}"
+                    {% if form.get('sector_id')|string == sector.id|string %}selected{% endif %}>
+                    {{ sector.name }}
+                </option>
+            {% endfor %}
+        </select>
+        {% if errores.sector_id %}<div class="form-text text-danger">{{ errores.sector_id }}</div>{% endif %}
+        <div class="form-text" id="sector-help-text">Los residentes no tienen sector asignado.</div>
+    </div>
+
+    <div class="col-md-6">
+        <label class="form-label" for="menu_type_id">Tipo de menú asignado</label>
+        <select class="form-select" id="menu_type_id" name="menu_type_id" required>
+            <option value="">Elegí un menú</option>
+            {% for mt in menu_types %}
+                <option value="{{ mt.id }}"
+                    {% if form.get('menu_type_id')|string == mt.id|string %}selected{% endif %}>
+                    {{ mt.name }}
+                </option>
+            {% endfor %}
+        </select>
+        {% if errores.menu_type_id %}<div class="form-text text-danger">{{ errores.menu_type_id }}</div>{% endif %}
+    </div>
+
+    <div class="col-md-6">
+        <label class="form-label" for="is_active">Estado</label>
+        <select class="form-select" id="is_active" name="is_active" required>
+            <option value="1" {% if form.get('is_active')|string != '0' %}selected{% endif %}>Activo</option>
+            <option value="0" {% if form.get('is_active')|string == '0' %}selected{% endif %}>Inactivo</option>
+        </select>
+        {% if errores.is_active %}<div class="form-text text-danger">{{ errores.is_active }}</div>{% endif %}
+    </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const typeSelect = document.getElementById("personnel_type_id");
+        const sectorField = document.getElementById("sector-field");
+        const sectorSelect = document.getElementById("sector_id");
+        const residenteTypeId = {{ residente_type_id | tojson }};
+
+        function toggleSector() {
+            if (residenteTypeId && typeSelect.value === String(residenteTypeId)) {
+                sectorSelect.value = "";
+                sectorSelect.disabled = true;
+                sectorField.style.opacity = "0.5";
+            } else {
+                sectorSelect.disabled = false;
+                sectorField.style.opacity = "1";
+            }
+        }
+
+        if (typeSelect) {
+            typeSelect.addEventListener("change", toggleSector);
+            toggleSector();
+        }
+    });
+</script>
+
