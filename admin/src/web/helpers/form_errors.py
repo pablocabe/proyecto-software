@@ -5,9 +5,13 @@ from pydantic import ValidationError
 _POR_CAMPO = {
     ("email", "email_format"): "Ingresá un email válido.",
     ("email", "email_taken"): "Ese email ya está registrado.",
+    ("email", "missing"): "El email es obligatorio.",
+    ("email", "string_too_short"): "El email es obligatorio.",
     ("dni", "dni_digits"): "El DNI debe tener entre 7 y 8 dígitos.",
     ("dni", "dni_taken"): "Ese DNI ya está registrado.",
     ("password", "string_too_short"): "La contraseña debe tener al menos 8 caracteres.",
+    ("password", "missing"): "La contraseña es obligatoria.",
+    ("password", "password_required"): "La contraseña es obligatoria.",
     ("confirm_password", "string_too_short"): "La contraseña debe tener al menos 8 caracteres.",
     ("confirm_password", "passwords_mismatch"): "Las contraseñas no coinciden.",
     ("role_id", "missing"): "El rol es obligatorio.",

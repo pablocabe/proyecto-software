@@ -31,6 +31,16 @@ class UserService:
         return user
 
     @staticmethod
+    def find_by_id(user_id: int) -> User | None:
+        """Como get, pero None si no existe (p. ej. chequeo de sesión)."""
+        return UserRepository.get_by_id(user_id)
+
+    @staticmethod
+    def find_by_email(email: str) -> User | None:
+        """Busca por email normalizado (strip + lower)."""
+        return UserRepository.get_by_email(email.strip().lower())
+
+    @staticmethod
     def list(
         *,
         email: str | None = None,

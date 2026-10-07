@@ -3,8 +3,8 @@ import re
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
 
-# Formato mínimo: texto, una @, y un dominio con al menos un punto. Sin espacios.
-_EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+from core.validators.email import assert_email_format, normalize_email
+
 # Letras, incluidas tildes y ñ. Un espacio, un guion o un apóstrofe solo entre palabras.
 _NAME_PATTERN = re.compile(r"^[^\W\d_]+(?:[ '\-][^\W\d_]+)*$")
 
@@ -46,22 +46,13 @@ class UserFormDTO(BaseModel):
 
     @field_validator("email", mode="before")
     @classmethod
-    def normalize_email(cls, value: object) -> object:
-        """Recorta el email y lo pasa a minúsculas antes de revisar el formato.
-
-        Admin@Hospital.com y admin@hospital.com quedan iguales.
-        """
-        if isinstance(value, str):
-            return value.strip().lower()
-        return value
+    def normalize_email_field(cls, value: object) -> object:
+        return normalize_email(value)
 
     @field_validator("email")
     @classmethod
     def email_format(cls, value: str) -> str:
-        """Rechaza un email que no tiene el formato mínimo."""
-        if not _EMAIL_PATTERN.match(value):
-            raise PydanticCustomError("email_format", "Invalid email format")
-        return value
+        return assert_email_format(value)
 
     @field_validator("dni", mode="before")
     @classmethod

@@ -1,7 +1,7 @@
 """CRUD web de usuarios.
 
 Flujo: Controlador → DTO (capa 1) → UserService (capa 2) → repos vía servicios.
-Español solo acá / form_errors. Sin gate de permisos todavía (TODO login).
+Español solo acá / form_errors. Gates: login + permisos user_*.
 """
 
 from math import ceil
@@ -19,9 +19,9 @@ from core.services.user_service import (
 )
 from core.validators.user_validators import UserCreateDTO, UserUpdateDTO
 
+from ..helpers.auth import permission_required
 from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
 
-# TODO(auth): restringir a Admin / permisos user_* cuando exista login.
 users_bp = Blueprint("users", __name__, url_prefix="/users")
 
 _PER_PAGE = 25
@@ -82,6 +82,7 @@ def _optional_bool(name: str) -> bool | None:
 
 
 @users_bp.route("/")
+@permission_required("user_index")
 def index():
     """Listado con filtros, orden y paginación."""
     email = _optional_str("email")
@@ -131,6 +132,7 @@ def index():
 
 
 @users_bp.route("/<int:user_id>")
+@permission_required("user_show")
 def show(user_id: int):
     try:
         user = UserService.get(user_id)
@@ -144,6 +146,7 @@ def show(user_id: int):
 
 
 @users_bp.route("/new", methods=["GET", "POST"])
+@permission_required("user_new")
 def new():
     if request.method == "POST":
         form_data = request.form.to_dict()
@@ -173,6 +176,7 @@ def new():
 
 
 @users_bp.route("/<int:user_id>/edit", methods=["GET", "POST"])
+@permission_required("user_update")
 def edit(user_id: int):
     try:
         user = UserService.get(user_id)
@@ -215,6 +219,7 @@ def edit(user_id: int):
 
 
 @users_bp.route("/<int:user_id>/delete", methods=["POST"])
+@permission_required("user_destroy")
 def delete(user_id: int):
     try:
         UserService.destroy(user_id)
