@@ -1,0 +1,11 @@
+dni,first_name,last_name,personnel_type,sector,menu_type
+20345678,María,González,Personal Fijo,Medicos Internos,General
+31456789,Carlos,López,Personal Fijo,Quirofano,Vegetariano
+28567890,Ana Laura,Martínez,Personal Fijo,Laboratorio De Guardia,General
+35678901,Diego,Fernández,Residente,,General
+22789012,Laura,Sánchez,Personal Fijo,Equipo De Guardia,General
+40890123,Valentina,Rodríguez,Residente,,Vegetariano
+27901234,Roberto,Díaz,Personal Fijo,Rayos,General
+33012345,Florencia,Pérez,Personal Fijo,Medicos Internos,Celiaco
+38123456,Nicolás,Gómez,Residente,,General
+25234567,Patricia,Ruiz,Personal Fijo,Hemoterapia,Vegetariano
