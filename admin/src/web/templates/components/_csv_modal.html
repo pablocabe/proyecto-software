@@ -1,0 +1,34 @@
+{# Componente modal genérico para importación CSV.
+   Parámetros:
+   - modal_id (opcional, default 'modalCsv')
+   - action_url (url_for de la acción POST)
+   - title (título del modal)
+   - columns_help (ej: 'dni, first_name, last_name, personnel_type, sector, menu_type')
+#}
+<div class="modal fade" id="{{ modal_id | default('modalCsv') }}" tabindex="-1" aria-labelledby="{{ modal_id | default('modalCsv') }}Label" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="{{ action_url }}" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="{{ modal_id | default('modalCsv') }}Label">{{ title }}</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-body-secondary mb-3">
+                        El archivo CSV debe incluir las siguientes columnas:
+                        <br><code>{{ columns_help }}</code>
+                    </p>
+                    <div class="mb-3">
+                        <label for="csv_file" class="form-label">Seleccionar archivo (.csv)</label>
+                        <input class="form-control" type="file" id="csv_file" name="csv_file" accept=".csv" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Procesar importación</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
