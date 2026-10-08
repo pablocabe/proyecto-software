@@ -81,9 +81,16 @@
                         </a>
                     </li>
                     {% endif %}
+
+                    {% if 'sector_index' in session.get('permissions', []) %}
                     <li class="nav-item">
-                        <a class="nav-link is-unavailable" href="#">Sectores</a>
+                        <a class="nav-link{% if request.endpoint and request.endpoint.startswith('sectors.') %} active{% endif %}"
+                           href="{{ url_for('sectors.index') }}">
+                            Sectores
+                        </a>
                     </li>
+                    {% endif %}
+
                     <li class="nav-item">
                         <a class="nav-link is-unavailable" href="#">Personal</a>
                     </li>
