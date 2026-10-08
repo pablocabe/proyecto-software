@@ -8,6 +8,7 @@ from math import ceil
 
 from flask import (
     Blueprint,
+    Response,
     abort,
     flash,
     redirect,
@@ -269,4 +270,18 @@ def import_csv():
         flash(msg, "success")
 
     return redirect(url_for("personnel.index"))
+
+
+@personnel_bp.route("/export-csv", methods=["GET"])
+@permission_required("personnel_index")
+def export_csv():
+    """Descarga de personal en formato CSV con codificación UTF-8 BOM."""
+    csv_bytes = PersonnelService.export_to_csv()
+    return Response(
+        csv_bytes,
+        mimetype="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": "attachment; filename=personal_hospital.csv"
+        },
+    )
 

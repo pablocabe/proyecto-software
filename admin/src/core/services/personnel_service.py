@@ -1,10 +1,8 @@
-"""Lógica de negocio del módulo personal. Sin Flask."""
-
-import csv
-import io
 from typing import Any
 
 from pydantic import ValidationError
+
+from core.utils.csv import generate_csv_bytes, read_csv
 
 from core.constants.personnel_types import (
     PERSONNEL_TYPE_PERSONAL_FIJO,
@@ -131,39 +129,12 @@ class PersonnelService:
 
     @staticmethod
     def import_from_csv(stream: Any) -> dict[str, Any]:
-        """Procesa e importa personal desde un archivo CSV.
+        """Procesa e importa personal desde un archivo CSV utilizando core.utils.csv."""
+        rows = read_csv(stream)
 
-        Espera cabeceras: dni, first_name, last_name, personnel_type, sector, menu_type
-        Retorna diccionario con total_processed, imported_count, rejected_count y errors.
-        """
-        text_data = stream.read()
-        if isinstance(text_data, bytes):
-            # Detectar encoding utf-8 o latin-1 típico de Excel
-            try:
-                decoded = text_data.decode("utf-8-sig")
-            except UnicodeDecodeError:
-                decoded = text_data.decode("latin-1")
-        else:
-            decoded = str(text_data)
-
-        # Detectar delimitador (, o ;)
-        sample = decoded[:2048] if len(decoded) > 2048 else decoded
-        try:
-            dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
-            delimiter = dialect.delimiter
-        except Exception:
-            delimiter = ","
-
-        reader = csv.DictReader(io.StringIO(decoded), delimiter=delimiter)
-        
-        # Normalizar cabeceras a minúsculas y sin espacios
-        if reader.fieldnames:
-            reader.fieldnames = [
-                f.strip().lower().replace(" ", "_") for f in reader.fieldnames if f
-            ]
-
-        # Mapeos rápidos para evitar queries en loop
-        personnel_types = {pt.name.lower(): pt.id for pt in PersonnelTypeService.list_all()}
+        personnel_types = {
+            pt.name.lower(): pt.id for pt in PersonnelTypeService.list_all()
+        }
         menu_types = {mt.name.lower(): mt.id for mt in MenuTypeService.list_all()}
         sectors = {s.name.lower(): s.id for s in SectorService.list_active()}
 
@@ -174,16 +145,19 @@ class PersonnelService:
             "errors": [],
         }
 
-        for row_number, row in enumerate(reader, start=2):
+        for row_number, row in rows:
             results["total_processed"] += 1
             dni = (row.get("dni") or "").strip()
             first_name = (row.get("first_name") or row.get("nombre") or "").strip()
             last_name = (row.get("last_name") or row.get("apellido") or "").strip()
-            pt_name = (row.get("personnel_type") or row.get("tipo_personal") or "").strip().lower()
+            pt_name = (
+                row.get("personnel_type") or row.get("tipo_personal") or ""
+            ).strip().lower()
             sector_name = (row.get("sector") or "").strip().lower()
-            mt_name = (row.get("menu_type") or row.get("menu") or row.get("tipo_menu") or "").strip().lower()
+            mt_name = (
+                row.get("menu_type") or row.get("menu") or row.get("tipo_menu") or ""
+            ).strip().lower()
 
-            # Resolver IDs
             pt_id = personnel_types.get(pt_name)
             mt_id = menu_types.get(mt_name)
             sec_id = sectors.get(sector_name) if sector_name else None
@@ -215,6 +189,35 @@ class PersonnelService:
                 results["errors"].append(f"Fila {row_number} (DNI {dni}): {str(e)}")
 
         return results
+
+    @staticmethod
+    def export_to_csv() -> bytes:
+        """Exporta todo el personal a bytes de archivo CSV."""
+        personnel_list = PersonnelRepository.list_all()
+        fieldnames = [
+            "dni",
+            "first_name",
+            "last_name",
+            "personnel_type",
+            "sector",
+            "menu_type",
+            "is_active",
+        ]
+        data_rows = []
+        for p in personnel_list:
+            data_rows.append(
+                {
+                    "dni": p.dni,
+                    "first_name": p.first_name,
+                    "last_name": p.last_name,
+                    "personnel_type": p.personnel_type.name if p.personnel_type else "",
+                    "sector": p.sector.name if p.sector else "Sin sector",
+                    "menu_type": p.menu_type.name if p.menu_type else "General",
+                    "is_active": "Activo" if p.is_active else "Inactivo",
+                }
+            )
+        return generate_csv_bytes(fieldnames, data_rows)
+
 
     @staticmethod
     def _validate_references(

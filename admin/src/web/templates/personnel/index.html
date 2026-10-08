@@ -6,6 +6,9 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h1 class="h3 mb-0">Personal del hospital</h1>
         <div class="d-flex gap-2">
+            <a class="btn btn-outline-secondary" href="{{ url_for('personnel.export_csv') }}">
+                Exportar CSV
+            </a>
             <button type="button" class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#modalCsv">
                 Importar CSV
             </button>
@@ -158,32 +161,11 @@
         <p class="mb-0 text-body-secondary">No se encontró personal con esos filtros.</p>
     {% endif %}
 
-    {# Modal de Importación CSV #}
-    <div class="modal fade" id="modalCsv" tabindex="-1" aria-labelledby="modalCsvLabel" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <form method="post" action="{{ url_for('personnel.import_csv') }}" enctype="multipart/form-data">
-                    <div class="modal-header">
-                        <h2 class="modal-title h5" id="modalCsvLabel">Importar personal desde CSV</h2>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                    </div>
-                    <div class="modal-body">
-                        <p class="small text-body-secondary">
-                            El archivo CSV debe incluir las siguientes columnas:
-                            <br><code>dni, first_name, last_name, personnel_type, sector, menu_type</code>
-                        </p>
-                        <div class="mb-3">
-                            <label for="csv_file" class="form-label">Seleccionar archivo (.csv)</label>
-                            <input class="form-control" type="file" id="csv_file" name="csv_file" accept=".csv" required>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-success">Procesar importación</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
+    {# Componente modal genérico de importación CSV #}
+    {% with action_url=url_for('personnel.import_csv'),
+            title='Importar personal desde CSV',
+            columns_help='dni, first_name, last_name, personnel_type, sector, menu_type' %}
+        {% include "components/_csv_modal.html" %}
+    {% endwith %}
 {% endblock %}
 
