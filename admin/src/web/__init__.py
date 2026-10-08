@@ -37,7 +37,7 @@ def create_app(env="development", static_folder="../../static"):
             run_seeds()
         else:
             database.create_tables()
-            
+
         if env == "production":
             from core.seeds import run as run_seeds
             run_seeds()
@@ -47,10 +47,12 @@ def create_app(env="development", static_folder="../../static"):
 
     from .controllers.auth_controller import auth_bp
     from .controllers.users_controller import users_bp
+    from .controllers.sectors_controller import sectors_bp
     from .helpers.auth import login_required
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(users_bp)
+    app.register_blueprint(sectors_bp)
 
     @app.route("/")
     @login_required

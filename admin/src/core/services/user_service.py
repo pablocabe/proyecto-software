@@ -198,3 +198,70 @@ class UserService:
     @staticmethod
     def _is_protected_admin(user: User) -> bool:
         return UserService.is_protected_admin(user)
+
+    @staticmethod
+    def assign_sector(user_id: int, sector_id: int) -> User:
+        """Asigna un usuario a un sector."""
+        user = UserRepository.get_by_id(user_id)
+        if user is None:
+            raise UserNotFoundError()
+
+        user.sector_id = sector_id
+        return UserRepository.save(user)
+
+    @staticmethod
+    def clear_sector(user_id: int) -> User:
+        """Deja user.sector_id = None (saca al jefe del sector)."""
+        user = UserRepository.get_by_id(user_id)
+        if user is None:
+            raise UserNotFoundError()
+
+        user.sector_id = None
+        return UserRepository.save(user)
+
+    @staticmethod
+    def list_jefes(sector_id: int | None = None) -> list[User]:
+        """Devuelve los usuarios con rol Jefe de Servicio que están libres,
+        más los que ya pertenecen al sector que se está editando."""
+
+        roles = RoleService.list_all()
+        role_jefe = next((rol for rol in roles if rol.name == ROLE_JEFE_DE_SERVICIO), None)
+
+        if not role_jefe:
+            return []
+
+        return UserRepository.list_by_role_and_sector(
+            role_id=role_jefe.id,
+            sector_id=sector_id
+        )
+
+    @staticmethod
+    def list_jefes_for_sector_form(sector_id: int | None = None) -> list:
+        """
+        Devuelve usuarios activos con rol Jefe de Servicio que estén libres
+        (sin sector) o que ya pertenezcan al sector que estamos editando.
+        """
+        from core.services.role_service import RoleService
+        from core.constants.roles import ROLE_JEFE_DE_SERVICIO
+
+        roles = RoleService.list_all()
+        jefe_role = next((r for r in roles if r.name == ROLE_JEFE_DE_SERVICIO), None)
+
+        if not jefe_role:
+            return []
+
+        # Usamos tu propio método list para traer todos los jefes activos
+        jefes, _ = UserService.list(
+            role_id=jefe_role.id,
+            is_active=True,
+            per_page=1000  # Un número grande para asegurar que vengan todos
+        )
+
+        # Filtramos: solo los que no tienen sector asignado,
+        # o los que ya están asignados al sector que estamos viendo/editando
+        jefes_disponibles = [
+            jefe for jefe in jefes
+            if jefe.sector_id is None or (sector_id is not None and jefe.sector_id == sector_id)
+        ]
+
+        return jefes_disponibles
