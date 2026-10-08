@@ -116,6 +116,7 @@ def index():
     )
     total_pages = max(1, ceil(total / _PER_PAGE)) if total else 1
 
+    form_ctx = _form_context()
     return render_template(
         "personnel/index.html",
         personnel=personnel_list,
@@ -123,8 +124,6 @@ def index():
         page=page,
         total_pages=total_pages,
         per_page=_PER_PAGE,
-        personnel_types=PersonnelTypeService.list_all(),
-        sectors=SectorService.list_active(),
         filters={
             "dni": dni or "",
             "name": name or "",
@@ -134,6 +133,7 @@ def index():
             "sort_by": sort_by,
             "sort_dir": sort_dir,
         },
+        **form_ctx,
     )
 
 
@@ -163,7 +163,7 @@ def new():
             )
 
         try:
-            person = PersonnelService.create(dto)
+            PersonnelService.create(dto)
         except PersonnelValidationError as error:
             return render_template(
                 "personnel/new.html",
@@ -174,7 +174,7 @@ def new():
             )
 
         flash("Persona creada con éxito.", "success")
-        return redirect(url_for("personnel.show", person_id=person.id))
+        return redirect(url_for("personnel.index"))
 
     return render_template("personnel/new.html", **_form_context())
 

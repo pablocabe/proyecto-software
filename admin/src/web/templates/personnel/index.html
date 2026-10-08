@@ -12,7 +12,9 @@
             <button type="button" class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#modalCsv">
                 Importar CSV
             </button>
-            <a class="btn btn-primary" href="{{ url_for('personnel.new') }}">Nuevo personal</a>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNewPersonnel">
+                Nuevo personal
+            </button>
         </div>
     </div>
 
@@ -167,5 +169,27 @@
             columns_help='dni, first_name, last_name, personnel_type, sector, menu_type' %}
         {% include "components/_csv_modal.html" %}
     {% endwith %}
+
+    {# Modal de Alta de Personal #}
+    <div class="modal fade" id="modalNewPersonnel" tabindex="-1" aria-labelledby="modalNewPersonnelLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form method="post" action="{{ url_for('personnel.new') }}" novalidate>
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="modalNewPersonnelLabel">Nuevo integrante de personal</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        {% set mode = 'create' %}
+                        {% include "personnel/_form_fields.html" %}
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Crear personal</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 {% endblock %}
 
