@@ -6,32 +6,57 @@
 
 <div class="row g-3">
     <div class="col-md-6">
-        <label class="form-label" for="first_name">Nombre</label>
-        <input class="form-control" type="text" id="first_name" name="first_name"
+        <label class="form-label" for="first_name">
+            Nombre <span class="text-danger" aria-hidden="true">*</span>
+        </label>
+        <input class="form-control {% if errores.first_name %}is-invalid{% endif %}"
+               type="text" id="first_name" name="first_name"
                value="{{ form.get('first_name', '') }}" required maxlength="50"
                autocomplete="given-name">
-        {% if errores.first_name %}<div class="form-text text-danger">{{ errores.first_name }}</div>{% endif %}
+        {% if errores.first_name %}
+            <div class="invalid-feedback d-block">{{ errores.first_name }}</div>
+        {% else %}
+            <div class="invalid-feedback">El nombre es obligatorio.</div>
+        {% endif %}
     </div>
 
     <div class="col-md-6">
-        <label class="form-label" for="last_name">Apellido</label>
-        <input class="form-control" type="text" id="last_name" name="last_name"
+        <label class="form-label" for="last_name">
+            Apellido <span class="text-danger" aria-hidden="true">*</span>
+        </label>
+        <input class="form-control {% if errores.last_name %}is-invalid{% endif %}"
+               type="text" id="last_name" name="last_name"
                value="{{ form.get('last_name', '') }}" required maxlength="50"
                autocomplete="family-name">
-        {% if errores.last_name %}<div class="form-text text-danger">{{ errores.last_name }}</div>{% endif %}
+        {% if errores.last_name %}
+            <div class="invalid-feedback d-block">{{ errores.last_name }}</div>
+        {% else %}
+            <div class="invalid-feedback">El apellido es obligatorio.</div>
+        {% endif %}
     </div>
 
     <div class="col-md-6">
-        <label class="form-label" for="dni">DNI</label>
-        <input class="form-control" type="text" id="dni" name="dni"
-               value="{{ form.get('dni', '') }}" required maxlength="8" inputmode="numeric"
+        <label class="form-label" for="dni">
+            DNI <span class="text-danger" aria-hidden="true">*</span>
+        </label>
+        <input class="form-control {% if errores.dni %}is-invalid{% endif %}"
+               type="text" id="dni" name="dni"
+               value="{{ form.get('dni', '') }}" required maxlength="8" minlength="7"
+               pattern="[0-9]{7,8}" inputmode="numeric"
                autocomplete="off">
-        {% if errores.dni %}<div class="form-text text-danger">{{ errores.dni }}</div>{% endif %}
+        {% if errores.dni %}
+            <div class="invalid-feedback d-block">{{ errores.dni }}</div>
+        {% else %}
+            <div class="invalid-feedback">El DNI debe tener 7 u 8 dígitos numéricos.</div>
+        {% endif %}
     </div>
 
     <div class="col-md-6">
-        <label class="form-label" for="personnel_type_id">Tipo de personal</label>
-        <select class="form-select" id="personnel_type_id" name="personnel_type_id" required>
+        <label class="form-label" for="personnel_type_id">
+            Tipo de personal <span class="text-danger" aria-hidden="true">*</span>
+        </label>
+        <select class="form-select {% if errores.personnel_type_id %}is-invalid{% endif %}"
+                id="personnel_type_id" name="personnel_type_id" required>
             <option value="">Elegí un tipo de personal</option>
             {% for pt in personnel_types %}
                 <option value="{{ pt.id }}"
@@ -40,13 +65,20 @@
                 </option>
             {% endfor %}
         </select>
-        {% if errores.personnel_type_id %}<div class="form-text text-danger">{{ errores.personnel_type_id }}</div>{% endif %}
+        {% if errores.personnel_type_id %}
+            <div class="invalid-feedback d-block">{{ errores.personnel_type_id }}</div>
+        {% else %}
+            <div class="invalid-feedback">Seleccioná el tipo de personal.</div>
+        {% endif %}
     </div>
 
     <div class="col-md-6" id="sector-field">
-        <label class="form-label" for="sector_id">Sector (obligatorio para Personal Fijo)</label>
-        <select class="form-select" id="sector_id" name="sector_id">
-            <option value="">Sin sector</option>
+        <label class="form-label" for="sector_id">
+            Sector <span class="text-danger" id="sector-required-star" aria-hidden="true">*</span>
+        </label>
+        <select class="form-select {% if errores.sector_id %}is-invalid{% endif %}"
+                id="sector_id" name="sector_id">
+            <option value="">Elegí un sector</option>
             {% for sector in sectors %}
                 <option value="{{ sector.id }}"
                     {% if form.get('sector_id')|string == sector.id|string %}selected{% endif %}>
@@ -54,13 +86,20 @@
                 </option>
             {% endfor %}
         </select>
-        {% if errores.sector_id %}<div class="form-text text-danger">{{ errores.sector_id }}</div>{% endif %}
+        {% if errores.sector_id %}
+            <div class="invalid-feedback d-block">{{ errores.sector_id }}</div>
+        {% else %}
+            <div class="invalid-feedback">El sector es obligatorio para Personal Fijo.</div>
+        {% endif %}
         <div class="form-text" id="sector-help-text">Los residentes no tienen sector asignado.</div>
     </div>
 
     <div class="col-md-6">
-        <label class="form-label" for="menu_type_id">Tipo de menú asignado</label>
-        <select class="form-select" id="menu_type_id" name="menu_type_id" required>
+        <label class="form-label" for="menu_type_id">
+            Tipo de menú asignado <span class="text-danger" aria-hidden="true">*</span>
+        </label>
+        <select class="form-select {% if errores.menu_type_id %}is-invalid{% endif %}"
+                id="menu_type_id" name="menu_type_id" required>
             <option value="">Elegí un menú</option>
             {% for mt in menu_types %}
                 <option value="{{ mt.id }}"
@@ -69,16 +108,25 @@
                 </option>
             {% endfor %}
         </select>
-        {% if errores.menu_type_id %}<div class="form-text text-danger">{{ errores.menu_type_id }}</div>{% endif %}
+        {% if errores.menu_type_id %}
+            <div class="invalid-feedback d-block">{{ errores.menu_type_id }}</div>
+        {% else %}
+            <div class="invalid-feedback">Seleccioná un tipo de menú.</div>
+        {% endif %}
     </div>
 
     <div class="col-md-6">
-        <label class="form-label" for="is_active">Estado</label>
-        <select class="form-select" id="is_active" name="is_active" required>
+        <label class="form-label" for="is_active">
+            Estado <span class="text-danger" aria-hidden="true">*</span>
+        </label>
+        <select class="form-select {% if errores.is_active %}is-invalid{% endif %}"
+                id="is_active" name="is_active" required>
             <option value="1" {% if form.get('is_active')|string != '0' %}selected{% endif %}>Activo</option>
             <option value="0" {% if form.get('is_active')|string == '0' %}selected{% endif %}>Inactivo</option>
         </select>
-        {% if errores.is_active %}<div class="form-text text-danger">{{ errores.is_active }}</div>{% endif %}
+        {% if errores.is_active %}
+            <div class="invalid-feedback d-block">{{ errores.is_active }}</div>
+        {% endif %}
     </div>
 </div>
 
@@ -87,23 +135,51 @@
         const typeSelect = document.getElementById("personnel_type_id");
         const sectorField = document.getElementById("sector-field");
         const sectorSelect = document.getElementById("sector_id");
+        const sectorStar = document.getElementById("sector-required-star");
+        const sectorHelp = document.getElementById("sector-help-text");
         const residenteTypeId = {{ residente_type_id | tojson }};
 
-        function toggleSector() {
-            if (residenteTypeId && typeSelect.value === String(residenteTypeId)) {
+        function syncSector() {
+            const isResidente = residenteTypeId && typeSelect.value === String(residenteTypeId);
+            if (isResidente) {
                 sectorSelect.value = "";
+                sectorSelect.required = false;
+                sectorSelect.classList.remove("is-invalid");
                 sectorSelect.disabled = true;
+                if (sectorStar) sectorStar.style.display = "none";
+                if (sectorHelp) sectorHelp.textContent = "Los residentes no tienen sector asignado.";
                 sectorField.style.opacity = "0.5";
             } else {
                 sectorSelect.disabled = false;
+                sectorSelect.required = Boolean(typeSelect.value); // obligatorio si se eligió Personal Fijo
+                if (sectorStar) sectorStar.style.display = "inline";
+                if (sectorHelp) sectorHelp.textContent = "Obligatorio para Personal Fijo.";
                 sectorField.style.opacity = "1";
             }
         }
 
         if (typeSelect) {
-            typeSelect.addEventListener("change", toggleSector);
-            toggleSector();
+            typeSelect.addEventListener("change", syncSector);
+            syncSector();
+        }
+
+        // Validación en el cliente: marcar en rojo y bloquear envío si faltan campos
+        const form = sectorSelect ? sectorSelect.closest("form") : null;
+        if (form) {
+            form.addEventListener("submit", function (event) {
+                syncSector();
+                if (!form.checkValidity()) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    form.classList.add("was-validated");
+
+                    // Enfocar el primer campo inválido
+                    const firstInvalid = form.querySelector(":invalid");
+                    if (firstInvalid) {
+                        firstInvalid.focus();
+                    }
+                }
+            }, false);
         }
     });
 </script>
-
