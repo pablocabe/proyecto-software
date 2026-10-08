@@ -89,6 +89,7 @@
                             Sectores
                         </a>
                     </li>
+                    {% endif %}
                     {% if 'personnel_index' in session.get('permissions', []) %}
                     <li class="nav-item">
                         <a class="nav-link{% if request.endpoint and request.endpoint.startswith('personnel.') %} active{% endif %}"
