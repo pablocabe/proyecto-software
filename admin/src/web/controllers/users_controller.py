@@ -22,10 +22,9 @@ from core.validators.user_validators import UserCreateDTO, UserUpdateDTO
 from ..helpers.auth import permission_required
 from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
 
+from core.services.system_setting_service import SystemSettingService
+
 users_bp = Blueprint("users", __name__, url_prefix="/users")
-
-_PER_PAGE = 25
-
 
 def _form_context(form=None, errores=None):
     """Form, errores y catálogos (vía servicios, no repos)."""
@@ -94,6 +93,8 @@ def index():
     sort_by = request.args.get("sort_by", "created_at").strip() or "created_at"
     sort_dir = request.args.get("sort_dir", "desc").strip() or "desc"
     page = _optional_int("page") or 1
+    
+    per_page = SystemSettingService.get_items_per_page()
 
     users, total = UserService.list(
         email=email,
@@ -105,9 +106,9 @@ def index():
         sort_by=sort_by,
         sort_dir=sort_dir,
         page=page,
-        per_page=_PER_PAGE,
+        per_page=per_page,
     )
-    total_pages = max(1, ceil(total / _PER_PAGE)) if total else 1
+    total_pages = max(1, ceil(total / per_page)) if total else 1
 
     return render_template(
         "users/index.html",
@@ -115,7 +116,7 @@ def index():
         total=total,
         page=page,
         total_pages=total_pages,
-        per_page=_PER_PAGE,
+        per_page=per_page,
         roles=RoleService.list_all(),
         sectors=SectorService.list_active(),
         filters={

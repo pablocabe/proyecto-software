@@ -22,9 +22,9 @@ from core.validators.sector_validator import SectorFormDTO
 from ..helpers.auth import permission_required
 from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
 
-sectors_bp = Blueprint("sectors", __name__, url_prefix="/sectors")
+from core.services.system_setting_service import SystemSettingService
 
-_PER_PAGE = 25
+sectors_bp = Blueprint("sectors", __name__, url_prefix="/sectors")
 
 # Ubicación: src/web/controllers/sectors_controller.py (debajo de los imports y el Blueprint)
 
@@ -64,6 +64,8 @@ def index():
     sort_by = request.args.get("sort_by", "name")
     sort_dir = request.args.get("sort_dir", "asc")
     page = _optional_int(request.args.get("page")) or 1
+    
+    per_page = SystemSettingService.get_items_per_page()
 
     sectores, total = SectorService.list(
         name=name,
@@ -72,7 +74,7 @@ def index():
         sort_by=sort_by,
         sort_dir=sort_dir,
         page=page,
-        per_page=_PER_PAGE,
+        per_page=per_page,
     )
 
     return render_template(
@@ -80,7 +82,7 @@ def index():
         sectores=sectores,
         total=total,
         page=page,
-        per_page=_PER_PAGE,
+        per_page=per_page,
         jefes_para_filtro=UserService.list_jefes_for_sector_form(),
     )
 

@@ -32,10 +32,9 @@ from core.validators.personnel_validator import PersonnelFormDTO
 from ..helpers.auth import permission_required
 from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
 
+from core.services.system_setting_service import SystemSettingService
+
 personnel_bp = Blueprint("personnel", __name__, url_prefix="/personnel")
-
-_PER_PAGE = 25
-
 
 def _form_context(form=None, errores=None):
     """Contexto con listas para los desplegables de tipos y sectores."""
@@ -103,6 +102,8 @@ def index():
     sort_dir = request.args.get("sort_dir", "desc").strip() or "desc"
     page = _optional_int("page") or 1
 
+    per_page = SystemSettingService.get_items_per_page()
+
     personnel_list, total = PersonnelService.list(
         dni=dni,
         name=name,
@@ -112,9 +113,9 @@ def index():
         sort_by=sort_by,
         sort_dir=sort_dir,
         page=page,
-        per_page=_PER_PAGE,
+        per_page=per_page,
     )
-    total_pages = max(1, ceil(total / _PER_PAGE)) if total else 1
+    total_pages = max(1, ceil(total / per_page)) if total else 1
 
     form_ctx = _form_context()
     return render_template(
@@ -123,7 +124,7 @@ def index():
         total=total,
         page=page,
         total_pages=total_pages,
-        per_page=_PER_PAGE,
+        per_page=per_page,
         filters={
             "dni": dni or "",
             "name": name or "",
@@ -214,7 +215,7 @@ def edit(person_id: int):
             )
 
         flash("Persona actualizada con éxito.", "success")
-        return redirect(url_for("personnel.show", person_id=person.id))
+        return redirect(url_for("personnel.index"))
 
     return render_template(
         "personnel/edit.html",
