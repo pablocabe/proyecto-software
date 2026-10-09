@@ -4,6 +4,7 @@ from core.models.user import User
 from core.repositories.user_repository import UserRepository
 from core.services.role_service import RoleService
 from core.services.sector_service import SectorService
+from core.services.personnel_service import PersonnelService
 from core.utils.hashing import hash_password
 from core.validators.user_validators import UserCreateDTO, UserFormDTO, UserUpdateDTO
 
@@ -83,7 +84,11 @@ class UserService:
             role_id=dto.role_id,
             sector_id=UserService._sector_for_role(dto.role_id, dto.sector_id),
         )
-        return UserRepository.save(user)
+        user = UserRepository.save(user)
+        
+        PersonnelService.sync_user_as_personnel(user)
+        
+        return user
 
     @staticmethod
     def update(user_id: int, dto: UserUpdateDTO) -> User:
@@ -110,7 +115,11 @@ class UserService:
         if dto.password is not None:
             user.password_hash = hash_password(dto.password)
 
-        return UserRepository.save(user)
+        user = UserRepository.save(user)
+        
+        PersonnelService.sync_user_as_personnel(user)
+        
+        return user
 
     @staticmethod
     def destroy(user_id: int) -> str:
@@ -241,9 +250,6 @@ class UserService:
         Devuelve usuarios activos con rol Jefe de Servicio que estén libres
         (sin sector) o que ya pertenezcan al sector que estamos editando.
         """
-        from core.services.role_service import RoleService
-        from core.constants.roles import ROLE_JEFE_DE_SERVICIO
-
         roles = RoleService.list_all()
         jefe_role = next((r for r in roles if r.name == ROLE_JEFE_DE_SERVICIO), None)
 
