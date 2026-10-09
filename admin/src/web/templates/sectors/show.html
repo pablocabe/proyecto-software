@@ -15,6 +15,13 @@
                     <button type="submit" class="btn btn-danger">Desactivar</button>
                 </form>
             {% endif %}
+            
+            {# Botón para cargar pedido si el usuario tiene permiso #}
+            {% if 'sector_show' in session.get('permissions', []) %}
+                <a href="{{ url_for('orders.new', sector_id=sector.id) }}" class="btn btn-primary ms-2 shadow-sm fw-bold">
+                    <i class="bi bi-cart-plus me-1"></i>Crear Pedido de Viandas
+                </a>
+            {% endif %}
         </div>
     </div>
     <hr>

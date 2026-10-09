@@ -1,8 +1,11 @@
+from datetime import date
+
 from core.models.order import Order
 from core.repositories.order_repository import OrderRepository
 from core.services.user_service import UserService
 from core.services.sector_service import SectorService
 from core.services.role_service import RoleService
+from core.services.request_detail_service import RequestDetailService
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.validators.order_validator import OrderCreateDTO
 
@@ -29,6 +32,10 @@ class OrderService:
         errors = OrderService._validate_references(dto.service_chief_id, dto.sector_id)
         if errors:
             raise OrderValidationError(errors)
+            
+        # Check if order already exists for this sector and load_date
+        if OrderRepository.exists_for_sector_and_date(dto.sector_id, dto.load_date):
+            raise OrderValidationError({"general": "Ya existe un pedido cargado para este sector en la fecha indicada."})
         
         new_order = Order(
             load_date=dto.load_date,
@@ -44,8 +51,6 @@ class OrderService:
         Servicio orquestador: Crea el Pedido y todos sus Detalles de Solicitud asociados.
         Asegura que TODO se guarde junto (commit) o nada se guarde (rollback).
         """
-        from core.services.request_detail_service import RequestDetailService
-        
         try:
             # 1. Creamos el pedido y obtenemos su ID (flush)
             new_order = OrderService.create_order(order_dto)
@@ -53,6 +58,7 @@ class OrderService:
             # 2. Creamos todas las viandas con ese ID de pedido (flush)
             RequestDetailService.create_batch_requests(
                 order_id=new_order.id,
+                sector_id=new_order.sector_id,
                 start_date=start_date,
                 end_date=end_date,
                 meal_data=meal_data

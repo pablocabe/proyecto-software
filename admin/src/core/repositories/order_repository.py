@@ -1,3 +1,4 @@
+from sqlalchemy import select
 from core.database import db
 from core.models.order import Order
 
@@ -40,3 +41,9 @@ class OrderRepository:
         """Revierte la transacción actual en caso de error."""
         db.session.rollback()
 
+
+    @staticmethod
+    def exists_for_sector_and_date(sector_id: int, load_date) -> bool:
+        """Verifica si ya existe un pedido para el sector en una fecha de carga específica."""
+        query = select(Order).filter_by(sector_id=sector_id, load_date=load_date)
+        return db.session.scalar(query) is not None

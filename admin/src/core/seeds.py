@@ -23,11 +23,13 @@ from core.database import db
 from core.models.menu_type import MenuType
 from core.models.permission import Permission
 from core.models.personnel_type import PersonnelType
+from core.models.meal_type import MealType
 from core.models.role import Role
 from core.models.role_permission import RolePermission
 from core.models.sector import Sector
 from core.models.system_setting import SystemSetting
 from core.models.user import User
+from core.models.personnel import Personnel
 from core.utils.hashing import hash_password
 
 # Defaults del enunciado §8 (ajustes) / tope de paginación §3.
@@ -226,6 +228,18 @@ def seed_personnel_role_permissions(
             _ensure_role_permission(role, permission)
 
 
+def seed_sector_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Asigna permisos de lectura de sectores al Jefe de Servicio."""
+    print("Permisos de sectores por rol...")
+    jefe_role = roles[ROLE_JEFE_DE_SERVICIO]
+    for permission in permissions:
+        if permission.name in ("sector_index", "sector_show"):
+            _ensure_role_permission(jefe_role, permission)
+
+
 def seed_sectors() -> list[Sector]:
     """Instancia todos los sectores/servicios del listado [*2] del enunciado."""
     print("Sectores...")
@@ -245,6 +259,27 @@ def seed_menu_types() -> list[MenuType]:
     """Catálogo de tipos de menú (enunciado [*3])."""
     print("Tipos de menú...")
     return [_get_or_create_menu_type(name) for name in MENU_TYPE_NAMES]
+
+
+def seed_meal_types() -> list[MealType]:
+    """Catálogo de tipos de comida."""
+    print("Tipos de comida...")
+    meals = [
+        (1, "Desayuno"),
+        (2, "Almuerzo"),
+        (3, "Merienda"),
+        (4, "Cena"),
+    ]
+    results = []
+    for m_id, name in meals:
+        row = db.session.scalar(select(MealType).filter_by(id=m_id))
+        if row is None:
+            row = MealType(id=m_id, type=name)
+            db.session.add(row)
+            db.session.flush()
+            print(f"  + comida: {name}")
+        results.append(row)
+    return results
 
 
 def seed_system_settings() -> SystemSetting:
@@ -315,6 +350,69 @@ def seed_system_admin(
     print(f"  + {email}")
 
 
+def seed_test_data(roles: dict[str, Role]) -> None:
+    """Carga datos de prueba: Jefe de Servicio y personal (solo desarrollo)."""
+    print("Datos de prueba...")
+    
+    # 1. Obtener sector
+    sector = db.session.scalar(select(Sector).filter_by(name="Medicos Internos"))
+    if not sector:
+        return
+        
+    # 2. Crear Jefe de Servicio
+    jefe_email = "jefe@hospital.local"
+    existing_jefe = db.session.scalar(select(User).filter_by(email=jefe_email))
+    if existing_jefe is None:
+        jefe = User(
+            first_name="Jefe",
+            last_name="Prueba",
+            email=jefe_email,
+            dni="30000002",
+            password_hash=hash_password("password"),
+            is_active=True,
+            is_system_admin=False,
+            role_id=roles[ROLE_JEFE_DE_SERVICIO].id,
+            sector_id=sector.id,
+        )
+        db.session.add(jefe)
+        db.session.flush()
+        print(f"  + jefe: {jefe_email}")
+
+    # 3. Obtener tipos de menú y personal
+    menu_type_gen = db.session.scalar(select(MenuType).filter_by(name="General"))
+    menu_type_veg = db.session.scalar(select(MenuType).filter_by(name="Vegetariano"))
+    pers_type_fijo = db.session.scalar(select(PersonnelType).filter_by(name="Personal Fijo"))
+    pers_type_res = db.session.scalar(select(PersonnelType).filter_by(name="Residente"))
+
+    if not all([menu_type_gen, menu_type_veg, pers_type_fijo, pers_type_res]):
+        print("  ! Error: No se encontraron los tipos de menú o personal.")
+        return
+
+    # 4. Crear personal
+    personnel_data = [
+        ("Juan", "Perez", "20000001", pers_type_fijo, menu_type_gen),
+        ("Maria", "Lopez", "20000002", pers_type_fijo, menu_type_veg),
+        ("Carlos", "Gomez", "20000003", pers_type_res, menu_type_gen),
+        ("Ana", "Rodriguez", "20000004", pers_type_res, menu_type_veg),
+    ]
+
+    for first_name, last_name, dni, pers_type, menu_type in personnel_data:
+        existing_pers = db.session.scalar(select(Personnel).filter_by(dni=dni))
+        if existing_pers is None:
+            pers = Personnel(
+                first_name=first_name,
+                last_name=last_name,
+                dni=dni,
+                is_active=True,
+                sector_id=sector.id,
+                personnel_type_id=pers_type.id,
+                menu_type_id=menu_type.id,
+            )
+            db.session.add(pers)
+            db.session.flush()
+            print(f"  + personal: {first_name} {last_name}")
+
+
 def run(
     admin_email: str | None = None,
     admin_password: str | None = None,
@@ -327,14 +425,17 @@ def run(
     personnel_permissions = seed_personnel_permissions()
     seed_admin_permissions(roles, user_permissions + sector_permissions)
     seed_personnel_role_permissions(roles, personnel_permissions)
+    seed_sector_role_permissions(roles, sector_permissions)
     seed_sectors()
     seed_personnel_types()
     seed_menu_types()
+    seed_meal_types()
     seed_system_settings()
     seed_system_admin(
         roles,
         email=admin_email,
         password=admin_password,
     )
+    seed_test_data(roles)
     db.session.commit()
     print("Seeds cargados.")

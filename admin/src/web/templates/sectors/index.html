@@ -11,6 +11,7 @@
     </div>
 
     <!-- Filtros de búsqueda (GET) -->
+    {% if not is_jefe %}
     <form method="GET" action="{{ url_for('sectors.index') }}" class="row g-3 mb-4">
         <div class="col-md-3">
             <input type="text" name="name" class="form-control" placeholder="Buscar por nombre..." value="{{ request.args.get('name', '') }}">
@@ -40,6 +41,7 @@
         <input type="hidden" name="sort_by" value="{{ request.args.get('sort_by', 'name') }}">
         <input type="hidden" name="sort_dir" value="{{ request.args.get('sort_dir', 'asc') }}">
     </form>
+    {% endif %}
 
     <!-- Tabla de resultados -->
     <table class="table table-striped table-hover">

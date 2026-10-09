@@ -1,0 +1,199 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2>
+                <i class="bi bi-cart-plus me-2"></i>Crear Pedido de Solicitudes
+            </h2>
+            <p class="text-muted mt-2">Generá un pedido masivo de viandas para el personal del sector <strong>{{ sector.name }}</strong>.</p>
+        </div>
+    </div>
+
+    <form method="POST" action="{{ url_for('orders.new', sector_id=sector.id) }}">
+        
+        <!-- Tarjeta de Rango de Fechas -->
+        <div class="card mb-4">
+            <div class="card-header py-3">
+                <h5 class="mb-0">
+                    <i class="bi bi-calendar-range me-2"></i>Rango de Fechas
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="start_date" class="form-label">Fecha de Inicio</label>
+                        <input type="date" name="start_date" id="start_date" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="end_date" class="form-label">Fecha de Fin</label>
+                        <input type="date" name="end_date" id="end_date" class="form-control" required>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tarjeta de Selección de Personal -->
+        <div class="card mb-4">
+            <div class="card-header py-3">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h5 class="mb-0">
+                            <i class="bi bi-people me-2"></i>Personal del Sector
+                        </h5>
+                        <small class="text-muted">Seleccione las viandas necesarias para cada integrante del equipo.</small>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <!-- Filtro Tipo -->
+                        <select id="typeFilter" class="form-select form-select-sm" style="max-width: 150px;">
+                            <option value="">Todos (Fijo y Res)</option>
+                            <option value="Personal Fijo">Solo Personal Fijo</option>
+                            <option value="Residente">Solo Residentes</option>
+                        </select>
+                        <!-- Buscador -->
+                        <div class="input-group input-group-sm" style="max-width: 250px;">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text" id="searchInput" class="form-control" placeholder="Buscar por DNI o Nombre...">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="table-responsive">
+                <table class="table align-middle mb-0" id="personnelTable">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Integrante</th>
+                            <th class="text-center" style="width: 15%;">
+                                Desayuno
+                                <div class="form-check form-switch d-flex justify-content-center mt-1">
+                                    <input class="form-check-input select-all-col" type="checkbox" data-col="1" title="Seleccionar todos (Desayuno)">
+                                </div>
+                            </th>
+                            <th class="text-center" style="width: 15%;">
+                                Almuerzo
+                                <div class="form-check form-switch d-flex justify-content-center mt-1">
+                                    <input class="form-check-input select-all-col" type="checkbox" data-col="2" title="Seleccionar todos (Almuerzo)">
+                                </div>
+                            </th>
+                            <th class="text-center" style="width: 15%;">
+                                Merienda
+                                <div class="form-check form-switch d-flex justify-content-center mt-1">
+                                    <input class="form-check-input select-all-col" type="checkbox" data-col="3" title="Seleccionar todos (Merienda)">
+                                </div>
+                            </th>
+                            <th class="text-center" style="width: 15%;">
+                                Cena
+                                <div class="form-check form-switch d-flex justify-content-center mt-1">
+                                    <input class="form-check-input select-all-col" type="checkbox" data-col="4" title="Seleccionar todos (Cena)">
+                                </div>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for person in personnel %}
+                        <tr class="person-row" data-type="{{ person.personnel_type.name if person.personnel_type else '' }}">
+                            <td class="ps-4 py-3">
+                                <div>
+                                    <h6 class="mb-0 person-name">{{ person.last_name }}, {{ person.first_name }}</h6>
+                                    <div class="text-muted small person-dni">
+                                        DNI: {{ person.dni }} &nbsp;|&nbsp; Menú: {{ person.menu_type.name if person.menu_type else 'General' }}
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-flex justify-content-center">
+                                    <input class="form-check-input meal-checkbox meal-col-1" type="checkbox" role="switch" name="meal_1_person_{{person.id}}" value="{{person.id}}">
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-flex justify-content-center">
+                                    <input class="form-check-input meal-checkbox meal-col-2" type="checkbox" role="switch" name="meal_2_person_{{person.id}}" value="{{person.id}}">
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-flex justify-content-center">
+                                    <input class="form-check-input meal-checkbox meal-col-3" type="checkbox" role="switch" name="meal_3_person_{{person.id}}" value="{{person.id}}">
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-flex justify-content-center">
+                                    <input class="form-check-input meal-checkbox meal-col-4" type="checkbox" role="switch" name="meal_4_person_{{person.id}}" value="{{person.id}}">
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center py-5">
+                                <div class="text-muted">
+                                    <h5>No hay personal activo en este sector.</h5>
+                                    <p class="mb-0">Agregue integrantes al sector para poder solicitar viandas.</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Acciones -->
+        <div class="d-flex justify-content-between align-items-center mt-4">
+            <a href="{{ url_for('sectors.show', sector_id=sector.id) }}" class="btn btn-secondary px-4">
+                <i class="bi bi-arrow-left me-2"></i>Volver al Sector
+            </a>
+            <button type="submit" class="btn btn-primary px-5 py-2 fw-bold" {% if not personnel %}disabled{% endif %}>
+                <i class="bi bi-check-circle me-2"></i>Generar Pedido
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // Referencias
+    const searchInput = document.getElementById("searchInput");
+    const typeFilter = document.getElementById("typeFilter");
+    const rows = document.querySelectorAll(".person-row");
+
+    function applyFilters() {
+        const textVal = searchInput ? searchInput.value.toLowerCase() : "";
+        const typeVal = typeFilter ? typeFilter.value : "";
+
+        rows.forEach(row => {
+            const name = row.querySelector(".person-name").textContent.toLowerCase();
+            const dni = row.querySelector(".person-dni").textContent.toLowerCase();
+            const pType = row.getAttribute("data-type");
+
+            const matchText = name.includes(textVal) || dni.includes(textVal);
+            const matchType = typeVal === "" || pType === typeVal;
+
+            if (matchText && matchType) {
+                row.style.display = "";
+            } else {
+                row.style.display = "none";
+            }
+        });
+    }
+
+    if(searchInput) searchInput.addEventListener("keyup", applyFilters);
+    if(typeFilter) typeFilter.addEventListener("change", applyFilters);
+
+    // Seleccionar todos por columna
+    const selectAllCheckboxes = document.querySelectorAll(".select-all-col");
+    selectAllCheckboxes.forEach(checkbox => {
+        checkbox.addEventListener("change", function() {
+            const colId = this.getAttribute("data-col");
+            const isChecked = this.checked;
+            // Solo marcar los que están visibles (no filtrados)
+            const rowCheckboxes = document.querySelectorAll(`.person-row:not([style*="display: none"]) .meal-col-${colId}`);
+            rowCheckboxes.forEach(cb => {
+                cb.checked = isChecked;
+            });
+        });
+    });
+});
+</script>
+{% endblock %}
+
