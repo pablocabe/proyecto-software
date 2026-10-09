@@ -6,6 +6,7 @@ from core.database import db
 from core.models.personnel import Personnel
 from core.models.request_detail import RequestDetail
 
+
 # Tope del enunciado (§6 personal: máx. 25 por página).
 _MAX_PER_PAGE = 25
 
@@ -146,5 +147,5 @@ class PersonnelRepository:
     @staticmethod
     def get_by_ids(personnel_ids: set[int]) -> list[Personnel]:
         """Obtiene una lista de personas filtrada por sus IDs."""
-        query = db.select(Personnel).where(Personnel.id.in_(personnel_ids))
+        query = select(Personnel).where(Personnel.id.in_(personnel_ids))
         return db.session.execute(query).scalars().all()
