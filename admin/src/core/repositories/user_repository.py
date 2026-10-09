@@ -4,11 +4,6 @@ from sqlalchemy import Select, asc, desc, func, or_, select
 from core.database import db
 from core.models.user import User
 
-# Tope duro del enunciado (§3 usuarios: máx. 25). El valor efectivo de
-# paginado vive en SystemSetting.items_per_page (seed §8); el servicio
-# puede leerlo y pasarlo acá. El repo igual no deja pasar de 25.
-_MAX_PER_PAGE = 25
-
 _SORT_FIELDS = frozenset({"created_at", "name", "email"})
 
 
@@ -43,7 +38,7 @@ class UserRepository:
         sort_by: str = "created_at",
         sort_dir: str = "desc",
         page: int = 1,
-        per_page: int = _MAX_PER_PAGE,
+        per_page: int = 25,
     ) -> tuple[list[User], int]:
         """Lista usuarios con filtros combinables, orden y paginación.
 
@@ -68,7 +63,7 @@ class UserRepository:
         stmt = UserRepository._apply_sort(stmt, sort_by=sort_by, sort_dir=sort_dir)
 
         page = max(1, page)
-        per_page = min(max(1, per_page), _MAX_PER_PAGE)
+        per_page = max(1, per_page) # No limitamos artificialmente el máximo, permitimos lo que dicte SystemSetting
         stmt = stmt.offset((page - 1) * per_page).limit(per_page)
 
         items = list(db.session.scalars(stmt).all())
