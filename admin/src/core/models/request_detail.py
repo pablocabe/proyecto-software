@@ -1,10 +1,14 @@
 from datetime import date
-from sqlalchemy import Date, String, ForeignKey
+from sqlalchemy import Date, String, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.database import BaseModel
 
 class RequestDetail(BaseModel):
     __tablename__ = 'request_details'
+
+    __table_args__ = (
+        UniqueConstraint('personnel_id', 'meal_date', 'meal_type_id', name='uq_person_date_meal'),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     order_id: Mapped[int] = mapped_column(ForeignKey('orders.id')) # idPedido

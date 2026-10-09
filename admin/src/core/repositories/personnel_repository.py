@@ -143,3 +143,8 @@ class PersonnelRepository:
             return stmt.order_by(direction(Personnel.dni))
         return stmt.order_by(direction(Personnel.created_at))
 
+    @staticmethod
+    def get_by_ids(personnel_ids: set[int]) -> list[Personnel]:
+        """Obtiene una lista de personas filtrada por sus IDs."""
+        query = db.select(Personnel).where(Personnel.id.in_(personnel_ids))
+        return db.session.execute(query).scalars().all()

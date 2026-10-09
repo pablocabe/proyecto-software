@@ -43,6 +43,10 @@ class PersonnelService:
         return PersonnelRepository.get_by_dni(dni)
 
     @staticmethod
+    def get_by_ids(personnel_ids: set[int]) -> list[Personnel]:
+        return PersonnelRepository.get_by_ids(personnel_ids)
+
+    @staticmethod
     def list(
         *,
         dni: str | None = None,

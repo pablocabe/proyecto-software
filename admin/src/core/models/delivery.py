@@ -12,8 +12,8 @@ class Delivery(BaseModel):
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id')) # idUsuario (EmpComedor)
     delivered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True)) # fechaHora
     pickup_person: Mapped[str] = mapped_column(String(100)) # responsable_retiro
-
-        # Relaciones
+    
+    # Relaciones
     authorization: Mapped["Authorization"] = relationship(back_populates="delivery")
     user: Mapped["User"] = relationship()  # El empleado del comedor
 

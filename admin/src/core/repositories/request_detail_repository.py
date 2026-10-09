@@ -22,6 +22,21 @@ class RequestDetailRepository:
         return request_details
 
     @staticmethod
+    def save_all_with_flush(request_details: list[RequestDetail]) -> list[RequestDetail]:
+        """
+        Guarda en bloque enviando los datos a Postgres (flush)
+        sin cerrar la transacción final, útil para validar constraints.
+        """
+        db.session.add_all(request_details)
+        db.session.flush()
+        return request_details
+
+    @staticmethod
+    def rollback():
+        """Deshace los cambios no guardados en la transacción actual."""
+        db.session.rollback()
+
+    @staticmethod
     def exists(personnel_id: int, meal_date, meal_type_id: int) -> bool:
         """
         Verifica si ya existe una solicitud para una persona, 
