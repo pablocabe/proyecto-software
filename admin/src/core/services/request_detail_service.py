@@ -3,6 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from core.models.request_detail import RequestDetail
 from core.services.personnel_service import PersonnelService
 from core.repositories.request_detail_repository import RequestDetailRepository
+from core.constants.personnel_types import PERSONNEL_TYPE_PERSONAL_FIJO
 
 class RequestDetailService:
     """
@@ -38,7 +39,7 @@ class RequestDetailService:
         return RequestDetailRepository.save(new_request)
 
     @staticmethod
-    def create_batch_requests(order_id: int, start_date: date, end_date: date, meal_data: dict):
+    def create_batch_requests(order_id: int, sector_id: int, start_date: date, end_date: date, meal_data: dict):
         """
         Carga masiva de solicitudes (viandas) asociadas a un pedido existente.
         meal_data debe ser un diccionario: { meal_type_id: [personnel_id_1, personnel_id_2...] }
@@ -51,13 +52,21 @@ class RequestDetailService:
         if not all_person_ids:
             raise ValueError("No se seleccionó ninguna persona para el pedido.")
             
-        # 2. Traemos los menús de las personas en 1 consulta a través de su Servicio
+        # 2. Traemos las personas en 1 consulta a través de su Servicio
         personas_db = PersonnelService.get_by_ids(all_person_ids)
         
-        menu_por_persona = {p.id: p.menu_type_id for p in personas_db}
+        personas_dict = {p.id: p for p in personas_db}
         
-        if len(menu_por_persona) != len(all_person_ids):
+        if len(personas_dict) != len(all_person_ids):
             raise ValueError("Algunas de las personas seleccionadas no existen en la base de datos.")
+
+        # Validaciones del dominio
+        for p in personas_db:
+            if not p.is_active:
+                raise ValueError(f"La persona con ID {p.id} ({p.name} {p.last_name}) no está activa.")
+            # Un Jefe de Servicio puede pedir viandas para Personal Fijo sólo si pertenece a su mismo sector
+            if p.personnel_type.name == PERSONNEL_TYPE_PERSONAL_FIJO and p.sector_id != sector_id:
+                raise ValueError(f"No se puede solicitar comida para Personal Fijo de otro sector (Persona ID: {p.id}).")
 
         # 3. Generar el rango de fechas
         delta = end_date - start_date
@@ -66,20 +75,23 @@ class RequestDetailService:
         requests_to_save = []
         
         # 4. Armar los objetos RequestDetail
-        for fecha_actual in fechas:
-            for meal_type_id, person_ids in meal_data.items():
-                
-                # Por ahora iniciamos todas en Regular
+        for meal_type_id_str, person_ids in meal_data.items():
+            meal_type_id = int(meal_type_id_str)
+            
+            for fecha_actual in fechas:
+                # TODO: Implementar lógica de cupos más adelante
                 condition = "Regular"
                 
                 for p_id in person_ids:
+                    p = personas_dict[p_id]
+                    
                     nueva_vianda = RequestDetail(
-                        order_id=order_id, # Usamos el ID que nos pasó tu compañero
+                        order_id=order_id,
                         personnel_id=p_id,
                         meal_date=fecha_actual,
                         condition=condition,
-                        meal_type_id=int(meal_type_id),
-                        menu_type_id=menu_por_persona[p_id]
+                        meal_type_id=meal_type_id,
+                        menu_type_id=p.menu_type_id
                     )
                     requests_to_save.append(nueva_vianda)
 

@@ -42,7 +42,8 @@ class RequestDetailRepository:
         Verifica si ya existe una solicitud para una persona, 
         en una fecha específica, para un tipo de comida específico.
         """
-        query = db.select(RequestDetail).filter_by(
+        from sqlalchemy import select
+        query = select(RequestDetail).filter_by(
             personnel_id=personnel_id,
             meal_date=meal_date,
             meal_type_id=meal_type_id
