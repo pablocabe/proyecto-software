@@ -6,16 +6,14 @@ Español solo acá / form_errors. Gates: login + permisos user_*.
 
 from math import ceil
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for, abort
+from flask import Blueprint, flash, redirect, render_template, request, url_for, abort, session
 from pydantic import ValidationError
 
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.services.role_service import RoleService
 from core.services.sector_service import SectorService, SectorValidationError, SectorNotFoundError
 from core.services.user_service import (
-    UserNotFoundError,
     UserService,
-    UserValidationError,
 )
 from core.validators.sector_validator import SectorFormDTO
 
@@ -25,8 +23,6 @@ from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
 sectors_bp = Blueprint("sectors", __name__, url_prefix="/sectors")
 
 _PER_PAGE = 25
-
-# Ubicación: src/web/controllers/sectors_controller.py (debajo de los imports y el Blueprint)
 
 def _optional_str(value: str | None) -> str | None:
     return value.strip() if value and value.strip() else None
@@ -65,6 +61,15 @@ def index():
     sort_dir = request.args.get("sort_dir", "asc")
     page = _optional_int(request.args.get("page")) or 1
 
+    user_id = session.get("user_id")
+    is_jefe = False
+    if user_id:
+        user = UserService.get(user_id)
+        role = RoleService.get(user.role_id)
+        if role and role.name == ROLE_JEFE_DE_SERVICIO:
+            chief_id = user_id
+            is_jefe = True
+
     sectores, total = SectorService.list(
         name=name,
         is_active=is_active,
@@ -82,6 +87,7 @@ def index():
         page=page,
         per_page=_PER_PAGE,
         jefes_para_filtro=UserService.list_jefes_for_sector_form(),
+        is_jefe=is_jefe,
     )
 
 @sectors_bp.route("/<int:sector_id>", methods=["GET"])
