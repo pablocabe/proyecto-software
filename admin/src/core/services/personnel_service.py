@@ -47,6 +47,43 @@ class PersonnelService:
         return PersonnelRepository.get_by_ids(personnel_ids)
 
     @staticmethod
+    def sync_user_as_personnel(user) -> None:
+        """Crea o vincula un registro de Personal para un Jefe de Servicio."""
+        from core.constants.roles import ROLE_JEFE_DE_SERVICIO
+        from core.services.role_service import RoleService
+        from core.constants.menu_types import MENU_TYPE_GENERAL
+        
+        role = RoleService.get(user.role_id)
+        if not role or role.name != ROLE_JEFE_DE_SERVICIO:
+            return
+
+        person = PersonnelRepository.get_by_dni(user.dni)
+        if person:
+            # Si ya existe, actualizamos su user_id y lo asociamos al sector del jefe
+            if person.user_id is None:
+                person.user_id = user.id
+            if person.sector_id != user.sector_id:
+                person.sector_id = user.sector_id
+            PersonnelRepository.save(person)
+        else:
+            # Si no existe, lo creamos como Personal Fijo
+            fijo_type = PersonnelTypeService.get_by_name(PERSONNEL_TYPE_PERSONAL_FIJO)
+            general_menu = MenuTypeService.get_by_name(MENU_TYPE_GENERAL)
+            
+            if fijo_type:
+                new_person = Personnel(
+                    first_name=user.first_name,
+                    last_name=user.last_name,
+                    dni=user.dni,
+                    is_active=user.is_active,
+                    personnel_type_id=fijo_type.id,
+                    sector_id=user.sector_id,
+                    menu_type_id=general_menu.id if general_menu else None,
+                    user_id=user.id
+                )
+                PersonnelRepository.save(new_person)
+
+    @staticmethod
     def list(
         *,
         dni: str | None = None,
