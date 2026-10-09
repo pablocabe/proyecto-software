@@ -1,6 +1,11 @@
+import os
+
 from flask import Flask
 from flask import render_template
+from flask_session import Session
+
 from .handlers.error import not_found, unauthorized, forbidden, internal_server_error, bad_request
+from .helpers.jinja_filters import register_filters
 from .config import config
 from core import database
 from web.controllers.request_controller import request_api_bp
@@ -21,14 +26,41 @@ def create_app(env="development", static_folder="../../static"):
             "En producción definí la variable de entorno DATABASE_URL."
         )
 
+    # Sesiones server-side (Flask-Session). El cliente solo guarda el session id.
+    Session(app)
+
     # Cada vez que se levanta el servidor se crean las tablas que falten
     database.init_app(app)
     with app.app_context():
-        database.create_tables()
+        if os.environ.get("DBUTILS_RESETDB"):
+            database.reset_db()
+            from core.seeds import run as run_seeds
+            run_seeds()
+        else:
+            database.create_tables()
 
-    @app.route('/')
+        if env == "production":
+            from core.seeds import run as run_seeds
+            run_seeds()
+
+    # Filtros de Jinja (p. ej. hora_ar para mostrar fechas en hora de Argentina)
+    register_filters(app)
+
+    from .controllers.auth_controller import auth_bp
+    from .controllers.personnel_controller import personnel_bp
+    from .controllers.users_controller import users_bp
+    from .controllers.sectors_controller import sectors_bp
+    from .helpers.auth import login_required
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(users_bp)
+    app.register_blueprint(personnel_bp)
+    app.register_blueprint(sectors_bp)
+
+    @app.route("/")
+    @login_required
     def home():
-        return render_template('home.html')
+        return render_template("home.html")
 
     app.register_error_handler(400, bad_request)
     app.register_error_handler(401, unauthorized)
@@ -36,72 +68,21 @@ def create_app(env="development", static_folder="../../static"):
     app.register_error_handler(404, not_found)
     app.register_error_handler(500, internal_server_error)
 
-
-    app.register_blueprint(request_api_bp)
-
-
     @app.cli.command('reset-db')
     def reset_db():
+        """Borra y recrea las tablas, y vuelve a cargar los seeds."""
         database.reset_db()
+        from core.seeds import run as run_seeds
+
+        run_seeds()
         print('Base de datos reiniciada.')
 
-    
+    @app.cli.command('seed')
+    def seed():
+        """Carga datos iniciales (roles, permisos, admin). Idempotente."""
+        from core.seeds import run as run_seeds
 
-
-    @app.cli.command('seed-db')
-    def seed_db():
-        from core.database import db
-        from core.models import Role, Sector, MealType, MenuType, PersonnelType, User, SystemSetting
-        import bcrypt
-
-        print("Cargando datos semilla...")
-
-        # 0. Configuración del Sistema (Requerida por el Singleton)
-        setting = SystemSetting(id=1, items_per_page=25, is_maintenance=False)
-        db.session.add(setting)
-
-        # 1. Roles
-        r_admin = Role(name="Administrador")
-        r_jefe = Role(name="Jefe de Servicio")
-        r_alim = Role(name="Servicio de Alimentación")
-        r_comedor = Role(name="Sector Comedor")
-        db.session.add_all([r_admin, r_jefe, r_alim, r_comedor])
-        
-        # 2. Sectores
-        s_quirofano = Sector(name="Quirofano", description="Sector de cirugías")
-        s_guardia = Sector(name="Laboratorio De Guardia", description="Laboratorio")
-        db.session.add_all([s_quirofano, s_guardia])
-
-        # 3. Catálogos
-        db.session.add_all([
-            MealType(type="desayuno"), MealType(type="almuerzo"), 
-            MealType(type="merienda"), MealType(type="cena")
-        ])
-        db.session.add_all([
-            MenuType(name="General"), MenuType(name="Vegetariano"), MenuType(name="Celiaco")
-        ])
-        db.session.add_all([
-            PersonnelType(name="Personal Fijo"), PersonnelType(name="Residente")
-        ])
-
-        db.session.commit()
-
-        # 4. Usuario de prueba (Jefe de Servicio)
-        hashed_pw = bcrypt.hashpw("123456".encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-        
-        test_jefe = User(
-            first_name="Juan",
-            last_name="Perez",
-            email="jefe@hospital.com",
-            dni="12345678",
-            password_hash=hashed_pw,
-            role_id=r_jefe.id,
-            sector_id=s_quirofano.id
-        )
-        db.session.add(test_jefe)
-        db.session.commit()
-
-        print("¡Datos cargados con éxito!")
+        run_seeds()
 
     return app
 

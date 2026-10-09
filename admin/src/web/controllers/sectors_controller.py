@@ -1,0 +1,191 @@
+"""CRUD web de sectores.
+
+Flujo: Controlador → DTO (capa 1) → SectorService (capa 2) → repos vía servicios.
+Español solo acá / form_errors. Gates: login + permisos user_*.
+"""
+
+from math import ceil
+
+from flask import Blueprint, flash, redirect, render_template, request, url_for, abort
+from pydantic import ValidationError
+
+from core.constants.roles import ROLE_JEFE_DE_SERVICIO
+from core.services.role_service import RoleService
+from core.services.sector_service import SectorService, SectorValidationError, SectorNotFoundError
+from core.services.user_service import (
+    UserNotFoundError,
+    UserService,
+    UserValidationError,
+)
+from core.validators.sector_validator import SectorFormDTO
+
+from ..helpers.auth import permission_required
+from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
+
+sectors_bp = Blueprint("sectors", __name__, url_prefix="/sectors")
+
+_PER_PAGE = 25
+
+# Ubicación: src/web/controllers/sectors_controller.py (debajo de los imports y el Blueprint)
+
+def _optional_str(value: str | None) -> str | None:
+    return value.strip() if value and value.strip() else None
+
+def _optional_int(value: str | None) -> int | None:
+    return int(value) if value and value.strip().isdigit() else None
+
+def _optional_bool(value: str | None) -> bool | None:
+    if value is None:
+        return None
+    return str(value).strip() in ("1", "true", "True")
+
+def _form_context(form=None, errores=None, *, sector_id=None):
+    return {
+        "form": form or {},
+        "errores": errores or {},
+        "jefes": UserService.list_jefes_for_sector_form(sector_id=sector_id),
+    }
+
+def _sector_to_form(sector):
+    return {
+        "name": sector.name,
+        "description": sector.description,
+        "is_active": "1" if sector.is_active else "0",
+        "chief_ids": [str(u.id) for u in sector.chiefs_of_sector],
+    }
+
+@sectors_bp.route("/", methods=["GET"])
+@permission_required("sector_index")
+def index():
+    """Listado de sectores con paginación y filtros."""
+    name = _optional_str(request.args.get("name"))
+    is_active = _optional_bool(request.args.get("is_active"))
+    chief_id = _optional_int(request.args.get("chief_id"))
+    sort_by = request.args.get("sort_by", "name")
+    sort_dir = request.args.get("sort_dir", "asc")
+    page = _optional_int(request.args.get("page")) or 1
+
+    sectores, total = SectorService.list(
+        name=name,
+        is_active=is_active,
+        chief_id=chief_id,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=page,
+        per_page=_PER_PAGE,
+    )
+
+    return render_template(
+        "sectors/index.html",
+        sectores=sectores,
+        total=total,
+        page=page,
+        per_page=_PER_PAGE,
+        jefes_para_filtro=UserService.list_jefes_for_sector_form(),
+    )
+
+@sectors_bp.route("/<int:sector_id>", methods=["GET"])
+@permission_required("sector_show")
+def show(sector_id: int):
+    """Muestra el detalle de un sector específico."""
+    try:
+        sector = SectorService.get(sector_id)
+    except SectorNotFoundError:
+        abort(404)
+
+    return render_template("sectors/show.html", sector=sector)
+
+@sectors_bp.route("/new", methods=["GET", "POST"])
+@permission_required("sector_new")
+def new():
+    """Formulario para crear un nuevo sector."""
+    if request.method == "GET":
+        return render_template("sectors/new.html", **_form_context())
+
+    # Método POST
+    form_data = request.form.to_dict()
+    # Gotcha crucial: si no usamos getlist, perdemos jefes múltiples
+    form_data["chief_ids"] = request.form.getlist("chief_ids")
+
+    # Validación Capa 1 (DTO)
+    try:
+        data = SectorFormDTO(**form_data)
+    except ValidationError as error:
+        return render_template(
+            "sectors/new.html",
+            **_form_context(form=form_data, errores=mensajes_en_espanol(error)),
+        )
+
+    # Validación Capa 2 (Servicio)
+    try:
+        sector = SectorService.create(data)
+    except SectorValidationError as error:
+        return render_template(
+            "sectors/new.html",
+            **_form_context(form=form_data, errores=codigos_en_espanol(error.errors)),
+        )
+
+    flash("Sector creado con éxito.", "success")
+    return redirect(url_for("sectors.show", sector_id=sector.id))
+
+@sectors_bp.route("/<int:sector_id>/edit", methods=["GET", "POST"])
+@permission_required("sector_update")
+def edit(sector_id: int):
+    """Formulario para editar un sector existente."""
+    try:
+        sector = SectorService.get(sector_id)
+    except SectorNotFoundError:
+        abort(404)
+
+    if request.method == "GET":
+        form_data = _sector_to_form(sector)
+        return render_template(
+            "sectors/edit.html",
+            sector_id=sector_id,
+            **_form_context(form=form_data, sector_id=sector_id)
+        )
+
+    # Método POST
+    form_data = request.form.to_dict()
+    form_data["chief_ids"] = request.form.getlist("chief_ids")
+
+    try:
+        data = SectorFormDTO(**form_data)
+    except ValidationError as error:
+        return render_template(
+            "sectors/edit.html",
+            sector_id=sector_id,
+            **_form_context(form=form_data, errores=mensajes_en_espanol(error), sector_id=sector_id),
+        )
+
+    try:
+        SectorService.update(sector_id, data)
+    except SectorValidationError as error:
+        return render_template(
+            "sectors/edit.html",
+            sector_id=sector_id,
+            **_form_context(form=form_data, errores=codigos_en_espanol(error.errors), sector_id=sector_id),
+        )
+
+    flash("Sector actualizado con éxito.", "success")
+    return redirect(url_for("sectors.show", sector_id=sector_id))
+
+@sectors_bp.route("/<int:sector_id>/delete", methods=["POST"])
+@permission_required("sector_destroy")
+def delete(sector_id: int):
+    """Elimina o desactiva un sector según sus relaciones."""
+    try:
+        resultado = SectorService.destroy(sector_id)
+        if resultado == "deactivated":
+            flash("El sector fue desactivado porque contiene datos asociados.", "warning")
+        else:
+            flash("Sector eliminado físicamente con éxito.", "success")
+    except SectorNotFoundError:
+        flash("El sector no existe.", "error")
+    except SectorValidationError as error:
+        # Se asume que extraemos el mensaje del diccionario devuelto
+        # Ejemplo: error.errors.get("is_active") -> "sector_has_active_users"
+        mensaje = codigos_en_espanol(error.errors).get("is_active", "No se pudo eliminar el sector.")
+        flash(mensaje, "error")
+
+    return redirect(url_for("sectors.index"))

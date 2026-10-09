@@ -1,0 +1,209 @@
+# src/core/services/sector_service.py
+from core.constants.roles import ROLE_JEFE_DE_SERVICIO
+from core.models.sector import Sector
+from core.repositories.sector_repository import SectorRepository
+from core.services.role_service import RoleService
+from core.validators.sector_validator import SectorFormDTO
+class SectorValidationError(Exception):
+    """Errores de negocio/capa 2. `errors` es campo -> código en inglés."""
+
+    def __init__(self, errors: dict[str, str]) -> None:
+        self.errors = errors
+        super().__init__(errors)
+
+
+class SectorNotFoundError(Exception):
+    """El sector pedido no existe."""
+
+class SectorService:
+    """Lógica de negocio de sectores. Sin Flask."""
+
+    @staticmethod
+    def get(sector_id: int) -> Sector:
+        sector = SectorRepository.get_by_id(sector_id)
+        if sector is None:
+            raise SectorNotFoundError()
+        return sector
+
+    @staticmethod
+    def find_by_id(sector_id: int) -> Sector | None:
+        """Devuelve el sector o None si no existe (usado para validaciones internas)."""
+        return SectorRepository.get_by_id(sector_id)
+
+    @staticmethod
+    def list_active() -> list[Sector]:
+        return SectorRepository.list_active()
+
+    @staticmethod
+    def list(
+        *,
+        name: str | None = None,
+        is_active: bool | None = None,
+        chief_id: int | None = None,
+        sort_by: str = "name",
+        sort_dir: str = "asc",
+        page: int = 1,
+        per_page: int = 25,
+    ) -> tuple[list[Sector], int]:
+        from core.services.user_service import UserService  # <-- Importación local
+
+        sector_id = None
+        if chief_id is not None:
+            jefe = UserService.find_by_id(chief_id)
+            if not jefe or not jefe.sector_id:
+                return [], 0
+            sector_id = jefe.sector_id
+
+        return SectorRepository.list_paginated(
+            name=name,
+            is_active=is_active,
+            sector_id=sector_id,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
+            page=page,
+            per_page=per_page,
+        )
+
+    @staticmethod
+    def create(dto: SectorFormDTO) -> Sector:
+        errors = SectorService._validate_references(dto)
+        if errors:
+            raise SectorValidationError(errors)
+
+        sector = Sector(
+            name=dto.name,
+            description=dto.description,
+            is_active=dto.is_active,
+        )
+        sector = SectorRepository.save(sector)
+        SectorService._sync_chiefs(sector, dto.chief_ids)
+        return sector
+
+    @staticmethod
+    def update(sector_id: int, dto: SectorFormDTO) -> Sector:
+        #Cargar sector o lanzar error
+        sector = SectorRepository.get_by_id(sector_id)
+        if sector is None:
+            raise SectorNotFoundError()
+
+        #Validar referencias
+        errors = SectorService._validate_references(dto, sector_id=sector_id)
+        if errors:
+            raise SectorValidationError(errors)
+
+        #Asignar nuevos campos
+        sector.name = dto.name
+        sector.description = dto.description
+        sector.is_active = dto.is_active
+
+        #Guardar
+        sector = SectorRepository.save(sector)
+
+        #Sincronizar jefes
+        SectorService._sync_chiefs(sector, dto.chief_ids)
+
+        return sector
+
+    @staticmethod
+    def destroy(sector_id: int) -> str:
+        sector = SectorRepository.get_by_id(sector_id)
+        if sector is None:
+            raise SectorNotFoundError()
+
+        # Baja lógica
+        sector.is_active = False
+        SectorRepository.save(sector)
+
+        return "deactivated"
+
+    @staticmethod
+    def _validate_references(
+        data: SectorFormDTO,
+        *,
+        sector_id: int | None = None,
+    ) -> dict[str, str]:
+        errors: dict[str, str] = {}
+
+        existing = SectorRepository.get_by_name(data.name)
+        if existing is not None and existing.id != sector_id:
+            errors["name"] = "name_taken"
+
+        # Si se intenta dejar inactivo:
+        #if not data.is_active and sector_id is not None:
+            #if SectorService._has_active_users(sector_id):
+                #errors["is_active"] = "sector_has_active_users"
+
+        # No asociar jefes a sector que queda inactivo
+        if not data.is_active and data.chief_ids:
+            errors["chief_ids"] = "chiefs_require_active_sector"
+
+        chief_errors = SectorService._validate_chiefs(
+            data.chief_ids,
+            sector_id=sector_id,
+        )
+        errors.update(chief_errors)
+        return errors
+
+
+    @staticmethod
+    def _validate_chiefs(chief_ids: list[int], *, sector_id: int | None = None) -> dict[str, str]:
+        from core.services.user_service import UserService  # <-- Importación local
+
+        errors: dict[str, str] = {}
+
+        for chief_id in chief_ids:
+            #Usuario no existe
+            user = UserService.find_by_id(chief_id)
+            if not user:
+                return {"chief_ids": "chief_not_found"}
+
+            #Rol ≠ Jefe de Servicio
+            role = RoleService.get(user.role_id)
+            if not role or role.name != ROLE_JEFE_DE_SERVICIO:
+                return {"chief_ids": "chief_not_jefe"}
+
+            #Usuario inactivo
+            if not user.is_active:
+                return {"chief_ids": "chief_inactive"}
+
+            #Tiene otro sector_id distinto al que estamos editando
+            if user.sector_id is not None and user.sector_id != sector_id:
+                return {"chief_ids": "chief_other_sector"}
+
+        return errors
+
+    @staticmethod
+    def _sync_chiefs(sector: Sector, new_chief_ids: list[int]) -> None:
+        from core.services.user_service import UserService  # <-- Importación local
+
+        #IDs numéricos de los jefes que el sector tiene actualmente
+        current_chief_ids = {chief.id for chief in sector.chiefs_of_sector}
+
+        #Asegura que new_chief_ids sean enteros por si el formulario mando strings
+        new_ids_set = {int(chief_id) for chief_id in new_chief_ids}
+
+        #Liberar a los jefes que estaban en el sector pero ya no estan en la lista
+        chiefs_to_remove = current_chief_ids - new_ids_set
+        for chief_id in chiefs_to_remove:
+            UserService.clear_sector(chief_id)
+
+        #Asignar o mantener a los jefes de la nueva lista
+        for chief_id in new_ids_set:
+            UserService.assign_sector(chief_id, sector.id)
+
+
+    @staticmethod
+    def _has_active_users(sector_id: int) -> bool:
+        """Verifica si el sector tiene algún jefe activo asociado."""
+        sector = SectorRepository.get_by_id(sector_id)
+        if not sector:
+            return False
+
+        return any(chief.is_active for chief in sector.chiefs_of_sector)
+
+    @staticmethod
+    def _has_any_users(sector_id: int) -> bool:
+        sector = SectorRepository.get_by_id(sector_id)
+        if not sector:
+            return False
+        return len(sector.chiefs_of_sector) > 0

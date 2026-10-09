@@ -48,13 +48,23 @@
                 </p>
 
                 <nav class="account-menu" aria-label="Cuenta">
-                    <a class="link-secondary" href="#">Ver perfil</a>
-                    <a class="link-secondary" href="#">Cerrar sesión</a>
+                    {% if session.get('user_id') %}
+                        <a class="link-secondary" href="#">Ver perfil</a>
+                        <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">
+                            <button type="submit" class="link-secondary border-0 bg-transparent p-0">
+                                Cerrar sesión
+                            </button>
+                        </form>
+                    {% elif request.endpoint != 'auth.login' %}
+                        <a class="link-secondary" href="{{ url_for('auth.login') }}">Iniciar sesión</a>
+                    {% endif %}
                 </nav>
             </div>
         </header>
 
-        <div class="shell">
+        {# Sin sesión: shell de invitado (login). Con sesión: app con sidenav. #}
+        <div class="shell{% if not session.get('user_id') %} shell--guest{% endif %}">
+            {% if session.get('user_id') %}
             <nav class="sidenav" aria-label="Módulos">
                 <ul class="nav flex-column">
                     <li class="nav-item">
@@ -63,15 +73,31 @@
                             Inicio
                         </a>
                     </li>
+                    {% if 'user_index' in session.get('permissions', []) %}
                     <li class="nav-item">
-                        <a class="nav-link is-unavailable" href="#">Usuarios</a>
+                        <a class="nav-link{% if request.endpoint and request.endpoint.startswith('users.') %} active{% endif %}"
+                           href="{{ url_for('users.index') }}">
+                            Usuarios
+                        </a>
                     </li>
+                    {% endif %}
+
+                    {% if 'sector_index' in session.get('permissions', []) %}
                     <li class="nav-item">
-                        <a class="nav-link is-unavailable" href="#">Sectores</a>
+                        <a class="nav-link{% if request.endpoint and request.endpoint.startswith('sectors.') %} active{% endif %}"
+                           href="{{ url_for('sectors.index') }}">
+                            Sectores
+                        </a>
                     </li>
+                    {% endif %}
+                    {% if 'personnel_index' in session.get('permissions', []) %}
                     <li class="nav-item">
-                        <a class="nav-link is-unavailable" href="#">Personal</a>
+                        <a class="nav-link{% if request.endpoint and request.endpoint.startswith('personnel.') %} active{% endif %}"
+                           href="{{ url_for('personnel.index') }}">
+                            Personal
+                        </a>
                     </li>
+                    {% endif %}
                     <li class="nav-item">
                         <a class="nav-link is-unavailable" href="#">Tipos de menú</a>
                     </li>
@@ -80,10 +106,12 @@
                     </li>
                 </ul>
             </nav>
+            {% endif %}
 
-            <div class="workspace">
+            <div class="workspace{% if not session.get('user_id') %} workspace--guest{% endif %}">
                 {% with messages = get_flashed_messages(with_categories=true) %}
                     {% if messages %}
+                        <div class="flash-stack">
                         {% for category, message in messages %}
                             {# flash() acepta cualquier categoría; Bootstrap usa alert-danger (no alert-error).
                             Permitimos "error" y "danger" para el mismo estilo. #}
@@ -93,6 +121,7 @@
                                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
                             </div>
                         {% endfor %}
+                        </div>
                     {% endif %}
                 {% endwith %}
 

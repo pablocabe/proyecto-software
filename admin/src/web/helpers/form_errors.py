@@ -1,0 +1,81 @@
+"""Traducción de errores de validación a frases en español (capa web)."""
+
+from pydantic import ValidationError
+
+_POR_CAMPO = {
+    ("email", "email_format"): "Ingresá un email válido.",
+    ("email", "email_taken"): "Ese email ya está registrado.",
+    ("email", "missing"): "El email es obligatorio.",
+    ("email", "string_too_short"): "El email es obligatorio.",
+    ("dni", "dni_digits"): "El DNI debe tener entre 7 y 8 dígitos.",
+    ("dni", "dni_taken"): "Ese DNI ya está registrado.",
+    ("password", "string_too_short"): "La contraseña debe tener al menos 8 caracteres.",
+    ("password", "missing"): "La contraseña es obligatoria.",
+    ("password", "password_required"): "La contraseña es obligatoria.",
+    ("confirm_password", "string_too_short"): "La contraseña debe tener al menos 8 caracteres.",
+    ("confirm_password", "passwords_mismatch"): "Las contraseñas no coinciden.",
+    ("role_id", "missing"): "El rol es obligatorio.",
+    ("role_id", "int_parsing"): "El rol es inválido.",
+    ("role_id", "greater_than"): "El rol es inválido.",
+    ("role_id", "role_not_found"): "El rol no existe.",
+    ("sector_id", "int_parsing"): "El sector es inválido.",
+    ("sector_id", "greater_than"): "El sector es inválido.",
+    ("sector_id", "sector_required"): "El sector es obligatorio para este tipo de asignación.",
+    ("sector_id", "sector_not_found"): "El sector no existe.",
+    ("sector_id", "sector_inactive"): "No se puede asociar un sector inactivo.",
+    ("personnel_type_id", "missing"): "El tipo de personal es obligatorio.",
+    ("personnel_type_id", "int_parsing"): "El tipo de personal es inválido.",
+    ("personnel_type_id", "personnel_type_not_found"): "El tipo de personal no existe.",
+    ("menu_type_id", "missing"): "El tipo de menú es obligatorio.",
+    ("menu_type_id", "int_parsing"): "El tipo de menú es inválido.",
+    ("menu_type_id", "menu_type_not_found"): "El tipo de menú no existe.",
+    ("form", "admin_not_destroyable"): "No se puede eliminar un administrador.",
+    ("is_active", "admin_not_blockable"): "No se puede bloquear un administrador.",
+}
+
+_POR_TIPO = {
+    "missing": "Este campo es obligatorio.",
+    "string_too_short": "Este campo es obligatorio.",
+    "string_too_long": "Este campo no puede superar los {max_length} caracteres.",
+    "int_parsing": "Ingresá un número entero.",
+    "greater_than": "El valor tiene que ser mayor que {gt}.",
+    "name_format": "Usá solo letras, espacios, guion o apóstrofe.",
+}
+
+_POR_SECTOR = {
+    ("name", "name_taken"): "Ya existe un sector con ese nombre.",
+    ("name", "name_format"): "El nombre tiene caracteres no permitidos.",
+    ("name", "missing"): "El nombre es obligatorio.",
+    ("description", "missing"): "La descripción es obligatoria.",
+    ("description", "string_too_long"): "La descripción no puede superar los {max_length} caracteres.",
+    ("is_active", "sector_has_active_users"): "No se puede desactivar un sector con usuarios activos.",
+    ("chief_ids", "chief_not_found"): "Uno de los jefes seleccionados no existe.",
+    ("chief_ids", "chief_not_jefe"): "Solo se pueden asignar usuarios con rol Jefe de Servicio.",
+    ("chief_ids", "chief_inactive"): "No se puede asignar un jefe bloqueado.",
+    ("chief_ids", "chief_other_sector"): "Ese jefe ya está asignado a otro sector.",
+    ("chief_ids", "chiefs_require_active_sector"): "No se pueden asignar jefes a un sector inactivo.",
+}
+
+def mensajes_en_espanol(error: ValidationError) -> dict[str, str]:
+    """Arma la frase de cada campo a partir del type que mandó Pydantic."""
+    salida: dict[str, str] = {}
+    for item in error.errors():
+        campo = str(item["loc"][0]) if item["loc"] else "form"
+        if campo in salida:
+            continue
+        tipo = item["type"]
+        ctx = item.get("ctx") or {}
+        plantilla = _POR_CAMPO.get((campo, tipo)) or _POR_TIPO.get(tipo)
+        if plantilla is None:
+            salida[campo] = "Revisá este campo."
+        else:
+            salida[campo] = plantilla.format(**ctx)
+    return salida
+
+
+def codigos_en_espanol(errors: dict[str, str]) -> dict[str, str]:
+    """Traduce campo -> código (capa 2 del servicio) a frases en español."""
+    return {
+        campo: _POR_CAMPO.get((campo, codigo), "Revisá este campo.")
+        for campo, codigo in errors.items()
+    }

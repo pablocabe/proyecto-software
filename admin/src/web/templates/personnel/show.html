@@ -1,0 +1,83 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ person.first_name }} {{ person.last_name }}{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="h3 mb-1">{{ person.last_name }}, {{ person.first_name }}</h1>
+            <p class="text-body-secondary mb-0">DNI: {{ person.dni }}</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a class="btn btn-primary" href="{{ url_for('personnel.edit', person_id=person.id) }}">Editar</a>
+            <a class="btn btn-outline-secondary" href="{{ url_for('personnel.index') }}">Volver al listado</a>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="card p-3">
+                <h2 class="h5 mb-3">Datos personales y laborales</h2>
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 text-body-secondary">DNI</dt>
+                    <dd class="col-sm-8">{{ person.dni }}</dd>
+
+                    <dt class="col-sm-4 text-body-secondary">Nombre completo</dt>
+                    <dd class="col-sm-8">{{ person.first_name }} {{ person.last_name }}</dd>
+
+                    <dt class="col-sm-4 text-body-secondary">Tipo de personal</dt>
+                    <dd class="col-sm-8">
+                        <span class="badge bg-secondary">
+                            {{ person.personnel_type.name if person.personnel_type else '—' }}
+                        </span>
+                    </dd>
+
+                    <dt class="col-sm-4 text-body-secondary">Sector asignado</dt>
+                    <dd class="col-sm-8">
+                        {% if person.sector %}
+                            {{ person.sector.name }}
+                        {% else %}
+                            <span class="text-body-secondary">Sin sector (Residente)</span>
+                        {% endif %}
+                    </dd>
+
+                    <dt class="col-sm-4 text-body-secondary">Menú predeterminado</dt>
+                    <dd class="col-sm-8">
+                        <span class="badge bg-info text-dark">
+                            {{ person.menu_type.name if person.menu_type else 'General' }}
+                        </span>
+                    </dd>
+
+                    <dt class="col-sm-4 text-body-secondary">Estado</dt>
+                    <dd class="col-sm-8">
+                        {% if person.is_active %}
+                            <span class="badge badge-status-active">Activo</span>
+                        {% else %}
+                            <span class="badge badge-status-blocked">Inactivo</span>
+                        {% endif %}
+                    </dd>
+
+                    <dt class="col-sm-4 text-body-secondary">Fecha de alta</dt>
+                    <dd class="col-sm-8">{{ person.created_at | hora_ar }}</dd>
+
+                    <dt class="col-sm-4 text-body-secondary">Última modificación</dt>
+                    <dd class="col-sm-8">{{ person.updated_at | hora_ar }}</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card p-3 border-danger-subtle">
+                <h2 class="h5 text-danger mb-2">Zona de peligro</h2>
+                <p class="small text-body-secondary mb-3">
+                    Si la persona tiene registros históricos (pedidos o entregas), el sistema la desactivará para mantener la trazabilidad. Si no tiene historial, se eliminará de forma definitiva.
+                </p>
+                <form method="post" action="{{ url_for('personnel.delete', person_id=person.id) }}"
+                      onsubmit="return confirm('¿Seguro que querés eliminar o desactivar a esta persona?');">
+                    <button type="submit" class="btn btn-outline-danger">Eliminar / Desactivar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+

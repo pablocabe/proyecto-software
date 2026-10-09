@@ -12,11 +12,12 @@ class PersonnelFormDTO(BaseModel):
 
     El alta y la edición piden los mismos campos. Las fechas las completa la
     base. El sector puede venir vacío: un residente no lo tiene. Si el tipo es
-    Personal fijo, el sector obligatorio se resuelve en el repositorio, porque
+    Personal fijo, el sector obligatorio se resuelve en el servicio, porque
     hay que leer el tipo.
 
     Acá no hay consultas. El DNI repetido, que el tipo de personal y el menú
-    existan, y que el sector exista, también quedan en el repositorio.
+    existan, y que el sector exista, también quedan en el servicio (las
+    consultas van al repositorio).
     """
 
     first_name: str = Field(min_length=1, max_length=50)

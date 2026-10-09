@@ -70,6 +70,14 @@
 
     --bs-primary: #37003c;
     --bs-primary-rgb: 55, 0, 60;
+    --bs-secondary: #5c5663;
+    --bs-secondary-rgb: 92, 86, 99;
+    --bs-success: #37003c;
+    --bs-success-rgb: 55, 0, 60;
+    --bs-info: #4d1a55;
+    --bs-info-rgb: 77, 26, 85;
+    --bs-warning: #5c5663;
+    --bs-warning-rgb: 92, 86, 99;
     --bs-danger: #b42318;
     --bs-danger-rgb: 180, 35, 24;
     --bs-body-bg: #f4f3f5;
@@ -78,6 +86,7 @@
     --bs-secondary-color: #5c5663;
     --bs-link-color: #37003c;
     --bs-link-hover-color: #4d1a55;
+    --bs-focus-ring-color: rgba(55, 0, 60, 0.25);
     --bs-font-sans-serif: "Source Sans 3", system-ui, sans-serif;
 }
 
@@ -95,6 +104,14 @@
 
     --bs-primary: #c4a0d8;
     --bs-primary-rgb: 196, 160, 216;
+    --bs-secondary: #a39baa;
+    --bs-secondary-rgb: 163, 155, 170;
+    --bs-success: #c4a0d8;
+    --bs-success-rgb: 196, 160, 216;
+    --bs-info: #d4b8e4;
+    --bs-info-rgb: 212, 184, 228;
+    --bs-warning: #a39baa;
+    --bs-warning-rgb: 163, 155, 170;
     --bs-danger: #f04438;
     --bs-danger-rgb: 240, 68, 56;
     --bs-body-bg: #0f0b12;
@@ -103,6 +120,7 @@
     --bs-secondary-color: #a39baa;
     --bs-link-color: #c4a0d8;
     --bs-link-hover-color: #d4b8e4;
+    --bs-focus-ring-color: rgba(196, 160, 216, 0.35);
     --bs-font-sans-serif: "Source Sans 3", system-ui, sans-serif;
 }
 
@@ -178,14 +196,18 @@ h3,
     gap: 0.75rem;
 }
 
-.account-menu a {
+.account-menu a,
+.account-menu button.link-secondary {
     color: var(--fg-muted);
     text-decoration: none;
     font-size: 0.9rem;
+    cursor: pointer;
 }
 
 .account-menu a:hover,
-.account-menu a:focus {
+.account-menu a:focus,
+.account-menu button.link-secondary:hover,
+.account-menu button.link-secondary:focus {
     color: var(--accent);
     text-decoration: underline;
 }
@@ -224,6 +246,64 @@ h3,
     flex: 1;
     min-height: 0;
     background: var(--bg);
+}
+
+/* Login / pantallas sin sidenav: ocupar el alto útil y centrar el bloque */
+.shell--guest {
+    flex-direction: column;
+}
+
+.workspace--guest {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    width: 100%;
+    flex: 1;
+    padding: 2rem 1.25rem 2.5rem;
+}
+
+.workspace--guest .flash-stack {
+    width: 100%;
+    max-width: 26rem;
+}
+
+.workspace--guest .content-panel {
+    width: 100%;
+    max-width: 26rem;
+    display: flex;
+    justify-content: center;
+}
+
+.auth-stage {
+    width: 100%;
+}
+
+.auth-panel {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1.75rem 1.5rem 1.5rem;
+}
+
+.auth-form .form-control {
+    width: 100%;
+}
+
+.auth-submit {
+    width: 100%;
+}
+
+@media (min-width: 768px) {
+    .workspace--guest {
+        padding: 3rem 1.5rem;
+    }
+
+    .auth-panel {
+        padding: 2rem 2rem 1.75rem;
+    }
 }
 
 .sidenav {
@@ -280,6 +360,52 @@ h3,
     padding: 0;
 }
 
+/*
+  Formularios y detalle en 2 columnas (md+).
+  Ancho acotado para no estirar inputs; listados siguen a todo el ancho.
+*/
+.page-form {
+    width: 100%;
+    max-width: 52rem;
+}
+
+.page-narrow {
+    width: 100%;
+    max-width: 40rem;
+}
+
+/* Enlaces de navegación secundaria (volver al listado / detalle) */
+.back-link {
+    color: var(--fg-muted);
+    text-decoration: none;
+    font-size: 0.95rem;
+}
+
+.back-link:hover,
+.back-link:focus {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.detail-item {
+    padding: 0.85rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    height: 100%;
+}
+
+.detail-label {
+    font-size: 0.8rem;
+    color: var(--fg-muted);
+    margin-bottom: 0.25rem;
+}
+
+.detail-value {
+    color: var(--fg);
+    word-break: break-word;
+}
+
 .site-footer {
     background: var(--surface);
     color: var(--fg-muted);
@@ -299,6 +425,171 @@ h3,
     font-size: 2.5rem;
     font-weight: 700;
     color: var(--fg-muted);
+}
+
+/*
+  Bootstrap compila colores en las clases (.btn-primary, .page-link, etc.).
+  Pisar --bs-primary en :root no alcanza: hay que remapear componentes a
+  los tokens de LAYOUT.md (violeta institucional, sin azul por defecto).
+*/
+
+.btn-primary {
+    --bs-btn-color: var(--on-accent);
+    --bs-btn-bg: var(--accent);
+    --bs-btn-border-color: var(--accent);
+    --bs-btn-hover-color: var(--on-accent);
+    --bs-btn-hover-bg: var(--accent-hover);
+    --bs-btn-hover-border-color: var(--accent-hover);
+    --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+    --bs-btn-active-color: var(--on-accent);
+    --bs-btn-active-bg: var(--accent-hover);
+    --bs-btn-active-border-color: var(--accent-hover);
+    --bs-btn-disabled-color: var(--on-accent);
+    --bs-btn-disabled-bg: var(--accent);
+    --bs-btn-disabled-border-color: var(--accent);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--accent);
+    --bs-btn-border-color: var(--accent);
+    --bs-btn-hover-color: var(--on-accent);
+    --bs-btn-hover-bg: var(--accent);
+    --bs-btn-hover-border-color: var(--accent);
+    --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+    --bs-btn-active-color: var(--on-accent);
+    --bs-btn-active-bg: var(--accent);
+    --bs-btn-active-border-color: var(--accent);
+    --bs-btn-disabled-color: var(--accent);
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--accent);
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: var(--fg-muted);
+    --bs-btn-border-color: var(--border);
+    --bs-btn-hover-color: var(--fg);
+    --bs-btn-hover-bg: var(--accent-muted);
+    --bs-btn-hover-border-color: var(--border);
+    --bs-btn-focus-shadow-rgb: var(--bs-secondary-rgb);
+    --bs-btn-active-color: var(--fg);
+    --bs-btn-active-bg: var(--accent-muted);
+    --bs-btn-active-border-color: var(--border);
+    --bs-btn-disabled-color: var(--fg-muted);
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--border);
+}
+
+.btn-outline-danger {
+    --bs-btn-color: var(--danger);
+    --bs-btn-border-color: var(--danger);
+    --bs-btn-hover-color: #ffffff;
+    --bs-btn-hover-bg: var(--danger);
+    --bs-btn-hover-border-color: var(--danger);
+    --bs-btn-focus-shadow-rgb: var(--bs-danger-rgb);
+    --bs-btn-active-color: #ffffff;
+    --bs-btn-active-bg: var(--danger);
+    --bs-btn-active-border-color: var(--danger);
+    --bs-btn-disabled-color: var(--danger);
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--danger);
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 0.25rem var(--bs-focus-ring-color);
+}
+
+.form-check-input:checked {
+    background-color: var(--accent);
+    border-color: var(--accent);
+}
+
+.form-check-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 0.25rem var(--bs-focus-ring-color);
+}
+
+.page-link {
+    color: var(--accent);
+    background-color: var(--surface);
+    border-color: var(--border);
+}
+
+.page-link:hover {
+    color: var(--accent-hover);
+    background-color: var(--accent-muted);
+    border-color: var(--border);
+}
+
+.page-link:focus {
+    color: var(--accent);
+    background-color: var(--accent-muted);
+    box-shadow: 0 0 0 0.25rem var(--bs-focus-ring-color);
+}
+
+.page-item.active .page-link {
+    color: var(--on-accent);
+    background-color: var(--accent);
+    border-color: var(--accent);
+}
+
+.page-item.disabled .page-link {
+    color: var(--fg-muted);
+    background-color: var(--surface);
+    border-color: var(--border);
+}
+
+.table {
+    --bs-table-color: var(--fg);
+    --bs-table-bg: transparent;
+    --bs-table-border-color: var(--border);
+    --bs-table-hover-bg: var(--accent-muted);
+    --bs-table-hover-color: var(--fg);
+}
+
+.alert-success {
+    --bs-alert-color: var(--accent);
+    --bs-alert-bg: var(--accent-muted);
+    --bs-alert-border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+    --bs-alert-link-color: var(--accent-hover);
+}
+
+.alert-info {
+    --bs-alert-color: var(--fg);
+    --bs-alert-bg: var(--accent-muted);
+    --bs-alert-border-color: color-mix(in srgb, var(--accent) 25%, var(--border));
+    --bs-alert-link-color: var(--accent);
+}
+
+.alert-warning {
+    --bs-alert-color: var(--fg);
+    --bs-alert-bg: color-mix(in srgb, var(--fg-muted) 12%, var(--surface));
+    --bs-alert-border-color: var(--border);
+    --bs-alert-link-color: var(--fg);
+}
+
+.alert-danger {
+    --bs-alert-color: var(--danger);
+    --bs-alert-bg: color-mix(in srgb, var(--danger) 12%, var(--surface));
+    --bs-alert-border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+    --bs-alert-link-color: var(--danger);
+}
+
+/* Estados de usuario: sin verde/cyan de Bootstrap; solo tokens de paleta */
+.badge-status-active {
+    background-color: var(--accent-muted);
+    color: var(--accent);
+}
+
+.badge-status-blocked {
+    background-color: color-mix(in srgb, var(--fg-muted) 14%, var(--surface));
+    color: var(--fg-muted);
+}
+
+.badge-status-admin {
+    background-color: var(--accent);
+    color: var(--on-accent);
 }
 
 @media (max-width: 767.98px) {

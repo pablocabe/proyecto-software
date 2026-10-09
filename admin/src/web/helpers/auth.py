@@ -1,0 +1,103 @@
+"""Sesión de la app privada y gates de acceso (capa web)."""
+
+from functools import wraps
+from typing import Callable
+from urllib.parse import urlparse
+
+from flask import abort, flash, redirect, request, session, url_for
+
+from core.services.auth_service import AuthService
+
+# Claves guardadas en la sesión server-side tras un login exitoso.
+SESSION_USER_ID = "user_id"
+SESSION_USER_NAME = "user_name"
+SESSION_PERMISSIONS = "permissions"
+
+
+def safe_next(raw: str | None) -> str | None:
+    """Solo paths relativos locales (evita open redirect)."""
+    if not raw:
+        return None
+    parsed = urlparse(raw)
+    if parsed.scheme or parsed.netloc:
+        return None
+    if not raw.startswith("/") or raw.startswith("//"):
+        return None
+    return raw
+
+
+def login_url_with_next() -> str:
+    target = request.full_path
+    if target.endswith("?"):
+        target = target[:-1]
+    nxt = safe_next(target)
+    if nxt:
+        return url_for("auth.login", next=nxt)
+    return url_for("auth.login")
+
+
+def establish_session(user, permissions: list[str]) -> None:
+    """Escribe los datos de autenticación en la sesión Flask-Session."""
+    session.clear()
+    session.permanent = True
+    session[SESSION_USER_ID] = user.id
+    session[SESSION_USER_NAME] = f"{user.first_name} {user.last_name}"
+    session[SESSION_PERMISSIONS] = list(permissions)
+
+
+def clear_session() -> None:
+    session.clear()
+
+
+def current_user_id() -> int | None:
+    return session.get(SESSION_USER_ID)
+
+
+def current_permissions() -> list[str]:
+    perms = session.get(SESSION_PERMISSIONS) or []
+    return list(perms)
+
+
+def has_permission(permission: str) -> bool:
+    return permission in current_permissions()
+
+
+def refresh_session_if_stale() -> bool:
+    """Si el usuario de sesión fue bloqueado o borrado, limpia y devuelve False."""
+    user_id = current_user_id()
+    if user_id is None:
+        return False
+    user = AuthService.get_active_user(user_id)
+    if user is None:
+        clear_session()
+        return False
+    return True
+
+
+def login_required(view: Callable):
+    """Exige sesión activa. Si no, redirige al login."""
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not refresh_session_if_stale():
+            flash("Debés iniciar sesión para continuar.", "warning")
+            return redirect(login_url_with_next())
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def permission_required(permission: str):
+    """Exige sesión + un permiso concreto (p. ej. user_index)."""
+
+    def decorator(view: Callable):
+        @wraps(view)
+        @login_required
+        def wrapped(*args, **kwargs):
+            if not has_permission(permission):
+                abort(403)
+            return view(*args, **kwargs)
+
+        return wrapped
+
+    return decorator

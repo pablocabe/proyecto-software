@@ -1,0 +1,99 @@
+<!-- src/web/templates/sectors/index.html -->
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Gestión de Sectores</h2>
+        {% if 'sector_new' in session.get('permissions', []) %}
+            <a href="{{ url_for('sectors.new') }}" class="btn btn-success">Nuevo Sector</a>
+        {% endif %}
+    </div>
+
+    <!-- Filtros de búsqueda (GET) -->
+    <form method="GET" action="{{ url_for('sectors.index') }}" class="row g-3 mb-4">
+        <div class="col-md-3">
+            <input type="text" name="name" class="form-control" placeholder="Buscar por nombre..." value="{{ request.args.get('name', '') }}">
+        </div>
+        <div class="col-md-3">
+            <select name="is_active" class="form-select">
+                <option value="">Todos los estados</option>
+                <option value="1" {% if request.args.get('is_active') == '1' %}selected{% endif %}>Activos</option>
+                <option value="0" {% if request.args.get('is_active') == '0' %}selected{% endif %}>Inactivos</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="chief_id" class="form-select">
+                <option value="">Todos los jefes</option>
+                {% for jefe in jefes_para_filtro %}
+                    <option value="{{ jefe.id }}" {% if request.args.get('chief_id') == jefe.id|string %}selected{% endif %}>
+                        {{ jefe.last_name }}, {{ jefe.first_name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-primary w-100">Filtrar</button>
+        </div>
+
+        <!-- Mantener los campos ocultos de ordenamiento si se usan -->
+        <input type="hidden" name="sort_by" value="{{ request.args.get('sort_by', 'name') }}">
+        <input type="hidden" name="sort_dir" value="{{ request.args.get('sort_dir', 'asc') }}">
+    </form>
+
+    <!-- Tabla de resultados -->
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Descripción</th>
+                <th>Jefes</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for sector in sectores %}
+                <tr>
+                    <td>{{ sector.name }}</td>
+                    <td>{{ sector.description|truncate(40) }}</td>
+                    <td>{{ sector.chiefs_of_sector|length }}</td>
+                    <td>
+                        {% if sector.is_active %}
+                            <span class="badge bg-success">Activo</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Inactivo</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if 'sector_show' in session.get('permissions', []) %}
+                            <a href="{{ url_for('sectors.show', sector_id=sector.id) }}" class="btn btn-sm btn-info">Ver</a>
+                        {% endif %}
+                        {% if 'sector_update' in session.get('permissions', []) %}
+                            <a href="{{ url_for('sectors.edit', sector_id=sector.id) }}" class="btn btn-sm btn-warning">Editar</a>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% else %}
+                <tr>
+                    <td colspan="5" class="text-center">No se encontraron sectores.</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Paginación -->
+    {% if total > 0 %}
+    <nav>
+        <ul class="pagination justify-content-center">
+            {% set total_pages = (total / per_page)|round(0, 'ceil')|int %}
+            {% for p in range(1, total_pages + 1) %}
+                <li class="page-item {% if p == page %}active{% endif %}">
+                    <a class="page-link" href="{{ url_for('sectors.index', page=p, name=request.args.get('name'), is_active=request.args.get('is_active'), chief_id=request.args.get('chief_id'), sort_by=request.args.get('sort_by'), sort_dir=request.args.get('sort_dir')) }}">{{ p }}</a>
+                </li>
+            {% endfor %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}
