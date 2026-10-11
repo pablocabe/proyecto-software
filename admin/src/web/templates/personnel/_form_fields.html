@@ -118,20 +118,6 @@
             <div class="invalid-feedback">Seleccioná un tipo de menú.</div>
         {% endif %}
     </div>
-
-    <div class="col-md-6">
-        <label class="form-label" for="{{ prefix }}_is_active">
-            Estado <span class="text-danger" aria-hidden="true">*</span>
-        </label>
-        <select class="form-select {% if errores.is_active %}is-invalid{% endif %}"
-                id="{{ prefix }}_is_active" name="is_active" required>
-            <option value="1" {% if form.get('is_active')|string != '0' %}selected{% endif %}>Activo</option>
-            <option value="0" {% if form.get('is_active')|string == '0' %}selected{% endif %}>Inactivo</option>
-        </select>
-        {% if errores.is_active %}
-            <div class="invalid-feedback d-block">{{ errores.is_active }}</div>
-        {% endif %}
-    </div>
 </div>
 
 <script>
