@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from "components/_filter_chips.html" import active_filters %}
 
 {% block title %}Personal del hospital{% endblock %}
 
@@ -82,130 +83,31 @@
         </div>
     </form>
 
-    {# Chips / Badges de filtros activos con diseño adaptado a modo claro y oscuro #}
-    {% set has_active_filters = filters.dni or filters.name or filters.personnel_type_id or filters.sector_id or filters.is_active != '' %}
-    {% if has_active_filters %}
-        <style>
-            .filter-chips-container {
-                background-color: var(--surface);
-                border: 1px solid var(--border);
-                border-radius: 0.5rem;
-            }
-            .filter-chip {
-                background-color: color-mix(in srgb, var(--accent) 10%, var(--surface));
-                border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
-                color: var(--fg);
-                border-radius: 2rem;
-                padding: 0.25rem 0.65rem;
-                font-size: 0.85rem;
-                display: inline-flex;
-                align-items: center;
-                gap: 0.35rem;
-                transition: background-color 0.15s ease, border-color 0.15s ease;
-            }
-            .filter-chip:hover {
-                background-color: color-mix(in srgb, var(--accent) 18%, var(--surface));
-                border-color: var(--accent);
-            }
-            .filter-chip strong {
-                color: var(--accent);
-                font-weight: 600;
-            }
-            .filter-chip .btn-close {
-                font-size: 0.55rem;
-                padding: 0.2rem;
-                margin-left: 0.15rem;
-                opacity: 0.65;
-            }
-            .filter-chip .btn-close:hover {
-                opacity: 1;
-            }
-            .clear-all-filters-btn {
-                color: var(--danger);
-                font-size: 0.85rem;
-                font-weight: 600;
-                text-decoration: none;
-                display: inline-flex;
-                align-items: center;
-                gap: 0.3rem;
-                padding: 0.25rem 0.5rem;
-                border-radius: 0.25rem;
-                transition: background-color 0.15s ease, color 0.15s ease;
-            }
-            .clear-all-filters-btn:hover {
-                color: var(--danger);
-                text-decoration: underline;
-                background-color: color-mix(in srgb, var(--danger) 12%, transparent);
-            }
-        </style>
-
-        <div class="filter-chips-container d-flex flex-wrap align-items-center gap-2 mb-3 p-2">
-            <span class="text-body-secondary small fw-semibold">Filtros aplicados:</span>
-
-            {% if filters.dni %}
-                <span class="filter-chip">
-                    <span><strong>DNI:</strong> {{ filters.dni }}</span>
-                    <button type="button" class="btn-close" data-clear-target="filter-dni" aria-label="Quitar filtro DNI"></button>
-                </span>
-            {% endif %}
-
-            {% if filters.name %}
-                <span class="filter-chip">
-                    <span><strong>Nombre:</strong> {{ filters.name }}</span>
-                    <button type="button" class="btn-close" data-clear-target="filter-name" aria-label="Quitar filtro Nombre"></button>
-                </span>
-            {% endif %}
-
-            {% if filters.personnel_type_id %}
-                {% for pt in personnel_types %}
-                    {% if filters.personnel_type_id|string == pt.id|string %}
-                        <span class="filter-chip">
-                            <span><strong>Tipo:</strong> {{ pt.name }}</span>
-                            <button type="button" class="btn-close" data-clear-target="filter-type" aria-label="Quitar filtro Tipo"></button>
-                        </span>
-                    {% endif %}
-                {% endfor %}
-            {% endif %}
-
-            {% if filters.sector_id %}
-                {% for sector in sectors %}
-                    {% if filters.sector_id|string == sector.id|string %}
-                        <span class="filter-chip">
-                            <span><strong>Sector:</strong> {{ sector.name }}</span>
-                            <button type="button" class="btn-close" data-clear-target="filter-sector" aria-label="Quitar filtro Sector"></button>
-                        </span>
-                    {% endif %}
-                {% endfor %}
-            {% endif %}
-
-            {% if filters.is_active != '' %}
-                <span class="filter-chip">
-                    <span><strong>Estado:</strong> {{ 'Activo' if filters.is_active == '1' else 'Inactivo' }}</span>
-                    <button type="button" class="btn-close" data-clear-target="filter-active" aria-label="Quitar filtro Estado"></button>
-                </span>
-            {% endif %}
-
-            <a href="{{ url_for('personnel.index', sort_by=filters.sort_by, sort_dir=filters.sort_dir) }}"
-               class="clear-all-filters-btn ms-auto">
-                ✕ Borrar todos los filtros
-            </a>
-        </div>
+    {% set ns = namespace(chips=[]) %}
+    {% if filters.dni %}
+        {% set ns.chips = ns.chips + [{"label": "DNI", "value": filters.dni, "target": "filter-dni"}] %}
     {% endif %}
-
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            document.querySelectorAll("[data-clear-target]").forEach(btn => {
-                btn.addEventListener("click", function () {
-                    const targetId = this.getAttribute("data-clear-target");
-                    const input = document.getElementById(targetId);
-                    if (input) {
-                        input.value = "";
-                        input.closest("form").submit();
-                    }
-                });
-            });
-        });
-    </script>
+    {% if filters.name %}
+        {% set ns.chips = ns.chips + [{"label": "Nombre", "value": filters.name, "target": "filter-name"}] %}
+    {% endif %}
+    {% if filters.personnel_type_id %}
+        {% for pt in personnel_types %}
+            {% if filters.personnel_type_id|string == pt.id|string %}
+                {% set ns.chips = ns.chips + [{"label": "Tipo", "value": pt.name, "target": "filter-type"}] %}
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+    {% if filters.sector_id %}
+        {% for sector in sectors %}
+            {% if filters.sector_id|string == sector.id|string %}
+                {% set ns.chips = ns.chips + [{"label": "Sector", "value": sector.name, "target": "filter-sector"}] %}
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+    {% if filters.is_active != '' %}
+        {% set ns.chips = ns.chips + [{"label": "Estado", "value": "Activo" if filters.is_active == "1" else "Inactivo", "target": "filter-active"}] %}
+    {% endif %}
+    {{ active_filters(ns.chips, url_for("personnel.index", sort_by=filters.sort_by, sort_dir=filters.sort_dir)) }}
 
     <p class="text-body-secondary mb-2">
         {{ total }} resultado{% if total != 1 %}s{% endif %}

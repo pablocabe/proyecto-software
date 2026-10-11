@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from "components/_filter_chips.html" import active_filters %}
 
 {% block title %}Usuarios{% endblock %}
 
@@ -75,6 +76,35 @@
             <button type="submit" class="btn btn-outline-primary w-100">Filtrar</button>
         </div>
     </form>
+
+    {% set ns = namespace(chips=[]) %}
+    {% if filters.email %}
+        {% set ns.chips = ns.chips + [{"label": "Email", "value": filters.email, "target": "filter-email"}] %}
+    {% endif %}
+    {% if filters.name %}
+        {% set ns.chips = ns.chips + [{"label": "Nombre", "value": filters.name, "target": "filter-name"}] %}
+    {% endif %}
+    {% if filters.dni %}
+        {% set ns.chips = ns.chips + [{"label": "DNI", "value": filters.dni, "target": "filter-dni"}] %}
+    {% endif %}
+    {% if filters.is_active != '' %}
+        {% set ns.chips = ns.chips + [{"label": "Estado", "value": "Activos" if filters.is_active == "1" else "Bloqueados", "target": "filter-active"}] %}
+    {% endif %}
+    {% if filters.role_id %}
+        {% for role in roles %}
+            {% if filters.role_id|string == role.id|string %}
+                {% set ns.chips = ns.chips + [{"label": "Rol", "value": role.name, "target": "filter-role"}] %}
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+    {% if filters.sector_id %}
+        {% for sector in sectors %}
+            {% if filters.sector_id|string == sector.id|string %}
+                {% set ns.chips = ns.chips + [{"label": "Sector", "value": sector.name, "target": "filter-sector"}] %}
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+    {{ active_filters(ns.chips, url_for("users.index", sort_by=filters.sort_by, sort_dir=filters.sort_dir)) }}
 
     <p class="text-body-secondary mb-2">
         {{ total }} resultado{% if total != 1 %}s{% endif %}

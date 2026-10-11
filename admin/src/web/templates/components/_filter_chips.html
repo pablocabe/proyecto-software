@@ -1,0 +1,24 @@
+{# Chips de filtros activos.
+   Misma estructura en personal, usuarios y sectores.
+   chips: lista de {label, value, target}. target es el id del campo del formulario.
+   clear_url: listado sin filtros, conservando el orden. #}
+{% macro active_filters(chips, clear_url) %}
+    {% if chips %}
+        <div class="filter-chips-container d-flex flex-wrap align-items-center gap-2 mb-3 p-2">
+            <span class="text-body-secondary small fw-semibold">Filtros aplicados:</span>
+
+            {% for chip in chips %}
+                <span class="filter-chip">
+                    <span><strong>{{ chip.label }}:</strong> {{ chip.value }}</span>
+                    <button type="button" class="btn-close"
+                            data-clear-target="{{ chip.target }}"
+                            aria-label="Quitar filtro {{ chip.label }}"></button>
+                </span>
+            {% endfor %}
+
+            <a href="{{ clear_url }}" class="clear-all-filters-btn ms-auto">
+                ✕ Borrar todos los filtros
+            </a>
+        </div>
+    {% endif %}
+{% endmacro %}

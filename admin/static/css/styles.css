@@ -844,6 +844,66 @@ code {
     color: var(--accent);
 }
 
+/* Chips de filtros activos (personal, usuarios, sectores) */
+.filter-chips-container {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+}
+
+.filter-chip {
+    background-color: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+    color: var(--fg);
+    border-radius: 2rem;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.filter-chip:hover {
+    background-color: color-mix(in srgb, var(--accent) 18%, var(--surface));
+    border-color: var(--accent);
+}
+
+.filter-chip strong {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.filter-chip .btn-close {
+    font-size: 0.55rem;
+    padding: 0.2rem;
+    margin-left: 0.15rem;
+    opacity: 0.65;
+}
+
+.filter-chip .btn-close:hover {
+    opacity: 1;
+}
+
+.clear-all-filters-btn {
+    color: var(--danger);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.clear-all-filters-btn:hover {
+    color: var(--danger);
+    text-decoration: underline;
+    background-color: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
 @media (max-width: 767.98px) {
     .shell {
         flex-direction: column;

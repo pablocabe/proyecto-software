@@ -1,5 +1,6 @@
 <!-- src/web/templates/sectors/index.html -->
 {% extends "layout.html" %}
+{% from "components/_filter_chips.html" import active_filters %}
 
 {% block title %}Sectores{% endblock %}
 
@@ -16,17 +17,17 @@
     {% if not is_jefe %}
     <form method="GET" action="{{ url_for('sectors.index') }}" class="row g-3 mb-4">
         <div class="col-md-3">
-            <input type="text" name="name" class="form-control" placeholder="Buscar por nombre..." value="{{ request.args.get('name', '') }}">
+            <input type="text" id="filter-name" name="name" class="form-control" placeholder="Buscar por nombre..." value="{{ request.args.get('name', '') }}">
         </div>
         <div class="col-md-3">
-            <select name="is_active" class="form-select">
+            <select id="filter-active" name="is_active" class="form-select">
                 <option value="">Todos los estados</option>
                 <option value="1" {% if request.args.get('is_active') == '1' %}selected{% endif %}>Activos</option>
                 <option value="0" {% if request.args.get('is_active') == '0' %}selected{% endif %}>Inactivos</option>
             </select>
         </div>
         <div class="col-md-3">
-            <select name="chief_id" class="form-select">
+            <select id="filter-chief" name="chief_id" class="form-select">
                 <option value="">Todos los jefes</option>
                 {% for jefe in jefes_para_filtro %}
                     <option value="{{ jefe.id }}" {% if request.args.get('chief_id') == jefe.id|string %}selected{% endif %}>
@@ -43,6 +44,22 @@
         <input type="hidden" name="sort_by" value="{{ request.args.get('sort_by', 'name') }}">
         <input type="hidden" name="sort_dir" value="{{ request.args.get('sort_dir', 'asc') }}">
     </form>
+
+    {% set ns = namespace(chips=[]) %}
+    {% if request.args.get('name') %}
+        {% set ns.chips = ns.chips + [{"label": "Nombre", "value": request.args.get('name'), "target": "filter-name"}] %}
+    {% endif %}
+    {% if request.args.get('is_active', '') != '' %}
+        {% set ns.chips = ns.chips + [{"label": "Estado", "value": "Activos" if request.args.get('is_active') == "1" else "Inactivos", "target": "filter-active"}] %}
+    {% endif %}
+    {% if request.args.get('chief_id') %}
+        {% for jefe in jefes_para_filtro %}
+            {% if request.args.get('chief_id') == jefe.id|string %}
+                {% set ns.chips = ns.chips + [{"label": "Jefe", "value": jefe.last_name ~ ", " ~ jefe.first_name, "target": "filter-chief"}] %}
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+    {{ active_filters(ns.chips, url_for("sectors.index", sort_by=request.args.get("sort_by", "name"), sort_dir=request.args.get("sort_dir", "asc"))) }}
     {% endif %}
 
     <!-- Tabla de resultados -->
