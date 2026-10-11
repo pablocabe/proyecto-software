@@ -116,6 +116,14 @@
                                    href="{{ url_for('users.show', user_id=user.id) }}">Ver</a>
                                 <a class="btn btn-sm btn-outline-primary"
                                    href="{{ url_for('users.edit', user_id=user.id) }}">Editar</a>
+                                {% if not user.is_system_admin %}
+                                    <form method="post"
+                                          action="{{ url_for('users.delete', user_id=user.id) }}"
+                                          class="d-inline"
+                                          onsubmit="return confirm('¿Seguro que querés eliminar o desactivar a este usuario?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                                    </form>
+                                {% endif %}
                             </td>
                         </tr>
                     {% endfor %}
