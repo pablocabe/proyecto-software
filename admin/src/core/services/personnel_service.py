@@ -282,6 +282,7 @@ class PersonnelService:
 
         # 3. Reglas de Sector según Tipo de Personal
         if pt.name == PERSONNEL_TYPE_PERSONAL_FIJO:
+            # Personal Fijo: sector obligatorio
             if data.sector_id is None:
                 errors["sector_id"] = "sector_required"
             else:
@@ -290,6 +291,13 @@ class PersonnelService:
                     errors["sector_id"] = "sector_not_found"
                 elif not sector.is_active:
                     errors["sector_id"] = "sector_inactive"
+        elif data.sector_id is not None:
+            # Residente: sector opcional, pero si se elige debe ser válido y activo
+            sector = SectorService.get(data.sector_id)
+            if sector is None:
+                errors["sector_id"] = "sector_not_found"
+            elif not sector.is_active:
+                errors["sector_id"] = "sector_inactive"
 
         # 4. Existencia de Tipo de Menú
         mt = MenuTypeService.get(data.menu_type_id)
@@ -300,8 +308,9 @@ class PersonnelService:
 
     @staticmethod
     def _resolve_sector(personnel_type_id: int, sector_id: int | None) -> int | None:
-        """Personal Fijo conserva sector; Residente se fuerza a None."""
-        pt = PersonnelTypeService.get(personnel_type_id)
-        if pt is not None and pt.name == PERSONNEL_TYPE_RESIDENTE:
-            return None
+        """Devuelve el sector_id tal como fue elegido.
+
+        Personal Fijo: sector obligatorio (validado antes de llegar acá).
+        Residente: sector opcional — si lo eligió se respeta, si no queda None.
+        """
         return sector_id
