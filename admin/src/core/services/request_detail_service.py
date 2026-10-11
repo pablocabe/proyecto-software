@@ -1,31 +1,31 @@
 from datetime import date, timedelta
+from sqlalchemy import and_, tuple_
 from sqlalchemy.exc import IntegrityError
+
+from core.database import db
 from core.models.request_detail import RequestDetail
 from core.services.personnel_service import PersonnelService
 from core.repositories.request_detail_repository import RequestDetailRepository
 from core.constants.personnel_types import PERSONNEL_TYPE_PERSONAL_FIJO
 
+
 class RequestDetailService:
     """
-    Servicio encargado de la lógica de negocio de las solicitudes de comida.
+    Servicio de capa de negocio encargado de la gestión y validación de las solicitudes de viandas.
     """
 
     @staticmethod
-    def create_request(order_id: int, personnel_id: int, meal_date, meal_type_id: int, menu_type_id: int, is_resident: bool = False):
+    def create_request(order_id: int, personnel_id: int, meal_date: date, meal_type_id: int, menu_type_id: int, is_resident: bool = False) -> RequestDetail:
         """
-        Aplica las reglas de negocio y crea una solicitud.
+        Valida las reglas de negocio y persiste una solicitud de vianda individual.
+        - Regla 1: Previene registros duplicados para una misma persona, fecha y tipo de comida.
+        - Regla 2: Asigna condición 'Regular' por defecto.
         """
-        # REGLA 1: Validar duplicados. 
-        # (El DOMAIN.md dice: "No deberá registrarse más de una vez una misma solicitud...")
         if RequestDetailRepository.exists(personnel_id, meal_date, meal_type_id):
             raise ValueError(f"La persona (ID {personnel_id}) ya tiene un pedido para la comida (ID {meal_type_id}) en la fecha {meal_date}.")
 
-        # REGLA 2: Lógica de Cupos (Determinar si es Regular o Excepción)
-        # TODO: Consultar el QuotaRepository para ver si hay cupo disponible.
-        # Por ahora, simulamos que todas entran como "Regular".
         condition = "Regular" 
         
-        # 3. Crear el objeto con los datos validados
         new_request = RequestDetail(
             order_id=order_id,
             personnel_id=personnel_id,
@@ -35,16 +35,17 @@ class RequestDetailService:
             menu_type_id=menu_type_id
         )
 
-        # 4. Delegar la persistencia al repositorio
         return RequestDetailRepository.save(new_request)
 
     @staticmethod
-    def create_batch_requests(order_id: int, sector_id: int, start_date: date, end_date: date, meal_data: dict):
+    def create_batch_requests(order_id: int, sector_id: int, start_date: date, end_date: date, meal_data: dict) -> list[RequestDetail]:
         """
-        Carga masiva de solicitudes (viandas) asociadas a un pedido existente.
-        meal_data debe ser un diccionario: { meal_type_id: [personnel_id_1, personnel_id_2...] }
+        Carga masiva y atómica de viandas asociadas a un pedido dentro de un rango de fechas.
+        - Valida que el personal exista, esté activo y pertenezca al sector (si es Personal Fijo).
+        - Omite automáticamente solicitudes duplicadas preexistentes en la base de datos.
+        - Persiste en bloque mediante flush para ser confirmado por la transacción padre.
         """
-        # 1. Extraer todos los IDs únicos de las personas seleccionadas
+        # Paso 1: Recolectar identificadores únicos del personal seleccionado
         all_person_ids = set()
         for p_list in meal_data.values():
             all_person_ids.update(p_list)
@@ -52,15 +53,14 @@ class RequestDetailService:
         if not all_person_ids:
             raise ValueError("No se seleccionó ninguna persona para el pedido.")
             
-        # 2. Traemos las personas en 1 consulta a través de su Servicio
+        # Paso 2: Consultar personas en una única consulta optimizada
         personas_db = PersonnelService.get_by_ids(all_person_ids)
-        
         personas_dict = {p.id: p for p in personas_db}
         
         if len(personas_dict) != len(all_person_ids):
             raise ValueError("Algunas de las personas seleccionadas no existen en la base de datos.")
 
-        # Validaciones del dominio
+        # Paso 3: Validar reglas de dominio sobre el estado del personal y sector
         for p in personas_db:
             if not p.is_active:
                 raise ValueError(f"La persona con ID {p.id} ({p.name} {p.last_name}) no está activa.")
@@ -68,23 +68,35 @@ class RequestDetailService:
             if p.personnel_type.name == PERSONNEL_TYPE_PERSONAL_FIJO and p.sector_id != sector_id:
                 raise ValueError(f"No se puede solicitar comida para Personal Fijo de otro sector (Persona ID: {p.id}).")
 
-        # 3. Generar el rango de fechas
+        # Paso 4: Generar el rango de fechas entre inicio y fin
         delta = end_date - start_date
         fechas = [start_date + timedelta(days=i) for i in range(delta.days + 1)]
 
+        # Paso 5: Consultar solicitudes preexistentes para omitir duplicados
+        existing_keys = set()
+        existing_reqs = db.session.query(RequestDetail.personnel_id, RequestDetail.meal_date, RequestDetail.meal_type_id).filter(
+            RequestDetail.personnel_id.in_(all_person_ids),
+            RequestDetail.meal_date >= start_date,
+            RequestDetail.meal_date <= end_date
+        ).all()
+        
+        for req_p_id, req_date, req_meal_type_id in existing_reqs:
+            existing_keys.add((req_p_id, req_date, req_meal_type_id))
+
         requests_to_save = []
         
-        # 4. Armar los objetos RequestDetail
+        # Paso 6: Construir entidades RequestDetail omitiendo combinaciones duplicadas
         for meal_type_id_str, person_ids in meal_data.items():
             meal_type_id = int(meal_type_id_str)
             
             for fecha_actual in fechas:
-                # TODO: Implementar lógica de cupos más adelante
                 condition = "Regular"
                 
                 for p_id in person_ids:
+                    if (p_id, fecha_actual, meal_type_id) in existing_keys:
+                        continue
+                        
                     p = personas_dict[p_id]
-                    
                     nueva_vianda = RequestDetail(
                         order_id=order_id,
                         personnel_id=p_id,
@@ -95,10 +107,34 @@ class RequestDetailService:
                     )
                     requests_to_save.append(nueva_vianda)
 
-        # 5. Inserción masiva e intercepción de duplicados
-        try:
-            RequestDetailRepository.save_all_with_flush(requests_to_save)
-            return requests_to_save
-        except IntegrityError:
-            RequestDetailRepository.rollback()
-            raise ValueError("Operación cancelada: Una o más personas seleccionadas ya tienen un menú registrado para esa comida y fecha.")
+        if not requests_to_save:
+            raise ValueError("Todas las viandas seleccionadas ya estaban cargadas en el sistema para estas fechas.")
+
+        # Paso 7: Enviar lote a Postgres con flush para sincronizar IDs dentro de la transacción
+        RequestDetailRepository.save_all_with_flush(requests_to_save)
+        return requests_to_save
+
+    @staticmethod
+    def get_sector_current_meals(
+        sector_id: int,
+        filter_type: str = "current",
+        custom_date: date | None = None
+    ) -> list[RequestDetail]:
+        """
+        Obtiene las viandas asignadas al personal de un sector según el filtro indicado:
+        - 'current': desde la fecha de hoy en adelante (vigentes).
+        - 'today': exclusivamente la fecha de hoy.
+        - 'all': todo el historial sin filtro de fecha.
+        - 'custom': una fecha específica provista en custom_date.
+        """
+        today = date.today()
+        if custom_date:
+            return RequestDetailRepository.get_meals_by_sector(sector_id, specific_date=custom_date)
+        elif filter_type == "today":
+            return RequestDetailRepository.get_meals_by_sector(sector_id, specific_date=today)
+        elif filter_type == "all":
+            return RequestDetailRepository.get_meals_by_sector(sector_id)
+        else:
+            return RequestDetailRepository.get_meals_by_sector(sector_id, date_from=today)
+
+

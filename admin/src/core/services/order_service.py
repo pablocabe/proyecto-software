@@ -11,7 +11,7 @@ from core.validators.order_validator import OrderCreateDTO
 
 
 class OrderValidationError(Exception):
-    """Errores de negocio/capa 2 para Order. `errors` es campo -> código en inglés."""
+    """Errores de negocio/capa 2 para Order. `errors` mapea campo -> código de error en inglés."""
     def __init__(self, errors: dict[str, str]) -> None:
         self.errors = errors
         super().__init__(errors)
@@ -19,21 +19,20 @@ class OrderValidationError(Exception):
 
 class OrderService:
     """
-    Servicio encargado de la lógica de negocio de los Pedidos (Orders).
+    Servicio encargado de la lógica de negocio y orquestación de Pedidos (Orders).
     """
 
     @staticmethod
     def create_order(dto: OrderCreateDTO) -> Order:
         """
-        Aplica las reglas de negocio y crea un Pedido.
-        Devuelve la instancia de Order creada y sincronizada (flush)
-        para poder usar su 'id' en los detalles.
+        Aplica las reglas de negocio y persiste el encabezado del Pedido con flush.
+        - Valida que el jefe y el sector existan, estén activos y vinculados entre sí.
+        - Verifica que no exista ya un pedido para ese sector en la misma fecha de carga.
         """
         errors = OrderService._validate_references(dto.service_chief_id, dto.sector_id)
         if errors:
             raise OrderValidationError(errors)
             
-        # Check if order already exists for this sector and load_date
         if OrderRepository.exists_for_sector_and_date(dto.sector_id, dto.load_date):
             raise OrderValidationError({"general": "Ya existe un pedido cargado para este sector en la fecha indicada."})
         
@@ -48,14 +47,15 @@ class OrderService:
     @staticmethod
     def create_full_order(order_dto: OrderCreateDTO, start_date: date, end_date: date, meal_data: dict) -> Order:
         """
-        Servicio orquestador: Crea el Pedido y todos sus Detalles de Solicitud asociados.
-        Asegura que TODO se guarde junto (commit) o nada se guarde (rollback).
+        Servicio orquestador atómico: crea el Pedido y todas sus viandas asociadas.
+        Garantiza consistencia transaccional: confirma con commit si todo tiene éxito,
+        o revierte con rollback si ocurre algún error en cualquiera de los pasos.
         """
         try:
-            # 1. Creamos el pedido y obtenemos su ID (flush)
+            # Paso 1: Crear encabezado del pedido y obtener ID sincronizado
             new_order = OrderService.create_order(order_dto)
             
-            # 2. Creamos todas las viandas con ese ID de pedido (flush)
+            # Paso 2: Crear lote de viandas vinculadas al pedido generado
             RequestDetailService.create_batch_requests(
                 order_id=new_order.id,
                 sector_id=new_order.sector_id,
@@ -64,14 +64,15 @@ class OrderService:
                 meal_data=meal_data
             )
             
-            # 3. Si ambos pasos salieron bien, confirmamos la transacción
+            # Paso 3: Confirmar transacción completa
             OrderRepository.commit()
             return new_order
             
         except Exception:
-            # Si hay CUALQUIER error (validaciones, BD, duplicados), revertimos todo
+            # Reversión total ante cualquier excepción
             OrderRepository.rollback()
             raise
+
 
     @staticmethod
     def _validate_references(service_chief_id: int, sector_id: int) -> dict[str, str]:
@@ -100,4 +101,63 @@ class OrderService:
                 errors["service_chief_id"] = "chief_not_in_sector"
 
         return errors
+
+    @staticmethod
+    def list_orders(sector_id: int | None = None) -> list[Order]:
+        """Obtiene la lista de pedidos."""
+        return OrderRepository.list_orders(sector_id)
+        
+    @staticmethod
+    def get_by_id(order_id: int) -> Order | None:
+        """Obtiene un pedido por su ID."""
+        return OrderRepository.get_by_id(order_id)
+        
+    @staticmethod
+    def get_order_status(order: Order) -> str:
+        """Calcula el estado del pedido en base a sus autorizaciones."""
+        if not order.requests:
+            return "Vacío"
+            
+        autorizadas = 0
+        rechazadas = 0
+        
+        for req in order.requests:
+            if req.authorization:
+                if req.authorization.status == "Autorizada":
+                    autorizadas += 1
+                elif req.authorization.status == "Rechazada":
+                    rechazadas += 1
+                    
+        total_procesadas = autorizadas + rechazadas
+        total_viandas = len(order.requests)
+        
+        if total_procesadas == 0:
+            return "Confirmado"
+        elif total_procesadas < total_viandas:
+            return "En Revisión"
+        elif rechazadas == total_viandas:
+            return "Rechazado"
+        else:
+            return "Autorizado"
+
+    @staticmethod
+    def delete_order(order_id: int, sector_id: int) -> None:
+        """
+        Elimina un pedido si cumple las reglas de negocio:
+        - El pedido debe existir.
+        - El pedido debe pertenecer al sector indicado.
+        - El estado debe ser 'Confirmado' (no debe tener autorizaciones).
+        """
+        order = OrderRepository.get_by_id(order_id)
+        if not order:
+            raise ValueError("El pedido no existe.")
+            
+        if order.sector_id != sector_id:
+            raise ValueError("No tiene permisos para eliminar un pedido de otro sector.")
+            
+        status = OrderService.get_order_status(order)
+        if status != "Confirmado":
+            raise ValueError(f"No se puede eliminar un pedido con estado '{status}'. Solo se pueden eliminar pedidos en estado 'Confirmado'.")
+            
+        OrderRepository.delete(order)
 

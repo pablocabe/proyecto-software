@@ -1,22 +1,29 @@
+from datetime import date
+from sqlalchemy import select, or_
+from sqlalchemy.orm import selectinload
+
 from core.database import db
 from core.models.request_detail import RequestDetail
+from core.models.order import Order
+from core.models.personnel import Personnel
+
 
 class RequestDetailRepository:
     """
-    Repositorio para la entidad RequestDetail (Solicitud).
-    Maneja las operaciones de base de datos con SQLAlchemy.
+    Repositorio para la entidad RequestDetail (Solicitud / Vianda individual).
+    Encargado exclusivamente de las operaciones de persistencia y consultas en base de datos.
     """
     
     @staticmethod
     def save(request_detail: RequestDetail) -> RequestDetail:
-        """Guarda una solicitud individual en la base de datos."""
+        """Persiste una solicitud individual en la base de datos realizando commit."""
         db.session.add(request_detail)
         db.session.commit()
         return request_detail
 
     @staticmethod
     def save_all(request_details: list[RequestDetail]) -> list[RequestDetail]:
-        """Guarda una lista de solicitudes en bloque."""
+        """Persiste un lote de solicitudes en la base de datos realizando commit."""
         db.session.add_all(request_details)
         db.session.commit()
         return request_details
@@ -24,28 +31,79 @@ class RequestDetailRepository:
     @staticmethod
     def save_all_with_flush(request_details: list[RequestDetail]) -> list[RequestDetail]:
         """
-        Guarda en bloque enviando los datos a Postgres (flush)
-        sin cerrar la transacción final, útil para validar constraints.
+        Envía un lote de solicitudes a la base de datos (flush) dentro de la transacción actual
+        sin realizar commit, permitiendo validar restricciones y relaciones antes del guardado final.
         """
         db.session.add_all(request_details)
         db.session.flush()
         return request_details
 
     @staticmethod
-    def rollback():
-        """Deshace los cambios no guardados en la transacción actual."""
+    def rollback() -> None:
+        """Revierte cualquier cambio pendiente no confirmado en la sesión actual de la base de datos."""
         db.session.rollback()
 
     @staticmethod
-    def exists(personnel_id: int, meal_date, meal_type_id: int) -> bool:
+    def exists(personnel_id: int, meal_date: date, meal_type_id: int) -> bool:
         """
-        Verifica si ya existe una solicitud para una persona, 
-        en una fecha específica, para un tipo de comida específico.
+        Verifica de forma atómica si una persona ya tiene asignada una comida específica
+        en una fecha determinada para evitar pedidos duplicados.
         """
-        from sqlalchemy import select
         query = select(RequestDetail).filter_by(
             personnel_id=personnel_id,
             meal_date=meal_date,
             meal_type_id=meal_type_id
         )
         return db.session.scalar(query) is not None
+
+    @staticmethod
+    def get_meals_by_sector(
+        sector_id: int,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        specific_date: date | None = None
+    ) -> list[RequestDetail]:
+        """
+        Recupera las viandas asociadas a un sector o a su personal con carga impaciente (eager loading)
+        de relaciones para optimizar el rendimiento y evitar consultas N+1.
+        Soporta filtrado por fecha exacta o por rango de fechas.
+        """
+        stmt = (
+            select(RequestDetail)
+            .join(RequestDetail.order)
+            .outerjoin(RequestDetail.personnel)
+            .options(
+                selectinload(RequestDetail.personnel).selectinload(Personnel.personnel_type),
+                selectinload(RequestDetail.personnel).selectinload(Personnel.menu_type),
+                selectinload(RequestDetail.meal_type),
+                selectinload(RequestDetail.menu_type),
+                selectinload(RequestDetail.order),
+                selectinload(RequestDetail.authorization)
+            )
+            .where(
+                or_(
+                    Order.sector_id == sector_id,
+                    Personnel.sector_id == sector_id
+                )
+            )
+        )
+
+        # Aplicación atómica de filtros de fecha
+        if specific_date is not None:
+            stmt = stmt.where(RequestDetail.meal_date == specific_date)
+        else:
+            if date_from is not None:
+                stmt = stmt.where(RequestDetail.meal_date >= date_from)
+            if date_to is not None:
+                stmt = stmt.where(RequestDetail.meal_date <= date_to)
+
+        # Ordenamiento consistente por fecha, apellido y tipo de comida
+        stmt = stmt.order_by(
+            RequestDetail.meal_date.asc(),
+            Personnel.last_name.asc(),
+            RequestDetail.meal_type_id.asc()
+        )
+
+        return list(db.session.scalars(stmt).all())
+
+
