@@ -340,9 +340,15 @@ En la práctica de la materia:
 
 ### Errores HTTP (contrato de la API)
 
-Distinguimos situaciones con códigos coherentes; **aquí elegimos 422 para validación**.
+Usamos los códigos del enunciado de forma coherente:
 
-- **422** no reemplaza al **400**: el 400 es sintaxis del cuerpo; el 422 es semántica (validación de negocio).
+- **400** — datos inválidos (JSON mal formado, validación Pydantic, filtros/query incorrectos).
+- **401** — falta de autenticación o token inválido/expirado.
+- **403** — autenticado pero sin permisos para la operación.
+- **404** — recurso inexistente.
+- **409** — conflicto con el estado actual (duplicados, estado incompatible, etc.).
+
+No usamos **422** en este proyecto: la validación de entrada de la API responde **400**.
 
 ---
 

@@ -17,6 +17,7 @@ from core.constants.roles import (
     ROLE_ADMINISTRADOR,
     ROLE_JEFE_DE_SERVICIO,
     ROLE_NAMES,
+    ROLE_SECTOR_COMEDOR,
     ROLE_SERVICIO_ALIMENTACION,
 )
 from core.database import db
@@ -391,16 +392,69 @@ def seed_system_admin(
     print(f"  + {email}")
 
 
+def _ensure_test_user(
+    *,
+    email: str,
+    password: str,
+    first_name: str,
+    last_name: str,
+    dni: str,
+    role: Role,
+    sector_id: int | None = None,
+) -> User:
+    """Crea un usuario de prueba si no existe (idempotente; no toca password)."""
+    existing = db.session.scalar(select(User).filter_by(email=email))
+    if existing is not None:
+        print(f"  = ya existe: {email}")
+        return existing
+
+    user = User(
+        first_name=first_name,
+        last_name=last_name,
+        email=email,
+        dni=dni,
+        password_hash=hash_password(password),
+        is_active=True,
+        is_system_admin=False,
+        role_id=role.id,
+        sector_id=sector_id,
+    )
+    db.session.add(user)
+    db.session.flush()
+    print(f"  + {email}")
+    return user
+
+
 def seed_test_data(roles: dict[str, Role]) -> None:
-    """Carga datos de prueba: Jefe de Servicio y personal (solo desarrollo)."""
+    """Carga datos de prueba: roles operativos API, Jefe y personal (solo desarrollo)."""
     print("Datos de prueba...")
-    
-    # 1. Obtener sector
+
+    # 1. Usuarios operativos API (sin sector; enunciado § usuarios)
+    _ensure_test_user(
+        email="alimentacion@hospital.local",
+        password="password",
+        first_name="Servicio",
+        last_name="Alimentacion",
+        dni="30000003",
+        role=roles[ROLE_SERVICIO_ALIMENTACION],
+        sector_id=None,
+    )
+    _ensure_test_user(
+        email="comedor@hospital.local",
+        password="password",
+        first_name="Sector",
+        last_name="Comedor",
+        dni="30000004",
+        role=roles[ROLE_SECTOR_COMEDOR],
+        sector_id=None,
+    )
+
+    # 2. Obtener sector para Jefe / personal de prueba
     sector = db.session.scalar(select(Sector).filter_by(name="Medicos Internos"))
     if not sector:
         return
-        
-    # 2. Crear Jefe de Servicio
+
+    # 3. Crear Jefe de Servicio
     jefe_email = "jefe@hospital.local"
     existing_jefe = db.session.scalar(select(User).filter_by(email=jefe_email))
     if existing_jefe is None:
@@ -417,18 +471,18 @@ def seed_test_data(roles: dict[str, Role]) -> None:
         )
         db.session.add(jefe)
         db.session.flush()
-        
+
         # Crear la entidad Personnel para que pueda pedir comida para sí mismo
         from core.services.personnel_service import PersonnelService
         PersonnelService.sync_user_as_personnel(jefe)
-        
+
         print(f"  + jefe: {jefe_email}")
     else:
         # Asegurarnos de que tenga su entidad Personnel vinculada incluso si ya existía
         from core.services.personnel_service import PersonnelService
         PersonnelService.sync_user_as_personnel(existing_jefe)
 
-    # 3. Obtener tipos de menú y personal
+    # 4. Obtener tipos de menú y personal
     menu_type_gen = db.session.scalar(select(MenuType).filter_by(name="General"))
     menu_type_veg = db.session.scalar(select(MenuType).filter_by(name="Vegetariano"))
     pers_type_fijo = db.session.scalar(select(PersonnelType).filter_by(name="Personal Fijo"))
@@ -438,7 +492,7 @@ def seed_test_data(roles: dict[str, Role]) -> None:
         print("  ! Error: No se encontraron los tipos de menú o personal.")
         return
 
-    # 4. Crear personal
+    # 5. Crear personal
     personnel_data = [
         ("Juan", "Perez", "20000001", pers_type_fijo, menu_type_gen),
         ("Maria", "Lopez", "20000002", pers_type_fijo, menu_type_veg),
