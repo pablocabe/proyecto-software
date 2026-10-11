@@ -61,6 +61,7 @@
             <option value="">Elegí un tipo de personal</option>
             {% for pt in personnel_types %}
                 <option value="{{ pt.id }}"
+                    data-is-residente="{{ 'true' if (residente_type_id and pt.id|string == residente_type_id|string) or pt.name|lower == 'residente' else 'false' }}"
                     {% if form.get('personnel_type_id')|string == pt.id|string %}selected{% endif %}>
                     {{ pt.name }}
                 </option>
@@ -74,8 +75,10 @@
     </div>
 
     <div class="col-md-6 sector-field-wrapper" data-residente-type-id="{{ residente_type_id | default('') }}">
+        {% set current_type = form.get('personnel_type_id')|string %}
+        {% set is_residente_initial = (residente_type_id and current_type == residente_type_id|string) %}
         <label class="form-label" for="{{ prefix }}_sector_id">
-            Sector <span class="text-danger sector-required-star" aria-hidden="true">*</span>
+            Sector <span class="text-danger sector-required-star" aria-hidden="true" {% if is_residente_initial or not current_type %}style="display: none;"{% endif %}>*</span>
         </label>
         <select class="form-select sector-select {% if errores.sector_id %}is-invalid{% endif %}"
                 id="{{ prefix }}_sector_id" name="sector_id">
@@ -92,7 +95,7 @@
         {% else %}
             <div class="invalid-feedback">El sector es obligatorio para Personal Fijo.</div>
         {% endif %}
-        <div class="form-text sector-help-text">Obligatorio para Personal Fijo.</div>
+        <div class="form-text sector-help-text">{% if not is_residente_initial %}Obligatorio para Personal Fijo.{% endif %}</div>
     </div>
 
     <div class="col-md-6">
@@ -140,29 +143,37 @@
             const sectorStar = form.querySelector(".sector-required-star");
             const sectorHelp = form.querySelector(".sector-help-text");
 
-            // El id del tipo Residente se pasa como data-attribute en el HTML (sin Jinja en JS)
             const residenteTypeId = sectorField ? sectorField.dataset.residenteTypeId : "";
 
             function syncSector() {
                 if (!typeSelect || !sectorSelect) return;
-                const isResidente = residenteTypeId && typeSelect.value === residenteTypeId;
+                const selectedOption = typeSelect.options[typeSelect.selectedIndex];
+                const selectedText = selectedOption ? selectedOption.text.trim().toLowerCase() : "";
+                const isResidente = (selectedOption && selectedOption.dataset.isResidente === "true")
+                    || (residenteTypeId && typeSelect.value === String(residenteTypeId))
+                    || selectedText === "residente";
+
                 if (isResidente) {
+                    // Residente: NO lleva asterisco rojo, campo completamente opcional
                     sectorSelect.required = false;
                     sectorSelect.disabled = false;
                     sectorSelect.classList.remove("is-invalid");
                     if (sectorStar) sectorStar.style.display = "none";
-                    if (sectorHelp) sectorHelp.textContent = "Opcional. Los residentes pueden rotar entre sectores.";
+                    if (sectorHelp) sectorHelp.textContent = "";
                     if (sectorField) sectorField.style.opacity = "1";
                 } else if (typeSelect.value) {
+                    // Personal Fijo: SÍ lleva asterisco rojo y es obligatorio
                     sectorSelect.disabled = false;
                     sectorSelect.required = true;
                     if (sectorStar) sectorStar.style.display = "inline";
                     if (sectorHelp) sectorHelp.textContent = "Obligatorio para Personal Fijo.";
                     if (sectorField) sectorField.style.opacity = "1";
                 } else {
+                    // Sin tipo seleccionado aún: sin asterisco
                     sectorSelect.disabled = false;
                     sectorSelect.required = false;
                     if (sectorStar) sectorStar.style.display = "none";
+                    if (sectorHelp) sectorHelp.textContent = "Obligatorio para Personal Fijo.";
                     if (sectorField) sectorField.style.opacity = "1";
                 }
             }
