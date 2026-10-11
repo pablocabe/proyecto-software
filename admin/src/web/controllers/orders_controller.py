@@ -287,7 +287,7 @@ def edit(order_id: int):
                 
     if not any(meal_data.values()):
         flash("Debe seleccionar al menos una comida para un personal.", "error")
-        return render_template("orders/edit.html", order=order, start_date=start_date, end_date=end_date, personnel=final_personnel_list)
+        return render_template("orders/edit.html", order=order, start_date=start_date, end_date=end_date, personnel=final_personnel_list, taken_meals=taken_meals_list)
 
     try:
         # Guardar todo en una transacción atómica
@@ -310,7 +310,7 @@ def edit(order_id: int):
         OrderRepository.rollback()
         flash(f"Ocurrió un error inesperado al agregar las solicitudes: {str(e)}", "error")
         
-    return render_template("orders/edit.html", order=order, start_date=start_date, end_date=end_date, personnel=final_personnel_list)
+    return render_template("orders/edit.html", order=order, start_date=start_date, end_date=end_date, personnel=final_personnel_list, taken_meals=taken_meals_list)
 
 
 @orders_bp.route("/<int:order_id>/request/<int:request_id>/delete", methods=["POST"])

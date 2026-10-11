@@ -1,5 +1,7 @@
 {% extends "layout.html" %}
 
+{% block title %}Agregar Viandas — Pedido #{{ order.id }}{% endblock %}
+
 {% block content %}
 <div class="container mt-4">
     <div class="row mb-4">
@@ -108,22 +110,22 @@
                             </td>
                             <td class="text-center">
                                 <div class="form-check form-switch d-flex justify-content-center">
-                                    <input class="form-check-input meal-checkbox meal-col-1" type="checkbox" role="switch" name="meal_1_person_{{person.id}}" value="{{person.id}}" data-meal="Desayuno" {% if (person.id, 1) in taken_meals %}disabled title="Ya posee desayuno asignado en este período" style="opacity: 0.25;"{% endif %}>
+                                    <input class="form-check-input meal-checkbox meal-col-1" type="checkbox" role="switch" name="meal_1_person_{{person.id}}" value="{{person.id}}" data-meal="Desayuno" {% if taken_meals and (person.id, 1) in taken_meals %}disabled title="Ya posee desayuno asignado en este período" style="opacity: 0.25;"{% endif %}>
                                 </div>
                             </td>
                             <td class="text-center">
                                 <div class="form-check form-switch d-flex justify-content-center">
-                                    <input class="form-check-input meal-checkbox meal-col-2" type="checkbox" role="switch" name="meal_2_person_{{person.id}}" value="{{person.id}}" data-meal="Almuerzo" {% if (person.id, 2) in taken_meals %}disabled title="Ya posee almuerzo asignado en este período" style="opacity: 0.25;"{% endif %}>
+                                    <input class="form-check-input meal-checkbox meal-col-2" type="checkbox" role="switch" name="meal_2_person_{{person.id}}" value="{{person.id}}" data-meal="Almuerzo" {% if taken_meals and (person.id, 2) in taken_meals %}disabled title="Ya posee almuerzo asignado en este período" style="opacity: 0.25;"{% endif %}>
                                 </div>
                             </td>
                             <td class="text-center">
                                 <div class="form-check form-switch d-flex justify-content-center">
-                                    <input class="form-check-input meal-checkbox meal-col-3" type="checkbox" role="switch" name="meal_3_person_{{person.id}}" value="{{person.id}}" data-meal="Merienda" {% if (person.id, 3) in taken_meals %}disabled title="Ya posee merienda asignada en este período" style="opacity: 0.25;"{% endif %}>
+                                    <input class="form-check-input meal-checkbox meal-col-3" type="checkbox" role="switch" name="meal_3_person_{{person.id}}" value="{{person.id}}" data-meal="Merienda" {% if taken_meals and (person.id, 3) in taken_meals %}disabled title="Ya posee merienda asignada en este período" style="opacity: 0.25;"{% endif %}>
                                 </div>
                             </td>
                             <td class="text-center">
                                 <div class="form-check form-switch d-flex justify-content-center">
-                                    <input class="form-check-input meal-checkbox meal-col-4" type="checkbox" role="switch" name="meal_4_person_{{person.id}}" value="{{person.id}}" data-meal="Cena" {% if (person.id, 4) in taken_meals %}disabled title="Ya posee cena asignada en este período" style="opacity: 0.25;"{% endif %}>
+                                    <input class="form-check-input meal-checkbox meal-col-4" type="checkbox" role="switch" name="meal_4_person_{{person.id}}" value="{{person.id}}" data-meal="Cena" {% if taken_meals and (person.id, 4) in taken_meals %}disabled title="Ya posee cena asignada en este período" style="opacity: 0.25;"{% endif %}>
                                 </div>
                             </td>
                         </tr>
@@ -251,7 +253,7 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-    const totalOrderDays = {{ total_order_days }};
+    const totalOrderDays = parseInt("{{ total_order_days }}", 10) || 1;
     const searchInput = document.getElementById("searchInput");
     const typeFilter = document.getElementById("typeFilter");
     const rows = document.querySelectorAll(".person-row");
@@ -364,9 +366,12 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    document.getElementById("btnConfirmSubmitEdit")?.addEventListener("click", function() {
-        document.getElementById("editOrderForm").submit();
-    });
+    const btnConfirmSubmitEdit = document.getElementById("btnConfirmSubmitEdit");
+    if (btnConfirmSubmitEdit) {
+        btnConfirmSubmitEdit.addEventListener("click", function() {
+            document.getElementById("editOrderForm").submit();
+        });
+    }
 });
 </script>
 {% endblock %}
