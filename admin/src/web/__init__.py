@@ -58,6 +58,7 @@ def create_app(env="development", static_folder="../../static"):
     app.register_blueprint(personnel_bp)
     app.register_blueprint(sectors_bp)
     app.register_blueprint(orders_bp)
+    app.register_blueprint(request_api_bp)
 
     @app.route("/")
     @login_required
