@@ -1,12 +1,14 @@
 <!-- src/web/templates/sectors/index.html -->
 {% extends "layout.html" %}
 
+{% block title %}Sectores{% endblock %}
+
 {% block content %}
 <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2>Gestión de Sectores</h2>
         {% if 'sector_new' in session.get('permissions', []) %}
-            <a href="{{ url_for('sectors.new') }}" class="btn btn-success">Nuevo Sector</a>
+            <a href="{{ url_for('sectors.new') }}" class="btn btn-primary">Nuevo Sector</a>
         {% endif %}
     </div>
 
@@ -34,7 +36,7 @@
             </select>
         </div>
         <div class="col-md-3">
-            <button type="submit" class="btn btn-primary w-100">Filtrar</button>
+            <button type="submit" class="btn btn-outline-primary w-100">Filtrar</button>
         </div>
 
         <!-- Mantener los campos ocultos de ordenamiento si se usan -->
@@ -62,18 +64,24 @@
                     <td>{{ sector.chiefs_of_sector|length }}</td>
                     <td>
                         {% if sector.is_active %}
-                            <span class="badge bg-success">Activo</span>
+                            <span class="badge badge-status-active">Activo</span>
                         {% else %}
-                            <span class="badge bg-secondary">Inactivo</span>
+                            <span class="badge badge-status-blocked">Inactivo</span>
                         {% endif %}
                     </td>
-                    <td>
-                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                    <td class="text-end text-nowrap">
+                        <div class="d-flex align-items-center justify-content-end gap-1 flex-wrap">
                             {% if 'sector_show' in session.get('permissions', []) %}
-                                <a href="{{ url_for('sectors.show', sector_id=sector.id) }}" class="btn btn-sm btn-info">Ver</a>
+                                <a href="{{ url_for('sectors.show', sector_id=sector.id) }}" class="btn btn-sm btn-outline-secondary">Ver</a>
                             {% endif %}
                             {% if 'sector_update' in session.get('permissions', []) %}
-                                <a href="{{ url_for('sectors.edit', sector_id=sector.id) }}" class="btn btn-sm btn-warning">Editar</a>
+                                <a href="{{ url_for('sectors.edit', sector_id=sector.id) }}" class="btn btn-sm btn-outline-primary">Editar</a>
+                            {% endif %}
+                            {% if 'sector_destroy' in session.get('permissions', []) %}
+                                <form action="{{ url_for('sectors.delete', sector_id=sector.id) }}" method="POST" class="d-inline"
+                                      onsubmit="return confirm('¿Estás seguro de que deseas eliminar o desactivar este sector?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                                </form>
                             {% endif %}
                             {% if sector.is_active and 'order_new' in session.get('permissions', []) %}
                                 <a href="{{ url_for('orders.new', sector_id=sector.id) }}" class="btn btn-sm btn-primary shadow-sm" title="Crear Pedido de Viandas">

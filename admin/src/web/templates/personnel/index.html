@@ -9,7 +9,7 @@
             <a class="btn btn-outline-secondary" href="{{ url_for('personnel.export_csv') }}">
                 Exportar CSV
             </a>
-            <button type="button" class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#modalCsv">
+            <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalCsv">
                 Importar CSV
             </button>
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNewPersonnel">
@@ -109,7 +109,7 @@
                             <td>{{ p.last_name }}, {{ p.first_name }}</td>
                             <td>{{ p.dni }}</td>
                             <td>
-                                <span class="badge bg-secondary">
+                                <span class="badge badge-neutral">
                                     {{ p.personnel_type.name if p.personnel_type else '—' }}
                                 </span>
                             </td>
@@ -145,11 +145,11 @@
                                             <dt class="col-sm-4 text-body-secondary">DNI</dt>
                                             <dd class="col-sm-8">{{ p.dni }}</dd>
                                             <dt class="col-sm-4 text-body-secondary">Tipo de personal</dt>
-                                            <dd class="col-sm-8"><span class="badge bg-secondary">{{ p.personnel_type.name if p.personnel_type else '—' }}</span></dd>
+                                            <dd class="col-sm-8"><span class="badge badge-neutral">{{ p.personnel_type.name if p.personnel_type else '—' }}</span></dd>
                                             <dt class="col-sm-4 text-body-secondary">Sector asignado</dt>
                                             <dd class="col-sm-8">{{ p.sector.name if p.sector else 'Sin sector (Residente)' }}</dd>
                                             <dt class="col-sm-4 text-body-secondary">Menú predeterminado</dt>
-                                            <dd class="col-sm-8"><span class="badge bg-info text-dark">{{ p.menu_type.name if p.menu_type else 'General' }}</span></dd>
+                                            <dd class="col-sm-8"><span class="badge badge-meal">{{ p.menu_type.name if p.menu_type else 'General' }}</span></dd>
                                             <dt class="col-sm-4 text-body-secondary">Estado</dt>
                                             <dd class="col-sm-8">
                                                 {% if p.is_active %}<span class="badge badge-status-active">Activo</span>{% else %}<span class="badge badge-status-blocked">Inactivo</span>{% endif %}
@@ -161,7 +161,7 @@
                                         </dl>
                                     </div>
                                     <div class="modal-footer">
-                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
                                     </div>
                                 </div>
                             </div>

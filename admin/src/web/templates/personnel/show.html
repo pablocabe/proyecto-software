@@ -12,7 +12,7 @@
             <a class="btn btn-primary" href="{{ url_for('personnel.edit', person_id=person.id) }}">Editar</a>
             <form method="post" action="{{ url_for('personnel.delete', person_id=person.id) }}" class="d-inline"
                   onsubmit="return confirm('¿Seguro que querés eliminar o desactivar a esta persona?');">
-                <button type="submit" class="btn btn-danger">Eliminar</button>
+                <button type="submit" class="btn btn-outline-danger">Eliminar</button>
             </form>
             <a class="btn btn-outline-secondary" href="{{ url_for('personnel.index') }}">Volver al listado</a>
         </div>
@@ -31,7 +31,7 @@
 
                     <dt class="col-sm-4 text-body-secondary">Tipo de personal</dt>
                     <dd class="col-sm-8">
-                        <span class="badge bg-secondary">
+                        <span class="badge badge-neutral">
                             {{ person.personnel_type.name if person.personnel_type else '—' }}
                         </span>
                     </dd>
@@ -47,7 +47,7 @@
 
                     <dt class="col-sm-4 text-body-secondary">Menú predeterminado</dt>
                     <dd class="col-sm-8">
-                        <span class="badge bg-info text-dark">
+                        <span class="badge badge-meal">
                             {{ person.menu_type.name if person.menu_type else 'General' }}
                         </span>
                     </dd>

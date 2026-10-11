@@ -12,7 +12,7 @@
     </div>
 
     <form method="POST" action="{{ url_for('orders.edit', order_id=order.id) }}" id="editOrderForm">
-        
+
         <!-- Tarjeta de Rango de Fechas (Solo Lectura) -->
         <div class="card mb-4 shadow-sm">
             <div class="card-header py-3">
@@ -63,7 +63,7 @@
                     </div>
                 </div>
             </div>
-            
+
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0" id="personnelTable">
                     <thead>
@@ -141,13 +141,13 @@
                 </table>
             </div>
         </div>
-        
+
         <!-- Acciones -->
         <div class="d-flex justify-content-between align-items-center mt-4 mb-5">
-            <a href="{{ url_for('orders.index') }}" class="btn btn-secondary px-4">
+            <a href="{{ url_for('orders.index') }}" class="btn btn-outline-secondary px-4">
                 <i class="bi bi-arrow-left me-2"></i>Volver a Pedidos
             </a>
-            <button type="button" class="btn btn-success px-5 py-2 fw-bold shadow-sm" id="btnOpenEditPreviewModal" {% if not personnel %}disabled{% endif %}>
+            <button type="button" class="btn btn-primary px-5 py-2 fw-bold shadow-sm" id="btnOpenEditPreviewModal" {% if not personnel %}disabled{% endif %}>
                 <i class="bi bi-eye me-2"></i>Vista Previa y Agregar al Pedido
             </button>
         </div>
@@ -160,7 +160,7 @@
         <div class="modal-content shadow">
             <div class="modal-header border-bottom">
                 <h5 class="modal-title" id="editPreviewModalLabel">
-                    <i class="bi bi-receipt text-success me-2"></i>Vista Previa de Nuevas Viandas a Agregar
+                    <i class="bi bi-receipt text-primary me-2"></i>Vista Previa de Nuevas Viandas a Agregar
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -171,7 +171,7 @@
                         <div class="p-3 border rounded text-center" style="background: var(--surface);">
                             <div class="text-muted small">Período</div>
                             <div class="fw-bold">{{ start_date.strftime('%d/%m/%Y') }} al {{ end_date.strftime('%d/%m/%Y') }}</div>
-                            <small class="badge text-bg-primary">{{ total_order_days }} {{ 'día' if total_order_days == 1 else 'días' }}</small>
+                            <small class="badge badge-status-admin">{{ total_order_days }} {{ 'día' if total_order_days == 1 else 'días' }}</small>
                         </div>
                     </div>
                     <div class="col-sm-4">
@@ -184,7 +184,7 @@
                     <div class="col-sm-4">
                         <div class="p-3 border rounded text-center" style="background: var(--surface);">
                             <div class="text-muted small">Total Viandas a Sumar</div>
-                            <div class="fw-bold fs-5 text-success" id="previewTotalMeals">0</div>
+                            <div class="fw-bold fs-5 text-primary" id="previewTotalMeals">0</div>
                             <small class="text-muted">en el período</small>
                         </div>
                     </div>
@@ -193,10 +193,10 @@
                 <!-- Desglose por tipo de comida -->
                 <div class="p-2 px-3 border rounded mb-3 small d-flex flex-wrap gap-3 justify-content-between align-items-center" style="background: var(--surface);">
                     <span class="fw-semibold">Nuevas viandas por tipo:</span>
-                    <span><i class="bi bi-cup-hot text-warning me-1"></i>Desayuno: <strong id="previewDesayunoCount">0</strong></span>
-                    <span><i class="bi bi-sun text-warning me-1"></i>Almuerzo: <strong id="previewAlmuerzoCount">0</strong></span>
-                    <span><i class="bi bi-cup text-info me-1"></i>Merienda: <strong id="previewMeriendaCount">0</strong></span>
-                    <span><i class="bi bi-moon-stars text-primary me-1"></i>Cena: <strong id="previewCenaCount">0</strong></span>
+                    <span><i class="bi bi-cup-hot icon-accent me-1"></i>Desayuno: <strong id="previewDesayunoCount">0</strong></span>
+                    <span><i class="bi bi-sun icon-accent me-1"></i>Almuerzo: <strong id="previewAlmuerzoCount">0</strong></span>
+                    <span><i class="bi bi-cup icon-accent me-1"></i>Merienda: <strong id="previewMeriendaCount">0</strong></span>
+                    <span><i class="bi bi-moon-stars icon-accent me-1"></i>Cena: <strong id="previewCenaCount">0</strong></span>
                 </div>
 
                 <!-- Detalle por persona -->
@@ -218,10 +218,10 @@
                 </div>
             </div>
             <div class="modal-footer border-top">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
                     <i class="bi bi-pencil me-1"></i>Modificar Selección
                 </button>
-                <button type="button" class="btn btn-success fw-bold px-4" id="btnConfirmSubmitEdit">
+                <button type="button" class="btn btn-primary fw-bold px-4" id="btnConfirmSubmitEdit">
                     <i class="bi bi-check-circle me-1"></i>Confirmar y Agregar al Pedido
                 </button>
             </div>
@@ -234,8 +234,8 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header border-bottom">
-                <h5 class="modal-title text-warning" id="validationAlertModalLabel">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Selección Requerida
+                <h5 class="modal-title" id="validationAlertModalLabel">
+                    <i class="bi bi-exclamation-triangle-fill icon-accent me-2"></i>Selección Requerida
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -348,19 +348,14 @@ document.addEventListener("DOMContentLoaded", function() {
             selectedPersonnel.forEach(item => {
                 const tr = document.createElement("tr");
                 const mealsBadges = item.meals.map(m => {
-                    let color = "bg-secondary";
-                    if (m === "Desayuno") color = "bg-warning text-dark";
-                    if (m === "Almuerzo") color = "bg-warning text-dark";
-                    if (m === "Merienda") color = "bg-info text-dark";
-                    if (m === "Cena") color = "bg-primary";
-                    return `<span class="badge ${color} me-1">${m}</span>`;
+                    return `<span class="badge badge-meal me-1">${m}</span>`;
                 }).join("");
 
                 tr.innerHTML = `
                     <td class="ps-3 fw-bold">${item.name}</td>
-                    <td><span class="badge rounded-pill border text-body">${item.menu}</span></td>
+                    <td><span class="badge badge-neutral rounded-pill">${item.menu}</span></td>
                     <td>${mealsBadges}</td>
-                    <td class="text-end pe-3 fw-bold text-success">${item.subtotal} vianda${item.subtotal > 1 ? 's' : ''}</td>
+                    <td class="text-end pe-3 fw-bold text-primary">${item.subtotal} vianda${item.subtotal > 1 ? 's' : ''}</td>
                 `;
                 tbody.appendChild(tr);
             });

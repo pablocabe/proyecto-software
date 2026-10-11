@@ -158,7 +158,7 @@
         
         <!-- Acciones -->
         <div class="d-flex justify-content-between align-items-center mt-4 mb-5">
-            <a href="{{ url_for('sectors.index') }}" class="btn btn-secondary px-4">
+            <a href="{{ url_for('sectors.index') }}" class="btn btn-outline-secondary px-4">
                 <i class="bi bi-arrow-left me-2"></i>Volver a Sectores
             </a>
             <button type="button" class="btn btn-primary px-5 py-2 fw-bold shadow-sm" id="btnOpenPreviewModal" {% if not personnel %}disabled{% endif %}>
@@ -185,7 +185,7 @@
                         <div class="p-3 border rounded text-center" style="background: var(--surface);">
                             <div class="text-muted small">Período</div>
                             <div class="fw-bold" id="previewPeriodText">-</div>
-                            <small class="badge text-bg-primary" id="previewDaysBadge">- días</small>
+                            <small class="badge badge-status-admin" id="previewDaysBadge">- días</small>
                         </div>
                     </div>
                     <div class="col-sm-4">
@@ -198,7 +198,7 @@
                     <div class="col-sm-4">
                         <div class="p-3 border rounded text-center" style="background: var(--surface);">
                             <div class="text-muted small">Total Viandas</div>
-                            <div class="fw-bold fs-5 text-success" id="previewTotalMeals">0</div>
+                            <div class="fw-bold fs-5 text-primary" id="previewTotalMeals">0</div>
                             <small class="text-muted">en todo el período</small>
                         </div>
                     </div>
@@ -207,10 +207,10 @@
                 <!-- Desglose por tipo de comida -->
                 <div class="p-2 px-3 border rounded mb-3 small d-flex flex-wrap gap-3 justify-content-between align-items-center" style="background: var(--surface);">
                     <span class="fw-semibold">Desglose por comida:</span>
-                    <span><i class="bi bi-cup-hot text-warning me-1"></i>Desayuno: <strong id="previewDesayunoCount">0</strong></span>
-                    <span><i class="bi bi-sun text-warning me-1"></i>Almuerzo: <strong id="previewAlmuerzoCount">0</strong></span>
-                    <span><i class="bi bi-cup text-info me-1"></i>Merienda: <strong id="previewMeriendaCount">0</strong></span>
-                    <span><i class="bi bi-moon-stars text-primary me-1"></i>Cena: <strong id="previewCenaCount">0</strong></span>
+                    <span><i class="bi bi-cup-hot icon-accent me-1"></i>Desayuno: <strong id="previewDesayunoCount">0</strong></span>
+                    <span><i class="bi bi-sun icon-accent me-1"></i>Almuerzo: <strong id="previewAlmuerzoCount">0</strong></span>
+                    <span><i class="bi bi-cup icon-accent me-1"></i>Merienda: <strong id="previewMeriendaCount">0</strong></span>
+                    <span><i class="bi bi-moon-stars icon-accent me-1"></i>Cena: <strong id="previewCenaCount">0</strong></span>
                 </div>
 
                 <!-- Detalle por persona -->
@@ -232,10 +232,10 @@
                 </div>
             </div>
             <div class="modal-footer border-top">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
                     <i class="bi bi-pencil me-1"></i>Modificar Selección
                 </button>
-                <button type="button" class="btn btn-success fw-bold px-4" id="btnConfirmSubmitOrder">
+                <button type="button" class="btn btn-primary fw-bold px-4" id="btnConfirmSubmitOrder">
                     <i class="bi bi-check-circle me-1"></i>Confirmar y Generar Pedido
                 </button>
             </div>
@@ -248,8 +248,8 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header border-bottom">
-                <h5 class="modal-title text-warning" id="validationAlertModalLabel">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Datos Incompletos
+                <h5 class="modal-title" id="validationAlertModalLabel">
+                    <i class="bi bi-exclamation-triangle-fill icon-accent me-2"></i>Datos Incompletos
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -499,19 +499,14 @@ document.addEventListener("DOMContentLoaded", function() {
                 const tr = document.createElement("tr");
 
                 const mealsBadges = item.meals.map(m => {
-                    let color = "bg-secondary";
-                    if (m === "Desayuno") color = "bg-warning text-dark";
-                    if (m === "Almuerzo") color = "bg-warning text-dark";
-                    if (m === "Merienda") color = "bg-info text-dark";
-                    if (m === "Cena") color = "bg-primary";
-                    return `<span class="badge ${color} me-1">${m}</span>`;
+                    return `<span class="badge badge-meal me-1">${m}</span>`;
                 }).join("");
 
                 tr.innerHTML = `
                     <td class="ps-3 fw-bold">${item.name}</td>
-                    <td><span class="badge rounded-pill border text-body">${item.menu}</span></td>
+                    <td><span class="badge badge-neutral rounded-pill">${item.menu}</span></td>
                     <td>${mealsBadges}</td>
-                    <td class="text-end pe-3 fw-bold text-success">${item.subtotal} vianda${item.subtotal > 1 ? 's' : ''}</td>
+                    <td class="text-end pe-3 fw-bold text-primary">${item.subtotal} vianda${item.subtotal > 1 ? 's' : ''}</td>
                 `;
                 tbody.appendChild(tr);
             });
