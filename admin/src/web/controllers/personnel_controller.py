@@ -155,6 +155,7 @@ def new():
     """Alta de personal."""
     if request.method == "POST":
         form_data = request.form.to_dict()
+        form_data["is_active"] = True
         try:
             dto = PersonnelFormDTO(**form_data)
         except ValidationError as error:
@@ -191,6 +192,7 @@ def edit(person_id: int):
 
     if request.method == "POST":
         form_data = request.form.to_dict()
+        form_data["is_active"] = person.is_active
         try:
             dto = PersonnelFormDTO(**form_data)
         except ValidationError as error:
@@ -225,20 +227,21 @@ def edit(person_id: int):
 
 
 @personnel_bp.route("/<int:person_id>/delete", methods=["POST"])
+@personnel_bp.route("/<int:person_id>/toggle-active", methods=["POST"])
 @permission_required("personnel_destroy")
 def delete(person_id: int):
-    """Eliminación física o desactivación si tiene historial."""
+    """Cambia el estado de la persona (Activar / Desactivar). No se permite borrado físico."""
     try:
-        result = PersonnelService.destroy(person_id)
+        new_state = PersonnelService.toggle_active(person_id)
     except PersonnelNotFoundError:
         abort(404)
 
-    if result == "deactivated":
-        flash("La persona tiene operaciones registradas; fue desactivada.", "info")
+    if new_state:
+        flash("Persona activada con éxito.", "success")
     else:
-        flash("Persona eliminada con éxito.", "success")
+        flash("Persona desactivada con éxito.", "warning")
 
-    return redirect(url_for("personnel.index"))
+    return redirect(request.referrer or url_for("personnel.index"))
 
 
 @personnel_bp.route("/import-csv", methods=["POST"])
