@@ -26,7 +26,10 @@
             {% endif %}
 
             {% if 'sector_destroy' in session.get('permissions', []) %}
-                <form action="{{ url_for('sectors.delete', sector_id=sector.id) }}" method="POST" class="d-inline" onsubmit="return confirm('¿Estás seguro de que deseas eliminar o desactivar este sector?');">
+                <form action="{{ url_for('sectors.delete', sector_id=sector.id) }}" method="POST" class="d-inline"
+                      data-confirm="¿Estás seguro de que deseas eliminar o desactivar este sector?"
+                      data-confirm-title="Desactivar sector"
+                      data-confirm-btn="Desactivar">
                     <button type="submit" class="btn btn-outline-danger d-inline-flex align-items-center gap-1">
                         <i class="bi bi-dash-circle"></i>
                         <span>Desactivar</span>

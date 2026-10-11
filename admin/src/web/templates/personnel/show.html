@@ -11,7 +11,9 @@
         <div class="d-flex gap-2">
             <a class="btn btn-primary" href="{{ url_for('personnel.edit', person_id=person.id) }}">Editar</a>
             <form method="post" action="{{ url_for('personnel.delete', person_id=person.id) }}" class="d-inline"
-                  onsubmit="return confirm('¿Seguro que querés eliminar o desactivar a esta persona?');">
+                  data-confirm="¿Seguro que querés eliminar o desactivar a esta persona?"
+                  data-confirm-title="Eliminar personal"
+                  data-confirm-btn="Eliminar">
                 <button type="submit" class="btn btn-outline-danger">Eliminar</button>
             </form>
             <a class="btn btn-outline-secondary" href="{{ url_for('personnel.index') }}">Volver al listado</a>
