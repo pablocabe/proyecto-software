@@ -1,16 +1,19 @@
-<!-- src/web/templates/sectors/edit.html -->
 {% extends "layout.html" %}
 
-{% block content %}
-<div class="container mt-4">
-    <h2>Editar Sector</h2>
-    <hr>
+{% block title %}Editar sector{% endblock %}
 
-    <form action="{{ url_for('sectors.edit', sector_id=sector_id) }}" method="POST">
+{% block content %}
+<div class="page-form">
+    <h1 class="h3 mb-3">Editar sector</h1>
+    <p class="mb-4">
+        <a class="back-link" href="{{ url_for('sectors.index') }}">← Volver al listado</a>
+    </p>
+
+    <form action="{{ url_for('sectors.edit', sector_id=sector_id) }}" method="POST" class="vstack gap-4" novalidate>
         {% include "sectors/_form_fields.html" %}
 
-        <div class="mt-4">
-            <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Guardar cambios</button>
             <a href="{{ url_for('sectors.index') }}" class="btn btn-outline-secondary">Cancelar</a>
         </div>
     </form>

@@ -1,48 +1,53 @@
-<!-- src/web/templates/sectors/_form_fields.html -->
-<div class="mb-3">
-    <label for="name" class="form-label">Nombre del Sector *</label>
-    <input type="text" class="form-control {% if errores.get('name') %}is-invalid{% endif %}"
-           id="name" name="name" value="{{ form.get('name', '') }}" required maxlength="50">
-    {% if errores.get('name') %}
-        <div class="invalid-feedback">{{ errores.get('name') }}</div>
-    {% endif %}
-</div>
+{# Campos compartidos de alta/edición de Sector. Espera: form, errores, jefes #}
+{# En md+ dos columnas; en móvil una sola. #}
 
-<div class="mb-3">
-    <label for="description" class="form-label">Descripción *</label>
-    <textarea class="form-control {% if errores.get('description') %}is-invalid{% endif %}"
-              id="description" name="description" required maxlength="100">{{ form.get('description', '') }}</textarea>
-    {% if errores.get('description') %}
-        <div class="invalid-feedback">{{ errores.get('description') }}</div>
-    {% endif %}
-</div>
+<div class="row g-3">
+    <div class="col-md-6">
+        <label for="name" class="form-label">Nombre del sector *</label>
+        <input type="text" class="form-control {% if errores.get('name') %}is-invalid{% endif %}"
+               id="name" name="name" value="{{ form.get('name', '') }}" required maxlength="50">
+        {% if errores.get('name') %}
+            <div class="invalid-feedback">{{ errores.get('name') }}</div>
+        {% endif %}
+    </div>
 
-<div class="mb-3">
-    <label for="is_active" class="form-label">Estado</label>
-    <select class="form-select {% if errores.get('is_active') %}is-invalid{% endif %}" id="is_active" name="is_active">
-        <option value="1" {% if form.get('is_active', '1') == '1' %}selected{% endif %}>Activo</option>
-        <option value="0" {% if form.get('is_active') == '0' %}selected{% endif %}>Inactivo</option>
-    </select>
-    {% if errores.get('is_active') %}
-        <div class="invalid-feedback">{{ errores.get('is_active') }}</div>
-    {% endif %}
-</div>
+    <div class="col-md-6">
+        <label for="is_active" class="form-label">Estado</label>
+        <select class="form-select {% if errores.get('is_active') %}is-invalid{% endif %}"
+                id="is_active" name="is_active">
+            <option value="1" {% if form.get('is_active', '1') == '1' %}selected{% endif %}>Activo</option>
+            <option value="0" {% if form.get('is_active') == '0' %}selected{% endif %}>Inactivo</option>
+        </select>
+        {% if errores.get('is_active') %}
+            <div class="invalid-feedback">{{ errores.get('is_active') }}</div>
+        {% endif %}
+    </div>
 
-<!-- Bloque extraído directamente de la sección 14.2 del documento -->
-<div class="mb-3">
-    <label class="form-label" for="chief_ids">Jefes de Servicio</label>
-    <select class="form-select {% if errores.get('chief_ids') %}is-invalid{% endif %}"
-            id="chief_ids" name="chief_ids" multiple size="6">
-        {% set selected = form.get('chief_ids') or [] %}
-        {% for jefe in jefes %}
-            <option value="{{ jefe.id }}"
-                {% if jefe.id|string in selected|map('string')|list %}selected{% endif %}>
-                {{ jefe.last_name }}, {{ jefe.first_name }} ({{ jefe.email }})
-            </option>
-        {% endfor %}
-    </select>
-    <p class="form-text">Podés elegir ninguno, uno o varios. Ctrl/Cmd para múltiple.</p>
-    {% if errores.get('chief_ids') %}
-        <div class="invalid-feedback d-block">{{ errores.get('chief_ids') }}</div>
-    {% endif %}
+    <div class="col-12">
+        <label for="description" class="form-label">Descripción *</label>
+        <textarea class="form-control {% if errores.get('description') %}is-invalid{% endif %}"
+                  id="description" name="description" required maxlength="100"
+                  rows="2">{{ form.get('description', '') }}</textarea>
+        {% if errores.get('description') %}
+            <div class="invalid-feedback">{{ errores.get('description') }}</div>
+        {% endif %}
+    </div>
+
+    <div class="col-12">
+        <label class="form-label" for="chief_ids">Jefes de Servicio</label>
+        <select class="form-select {% if errores.get('chief_ids') %}is-invalid{% endif %}"
+                id="chief_ids" name="chief_ids" multiple size="6">
+            {% set selected = form.get('chief_ids') or [] %}
+            {% for jefe in jefes %}
+                <option value="{{ jefe.id }}"
+                    {% if jefe.id|string in selected|map('string')|list %}selected{% endif %}>
+                    {{ jefe.last_name }}, {{ jefe.first_name }} ({{ jefe.email }})
+                </option>
+            {% endfor %}
+        </select>
+        <p class="form-text">Podés elegir ninguno, uno o varios. Ctrl/Cmd para múltiple.</p>
+        {% if errores.get('chief_ids') %}
+            <div class="invalid-feedback d-block">{{ errores.get('chief_ids') }}</div>
+        {% endif %}
+    </div>
 </div>
