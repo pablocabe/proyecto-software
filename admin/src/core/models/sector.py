@@ -15,7 +15,7 @@ class Sector(BaseModel):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
-    # chiefs_of_sector es una relación de uno a muchos (list) con la tabla users porque un sector puede tener muchos jefes
+     # chiefs_of_sector es una relación de uno a muchos (list)con la tabla users porque un sector puede tener muchos jefes
     chiefs_of_sector: Mapped[list["User"]] = relationship(back_populates="sector")
     # personnel es la relación uno a muchos con la tabla personnel (personal asignado a este sector)
     personnel: Mapped[list["Personnel"]] = relationship(back_populates="sector")

@@ -8,7 +8,7 @@ from core.models.request_detail import RequestDetail
 
 
 # Tope del enunciado (§6 personal: máx. 25 por página).
-_MAX_PER_PAGE = 25
+# _MAX_PER_PAGE = 25 (Eliminado para permitir configuración dinámica desde BD)
 
 _SORT_FIELDS = frozenset({"created_at", "name", "dni"})
 
@@ -39,7 +39,7 @@ class PersonnelRepository:
         sort_by: str = "created_at",
         sort_dir: str = "desc",
         page: int = 1,
-        per_page: int = _MAX_PER_PAGE,
+        per_page: int = 25,
     ) -> tuple[list[Personnel], int]:
         """Lista personal con filtros combinables, orden y paginación.
 
@@ -67,7 +67,7 @@ class PersonnelRepository:
         )
 
         page = max(1, page)
-        per_page = min(max(1, per_page), _MAX_PER_PAGE)
+        per_page = max(1, per_page) # Sin límite duro
         stmt = stmt.offset((page - 1) * per_page).limit(per_page)
 
         items = list(db.session.scalars(stmt).all())

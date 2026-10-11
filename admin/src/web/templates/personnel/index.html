@@ -124,12 +124,80 @@
                             </td>
                             <td>{{ p.created_at | hora_ar }}</td>
                             <td class="text-end text-nowrap">
-                                <a class="btn btn-sm btn-outline-secondary"
-                                   href="{{ url_for('personnel.show', person_id=p.id) }}">Ver</a>
-                                <a class="btn btn-sm btn-outline-primary"
-                                   href="{{ url_for('personnel.edit', person_id=p.id) }}">Editar</a>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalShowPersonnel{{ p.id }}">Ver</button>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditPersonnel{{ p.id }}">Editar</button>
+                                <form method="post" action="{{ url_for('personnel.delete', person_id=p.id) }}" class="d-inline" onsubmit="return confirm('¿Seguro que querés eliminar o desactivar a esta persona?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                                </form>
                             </td>
                         </tr>
+
+                        {# Modal Ver #}
+                        <div class="modal fade" id="modalShowPersonnel{{ p.id }}" tabindex="-1" aria-labelledby="modalShowLabel{{ p.id }}" aria-hidden="true">
+                            <div class="modal-dialog modal-lg text-start">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title" id="modalShowLabel{{ p.id }}">Detalles de {{ p.first_name }} {{ p.last_name }}</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <dl class="row mb-0">
+                                            <dt class="col-sm-4 text-body-secondary">DNI</dt>
+                                            <dd class="col-sm-8">{{ p.dni }}</dd>
+                                            <dt class="col-sm-4 text-body-secondary">Tipo de personal</dt>
+                                            <dd class="col-sm-8"><span class="badge bg-secondary">{{ p.personnel_type.name if p.personnel_type else '—' }}</span></dd>
+                                            <dt class="col-sm-4 text-body-secondary">Sector asignado</dt>
+                                            <dd class="col-sm-8">{{ p.sector.name if p.sector else 'Sin sector (Residente)' }}</dd>
+                                            <dt class="col-sm-4 text-body-secondary">Menú predeterminado</dt>
+                                            <dd class="col-sm-8"><span class="badge bg-info text-dark">{{ p.menu_type.name if p.menu_type else 'General' }}</span></dd>
+                                            <dt class="col-sm-4 text-body-secondary">Estado</dt>
+                                            <dd class="col-sm-8">
+                                                {% if p.is_active %}<span class="badge badge-status-active">Activo</span>{% else %}<span class="badge badge-status-blocked">Inactivo</span>{% endif %}
+                                            </dd>
+                                            <dt class="col-sm-4 text-body-secondary">Fecha de alta</dt>
+                                            <dd class="col-sm-8">{{ p.created_at | hora_ar }}</dd>
+                                            <dt class="col-sm-4 text-body-secondary">Última modificación</dt>
+                                            <dd class="col-sm-8">{{ p.updated_at | hora_ar }}</dd>
+                                        </dl>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {# Modal Editar #}
+                        <div class="modal fade" id="modalEditPersonnel{{ p.id }}" tabindex="-1" aria-labelledby="modalEditLabel{{ p.id }}" aria-hidden="true">
+                            <div class="modal-dialog modal-lg text-start">
+                                <div class="modal-content">
+                                    <form method="post" action="{{ url_for('personnel.edit', person_id=p.id) }}" novalidate>
+                                        <div class="modal-header">
+                                            <h5 class="modal-title" id="modalEditLabel{{ p.id }}">Editar a {{ p.first_name }} {{ p.last_name }}</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            {% set form = {
+                                                "first_name": p.first_name,
+                                                "last_name": p.last_name,
+                                                "dni": p.dni,
+                                                "personnel_type_id": p.personnel_type_id|string,
+                                                "sector_id": p.sector_id|string if p.sector_id else "",
+                                                "menu_type_id": p.menu_type_id|string if p.menu_type_id else "",
+                                                "is_active": "1" if p.is_active else "0"
+                                            } %}
+                                            {% set mode = 'edit' %}
+                                            {% set prefix = 'edit_' ~ p.id %}
+                                            {% include "personnel/_form_fields.html" %}
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                            <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
                     {% endfor %}
                 </tbody>
             </table>
