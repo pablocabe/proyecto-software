@@ -79,7 +79,7 @@
         </label>
         <select class="form-select sector-select {% if errores.sector_id %}is-invalid{% endif %}"
                 id="{{ prefix }}_sector_id" name="sector_id">
-            <option value="">Elegí un sector</option>
+            <option value="">Sin sector</option>
             {% for sector in sectors %}
                 <option value="{{ sector.id }}"
                     {% if form.get('sector_id')|string == sector.id|string %}selected{% endif %}>
@@ -92,7 +92,7 @@
         {% else %}
             <div class="invalid-feedback">El sector es obligatorio para Personal Fijo.</div>
         {% endif %}
-        <div class="form-text sector-help-text">Los residentes no tienen sector asignado.</div>
+        <div class="form-text sector-help-text">Obligatorio para Personal Fijo. Los residentes pueden rotar entre sectores y no requieren uno fijo.</div>
     </div>
 
     <div class="col-md-6">
@@ -148,18 +148,25 @@
                     if (!typeSelect || !sectorSelect) return;
                     const isResidente = residenteTypeId && typeSelect.value === String(residenteTypeId);
                     if (isResidente) {
-                        sectorSelect.value = "";
+                        // Residente: sector opcional — habilitado pero no requerido
                         sectorSelect.required = false;
-                        sectorSelect.classList.remove("is-invalid");
-                        sectorSelect.disabled = true;
-                        if (sectorStar) sectorStar.style.display = "none";
-                        if (sectorHelp) sectorHelp.textContent = "Los residentes no tienen sector asignado.";
-                        if (sectorField) sectorField.style.opacity = "0.5";
-                    } else {
                         sectorSelect.disabled = false;
-                        sectorSelect.required = Boolean(typeSelect.value);
+                        sectorSelect.classList.remove("is-invalid");
+                        if (sectorStar) sectorStar.style.display = "none";
+                        if (sectorHelp) sectorHelp.textContent = "Opcional. Los residentes pueden rotar entre sectores.";
+                        if (sectorField) sectorField.style.opacity = "1";
+                    } else if (typeSelect.value) {
+                        // Personal Fijo u otro tipo: sector obligatorio
+                        sectorSelect.disabled = false;
+                        sectorSelect.required = true;
                         if (sectorStar) sectorStar.style.display = "inline";
                         if (sectorHelp) sectorHelp.textContent = "Obligatorio para Personal Fijo.";
+                        if (sectorField) sectorField.style.opacity = "1";
+                    } else {
+                        // Sin tipo elegido aún
+                        sectorSelect.disabled = false;
+                        sectorSelect.required = false;
+                        if (sectorStar) sectorStar.style.display = "none";
                         if (sectorField) sectorField.style.opacity = "1";
                     }
                 }
