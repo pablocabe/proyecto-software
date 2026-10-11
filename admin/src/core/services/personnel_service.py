@@ -146,7 +146,7 @@ class PersonnelService:
         person.first_name = dto.first_name
         person.last_name = dto.last_name
         person.dni = dto.dni
-        person.is_active = dto.is_active
+        # El estado solo se modifica mediante la acción específica de activar/desactivar
         person.personnel_type_id = dto.personnel_type_id
         person.sector_id = sector_id
         person.menu_type_id = dto.menu_type_id
@@ -154,19 +154,26 @@ class PersonnelService:
         return PersonnelRepository.save(person)
 
     @staticmethod
-    def destroy(person_id: int) -> str:
-        """Elimina físicamente si no tiene historial; si tiene historial, desactiva."""
+    def toggle_active(person_id: int) -> bool:
+        """Activa o desactiva a una persona (soft-delete). Devuelve el nuevo estado is_active."""
         person = PersonnelRepository.get_by_id(person_id)
         if person is None:
             raise PersonnelNotFoundError()
 
-        if PersonnelRepository.has_history(person_id):
-            person.is_active = False
-            PersonnelRepository.save(person)
-            return "deactivated"
+        person.is_active = not person.is_active
+        PersonnelRepository.save(person)
+        return person.is_active
 
-        PersonnelRepository.delete(person)
-        return "deleted"
+    @staticmethod
+    def destroy(person_id: int) -> str:
+        """Desactiva a la persona (elimina borrado físico según reglas de dominio)."""
+        person = PersonnelRepository.get_by_id(person_id)
+        if person is None:
+            raise PersonnelNotFoundError()
+
+        person.is_active = False
+        PersonnelRepository.save(person)
+        return "deactivated"
 
     @staticmethod
     def import_from_csv(stream: Any) -> dict[str, Any]:

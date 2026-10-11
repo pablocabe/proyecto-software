@@ -26,7 +26,7 @@ class PersonnelFormDTO(BaseModel):
     personnel_type_id: int = Field(gt=0)
     sector_id: int | None = Field(default=None, gt=0)
     menu_type_id: int = Field(gt=0)
-    is_active: bool
+    is_active: bool = Field(default=True)
 
     @field_validator("first_name", "last_name", mode="before")
     @classmethod
