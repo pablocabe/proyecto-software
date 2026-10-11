@@ -12,5 +12,9 @@ class MenuTypeService:
         return MenuTypeRepository.get_by_id(menu_type_id)
 
     @staticmethod
+    def get_by_name(name: str) -> MenuType | None:
+        return MenuTypeRepository.get_by_name(name)
+
+    @staticmethod
     def list_all() -> list[MenuType]:
         return MenuTypeRepository.list_all()

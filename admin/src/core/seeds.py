@@ -63,6 +63,15 @@ SECTOR_PERMISSION_NAMES = (
     "sector_show",
 )
 
+# Permisos del módulo pedidos (orders)
+ORDER_PERMISSION_NAMES = (
+    "order_index",
+    "order_new",
+    "order_update",
+    "order_destroy",
+    "order_show",
+)
+
 # Sectores/servicios del enunciado [*2]. Todos, activos, para desarrollo.
 _SEED_SECTOR_NAMES = (
     "Medicos Internos",
@@ -195,6 +204,11 @@ def seed_sector_permissions() -> list[Permission]:
     print("Permisos de sectores...")
     return [_get_or_create_permission(name) for name in SECTOR_PERMISSION_NAMES]
 
+def seed_order_permissions() -> list[Permission]:
+    """Carga los permisos del módulo pedidos (no los asigna a roles)."""
+    print("Permisos de pedidos...")
+    return [_get_or_create_permission(name) for name in ORDER_PERMISSION_NAMES]
+
 
 def seed_admin_permissions(
     roles: dict[str, Role],
@@ -238,6 +252,21 @@ def seed_sector_role_permissions(
     for permission in permissions:
         if permission.name in ("sector_index", "sector_show"):
             _ensure_role_permission(jefe_role, permission)
+
+def seed_order_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Asigna permisos de pedidos al Jefe de Servicio y Servicio de Alimentación."""
+    print("Permisos de pedidos por rol...")
+    jefe_role = roles[ROLE_JEFE_DE_SERVICIO]
+    alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
+    
+    for permission in permissions:
+        if permission.name in ("order_index", "order_show", "order_new", "order_update", "order_destroy"):
+            _ensure_role_permission(jefe_role, permission)
+        if permission.name in ("order_index", "order_show", "order_update"):
+            _ensure_role_permission(alimentacion_role, permission)
 
 
 def seed_sectors() -> list[Sector]:
@@ -376,7 +405,16 @@ def seed_test_data(roles: dict[str, Role]) -> None:
         )
         db.session.add(jefe)
         db.session.flush()
+        
+        # Crear la entidad Personnel para que pueda pedir comida para sí mismo
+        from core.services.personnel_service import PersonnelService
+        PersonnelService.sync_user_as_personnel(jefe)
+        
         print(f"  + jefe: {jefe_email}")
+    else:
+        # Asegurarnos de que tenga su entidad Personnel vinculada incluso si ya existía
+        from core.services.personnel_service import PersonnelService
+        PersonnelService.sync_user_as_personnel(existing_jefe)
 
     # 3. Obtener tipos de menú y personal
     menu_type_gen = db.session.scalar(select(MenuType).filter_by(name="General"))
@@ -423,9 +461,12 @@ def run(
     user_permissions = seed_user_permissions()
     sector_permissions = seed_sector_permissions()
     personnel_permissions = seed_personnel_permissions()
-    seed_admin_permissions(roles, user_permissions + sector_permissions)
+    order_permissions = seed_order_permissions()
+    
+    seed_admin_permissions(roles, user_permissions + sector_permissions + order_permissions)
     seed_personnel_role_permissions(roles, personnel_permissions)
     seed_sector_role_permissions(roles, sector_permissions)
+    seed_order_role_permissions(roles, order_permissions)
     seed_sectors()
     seed_personnel_types()
     seed_menu_types()
