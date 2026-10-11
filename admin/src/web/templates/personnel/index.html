@@ -154,10 +154,14 @@
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalShowPersonnel{{ p.id }}">Ver</button>
                                 <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditPersonnel{{ p.id }}">Editar</button>
                                 <form method="post" action="{{ url_for('personnel.delete', person_id=p.id) }}" class="d-inline"
-                                      data-confirm="¿Seguro que querés eliminar o desactivar a esta persona?"
-                                      data-confirm-title="Eliminar personal"
-                                      data-confirm-btn="Eliminar">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                                      data-confirm="¿Seguro que querés {% if p.is_active %}desactivar{% else %}activar{% endif %} a esta persona?"
+                                      data-confirm-title="{% if p.is_active %}Desactivar personal{% else %}Activar personal{% endif %}"
+                                      data-confirm-btn="{% if p.is_active %}Desactivar{% else %}Activar{% endif %}">
+                                    {% if p.is_active %}
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Desactivar</button>
+                                    {% else %}
+                                        <button type="submit" class="btn btn-sm btn-outline-success">Activar</button>
+                                    {% endif %}
                                 </form>
                             </td>
                         </tr>
@@ -213,8 +217,7 @@
                                                 "dni": p.dni,
                                                 "personnel_type_id": p.personnel_type_id|string,
                                                 "sector_id": p.sector_id|string if p.sector_id else "",
-                                                "menu_type_id": p.menu_type_id|string if p.menu_type_id else "",
-                                                "is_active": "1" if p.is_active else "0"
+                                                "menu_type_id": p.menu_type_id|string if p.menu_type_id else ""
                                             } %}
                                             {% set mode = 'edit' %}
                                             {% set prefix = 'edit_' ~ p.id %}
