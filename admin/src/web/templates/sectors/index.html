@@ -68,12 +68,19 @@
                         {% endif %}
                     </td>
                     <td>
-                        {% if 'sector_show' in session.get('permissions', []) %}
-                            <a href="{{ url_for('sectors.show', sector_id=sector.id) }}" class="btn btn-sm btn-info">Ver</a>
-                        {% endif %}
-                        {% if 'sector_update' in session.get('permissions', []) %}
-                            <a href="{{ url_for('sectors.edit', sector_id=sector.id) }}" class="btn btn-sm btn-warning">Editar</a>
-                        {% endif %}
+                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                            {% if 'sector_show' in session.get('permissions', []) %}
+                                <a href="{{ url_for('sectors.show', sector_id=sector.id) }}" class="btn btn-sm btn-info">Ver</a>
+                            {% endif %}
+                            {% if 'sector_update' in session.get('permissions', []) %}
+                                <a href="{{ url_for('sectors.edit', sector_id=sector.id) }}" class="btn btn-sm btn-warning">Editar</a>
+                            {% endif %}
+                            {% if sector.is_active and 'order_new' in session.get('permissions', []) %}
+                                <a href="{{ url_for('orders.new', sector_id=sector.id) }}" class="btn btn-sm btn-primary shadow-sm" title="Crear Pedido de Viandas">
+                                    <i class="bi bi-cart-plus me-1"></i>Crear Pedido
+                                </a>
+                            {% endif %}
+                        </div>
                     </td>
                 </tr>
             {% else %}

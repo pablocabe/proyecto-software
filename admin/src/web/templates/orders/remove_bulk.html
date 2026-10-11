@@ -1,0 +1,282 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row mb-4 align-items-center">
+        <div class="col-md-8">
+            <h2>
+                <i class="bi bi-trash text-danger me-2"></i>Eliminar Viandas del Pedido #{{ order.id }}
+            </h2>
+            <p class="text-muted mt-2 mb-0">Seleccioná el rango de fechas y las comidas del personal que deseás eliminar del pedido.</p>
+        </div>
+        <div class="col-md-4 text-md-end mt-3 mt-md-0">
+            {% if 'order_destroy' in session.get('permissions', []) %}
+            <button type="button" class="btn btn-outline-danger shadow-sm" data-bs-toggle="modal" data-bs-target="#deleteOrderModal">
+                <i class="bi bi-trash"></i> Eliminar Todo el Pedido
+            </button>
+            {% endif %}
+            <a href="{{ url_for('orders.index') }}" class="btn btn-secondary shadow-sm ms-2">Volver</a>
+        </div>
+    </div>
+
+    <form method="POST" action="{{ url_for('orders.remove', order_id=order.id) }}" id="removeMealsForm">
+        
+        <!-- Tarjeta de Rango de Fechas -->
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header py-3">
+                <h5 class="mb-0">
+                    <i class="bi bi-calendar-minus me-2"></i>Rango de Fechas
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small">El pedido original va desde el <strong>{{ min_date.strftime('%d/%m/%Y') }}</strong> hasta el <strong>{{ max_date.strftime('%d/%m/%Y') }}</strong>. Podés elegir un rango menor para limitar qué días se borrarán.</p>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="start_date" class="form-label">Desde</label>
+                        <input type="date" name="start_date" id="start_date" class="form-control" value="{{ min_date }}" min="{{ min_date }}" max="{{ max_date }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="end_date" class="form-label">Hasta</label>
+                        <input type="date" name="end_date" id="end_date" class="form-control" value="{{ max_date }}" min="{{ min_date }}" max="{{ max_date }}" required>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tarjeta de Selección de Personal -->
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header py-3">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h5 class="mb-0">
+                            <i class="bi bi-people me-2"></i>Personal en el Pedido
+                        </h5>
+                        <small class="text-muted">Marque las comidas que desea eliminar para cada integrante.</small>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <div class="input-group input-group-sm" style="max-width: 250px;">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text" id="searchInput" class="form-control" placeholder="Buscar personal...">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="personnelTable">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Integrante</th>
+                            <th class="text-center" style="width: 15%;">
+                                Desayuno
+                                <div class="form-check form-switch d-flex justify-content-center mt-1">
+                                    <input class="form-check-input select-all-col" type="checkbox" data-col="1" title="Seleccionar todos">
+                                </div>
+                            </th>
+                            <th class="text-center" style="width: 15%;">
+                                Almuerzo
+                                <div class="form-check form-switch d-flex justify-content-center mt-1">
+                                    <input class="form-check-input select-all-col" type="checkbox" data-col="2" title="Seleccionar todos">
+                                </div>
+                            </th>
+                            <th class="text-center" style="width: 15%;">
+                                Merienda
+                                <div class="form-check form-switch d-flex justify-content-center mt-1">
+                                    <input class="form-check-input select-all-col" type="checkbox" data-col="3" title="Seleccionar todos">
+                                </div>
+                            </th>
+                            <th class="text-center" style="width: 15%;">
+                                Cena
+                                <div class="form-check form-switch d-flex justify-content-center mt-1">
+                                    <input class="form-check-input select-all-col" type="checkbox" data-col="4" title="Seleccionar todos">
+                                </div>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for person in personnel %}
+                        <tr class="person-row">
+                            <td class="ps-4 py-3">
+                                <div>
+                                    <h6 class="mb-0 person-name">{{ person.last_name }}, {{ person.first_name }}</h6>
+                                    <div class="text-muted small person-dni">
+                                        DNI: {{ person.dni }} &nbsp;|&nbsp; Menú: {{ person.menu_type.name if person.menu_type else 'General' }}
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-flex justify-content-center">
+                                    <input class="form-check-input meal-checkbox meal-col-1" type="checkbox" role="switch" name="meal_1_person_{{person.id}}" value="{{person.id}}" {% if 1 not in person_meals.get(person.id, []) %}disabled title="No posee desayuno en este pedido" style="opacity: 0.25;"{% endif %}>
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-flex justify-content-center">
+                                    <input class="form-check-input meal-checkbox meal-col-2" type="checkbox" role="switch" name="meal_2_person_{{person.id}}" value="{{person.id}}" {% if 2 not in person_meals.get(person.id, []) %}disabled title="No posee almuerzo en este pedido" style="opacity: 0.25;"{% endif %}>
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-flex justify-content-center">
+                                    <input class="form-check-input meal-checkbox meal-col-3" type="checkbox" role="switch" name="meal_3_person_{{person.id}}" value="{{person.id}}" {% if 3 not in person_meals.get(person.id, []) %}disabled title="No posee merienda en este pedido" style="opacity: 0.25;"{% endif %}>
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-flex justify-content-center">
+                                    <input class="form-check-input meal-checkbox meal-col-4" type="checkbox" role="switch" name="meal_4_person_{{person.id}}" value="{{person.id}}" {% if 4 not in person_meals.get(person.id, []) %}disabled title="No posee cena en este pedido" style="opacity: 0.25;"{% endif %}>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center py-5 text-muted"><h5>El pedido no tiene personal asignado.</h5></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div class="text-end mb-5">
+            <button type="button" class="btn btn-danger px-5 fw-bold shadow-sm" id="btnOpenRemoveModal" {% if not personnel %}disabled{% endif %}>
+                <i class="bi bi-trash me-2"></i>Eliminar Viandas Seleccionadas
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- MODAL BOOTSTRAP: CONFIRMAR ELIMINACIÓN DE VIANDAS -->
+<div class="modal fade" id="removeMealsModal" tabindex="-1" aria-labelledby="removeMealsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title" id="removeMealsModalLabel">
+                    <i class="bi bi-trash text-danger me-2"></i>Confirmar Eliminación
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">¿Está seguro de que desea eliminar las viandas seleccionadas para el rango de fechas indicado?</p>
+                <div class="alert alert-warning py-2 mb-0 small">
+                    <i class="bi bi-exclamation-triangle me-1"></i> Se quitarán las comidas tildadas de cada persona seleccionada en este pedido.
+                </div>
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" id="btnConfirmSubmitRemove">
+                    <i class="bi bi-trash me-1"></i>Sí, eliminar viandas
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL BOOTSTRAP: NINGUNA VIANDA SELECCIONADA -->
+<div class="modal fade" id="noSelectionModal" tabindex="-1" aria-labelledby="noSelectionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title text-warning" id="noSelectionModalLabel">
+                    <i class="bi bi-info-circle-fill me-2"></i>Selección Requerida
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0">Debe seleccionar al menos una vianda de un integrante para poder ejecutar la eliminación.</p>
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Entendido</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL BOOTSTRAP: ELIMINAR TODO EL PEDIDO -->
+<div class="modal fade" id="deleteOrderModal" tabindex="-1" aria-labelledby="deleteOrderModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title text-danger" id="deleteOrderModalLabel">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Eliminar Todo el Pedido
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>¿Está seguro de que desea eliminar <strong>TODO el pedido #{{ order.id }}</strong> y todas sus viandas?</p>
+                <div class="alert alert-danger py-2 mb-0 small">
+                    <i class="bi bi-shield-exclamation me-1"></i> Esta acción es permanente e irreversible.
+                </div>
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <form action="{{ url_for('orders.delete', order_id=order.id) }}" method="POST" class="d-inline">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash me-1"></i>Sí, eliminar todo el pedido
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // Filtro de búsqueda
+    const searchInput = document.getElementById("searchInput");
+    const rows = document.querySelectorAll(".person-row");
+    if (searchInput) {
+        searchInput.addEventListener("keyup", function() {
+            const textVal = searchInput.value.toLowerCase();
+            rows.forEach(row => {
+                const name = row.querySelector(".person-name").textContent.toLowerCase();
+                const dni = row.querySelector(".person-dni").textContent.toLowerCase();
+                if (name.includes(textVal) || dni.includes(textVal)) {
+                    row.style.display = "";
+                } else {
+                    row.style.display = "none";
+                }
+            });
+        });
+    }
+
+    // Seleccionar todos por columna
+    const selectAllCheckboxes = document.querySelectorAll(".select-all-col");
+    selectAllCheckboxes.forEach(checkbox => {
+        checkbox.addEventListener("change", function() {
+            const colId = this.getAttribute("data-col");
+            const isChecked = this.checked;
+            const rowCheckboxes = document.querySelectorAll(`.person-row:not([style*="display: none"]) .meal-col-${colId}`);
+            rowCheckboxes.forEach(cb => {
+                if (!cb.disabled) {
+                    cb.checked = isChecked;
+                }
+            });
+        });
+    });
+
+    // Modales Bootstrap de confirmación
+    const btnOpenRemoveModal = document.getElementById("btnOpenRemoveModal");
+    const removeMealsModalEl = document.getElementById("removeMealsModal");
+    const noSelectionModalEl = document.getElementById("noSelectionModal");
+    
+    if (btnOpenRemoveModal && removeMealsModalEl && noSelectionModalEl) {
+        const removeMealsModal = new bootstrap.Modal(removeMealsModalEl);
+        const noSelectionModal = new bootstrap.Modal(noSelectionModalEl);
+
+        btnOpenRemoveModal.addEventListener("click", function() {
+            const anyChecked = Array.from(document.querySelectorAll(".meal-checkbox")).some(cb => cb.checked);
+            if (!anyChecked) {
+                noSelectionModal.show();
+                return;
+            }
+            removeMealsModal.show();
+        });
+    }
+
+    const btnConfirmSubmitRemove = document.getElementById("btnConfirmSubmitRemove");
+    if (btnConfirmSubmitRemove) {
+        btnConfirmSubmitRemove.addEventListener("click", function() {
+            document.getElementById("removeMealsForm").submit();
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -546,6 +546,67 @@ h3,
     --bs-table-border-color: var(--border);
     --bs-table-hover-bg: var(--accent-muted);
     --bs-table-hover-color: var(--fg);
+    color: var(--fg);
+}
+
+.table > :not(caption) > * > * {
+    background-color: transparent;
+    border-bottom-color: var(--border);
+    color: var(--fg);
+}
+
+.table thead th {
+    background-color: color-mix(in srgb, var(--accent) 7%, var(--surface));
+    border-bottom: 1px solid var(--border);
+    color: var(--fg);
+}
+
+.table-striped > tbody > tr:nth-of-type(odd) > * {
+    --bs-table-bg-type: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+.card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--fg);
+}
+
+.card-header {
+    background-color: color-mix(in srgb, var(--accent) 6%, var(--surface));
+    border-bottom: 1px solid var(--border);
+    color: var(--fg);
+}
+
+.card-body {
+    background-color: transparent;
+    color: var(--fg);
+}
+
+.card-footer {
+    background-color: color-mix(in srgb, var(--accent) 4%, var(--surface));
+    border-top: 1px solid var(--border);
+    color: var(--fg-muted);
+}
+
+.nav-tabs {
+    border-bottom: 1px solid var(--border);
+}
+
+.nav-tabs .nav-link {
+    color: var(--fg-muted);
+    border: 1px solid transparent;
+}
+
+.nav-tabs .nav-link:hover {
+    color: var(--fg);
+    border-color: var(--border) var(--border) transparent;
+}
+
+.nav-tabs .nav-link.active {
+    color: var(--fg);
+    background-color: var(--surface);
+    border-color: var(--border) var(--border) var(--surface);
+    font-weight: 600;
 }
 
 .alert-success {
