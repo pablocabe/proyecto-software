@@ -1,0 +1,165 @@
+"""Autenticación Bearer (JWT) para la API. Independiente de la sesión Jinja."""
+
+from datetime import datetime, timezone
+from functools import wraps
+from typing import Any, Callable
+
+import jwt
+from flask import current_app, g, jsonify, request
+
+from core.models.user import User
+from core.services.auth_service import AuthService
+from core.services.role_service import RoleService
+
+
+class ApiAuthError(Exception):
+    """Token ausente, inválido o expirado."""
+
+    def __init__(self, code: str = "unauthorized", message: str = "Token inválido o ausente.") -> None:
+        self.code = code
+        self.message = message
+        super().__init__(message)
+
+
+def _jwt_secret() -> str:
+    return current_app.config["JWT_SECRET_KEY"]
+
+
+def _jwt_algorithm() -> str:
+    return current_app.config.get("JWT_ALGORITHM", "HS256")
+
+
+def _token_ttl():
+    return current_app.config["JWT_ACCESS_TOKEN_EXPIRES"]
+
+
+def create_access_token(user: User) -> str:
+    """Emite un JWT con el id del usuario y expiración configurada."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(user.id),
+        "email": user.email,
+        "iat": now,
+        "exp": now + _token_ttl(),
+    }
+    return jwt.encode(payload, _jwt_secret(), algorithm=_jwt_algorithm())
+
+
+def decode_access_token(token: str) -> dict[str, Any]:
+    """Decodifica y valida firma/expiración. Lanza ApiAuthError si falla."""
+    try:
+        return jwt.decode(
+            token,
+            _jwt_secret(),
+            algorithms=[_jwt_algorithm()],
+            options={"require": ["exp", "sub"]},
+        )
+    except jwt.ExpiredSignatureError as exc:
+        raise ApiAuthError("token_expired", "El token expiró.") from exc
+    except jwt.InvalidTokenError as exc:
+        raise ApiAuthError("token_invalid", "El token es inválido.") from exc
+
+
+def extract_bearer_token() -> str:
+    """Lee Authorization: Bearer <token>."""
+    header = request.headers.get("Authorization", "")
+    if not header:
+        raise ApiAuthError("token_missing", "Falta el header Authorization.")
+    parts = header.split(None, 1)
+    if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1].strip():
+        raise ApiAuthError(
+            "token_invalid",
+            "El header Authorization debe ser: Bearer <token>.",
+        )
+    return parts[1].strip()
+
+
+def user_public_dict(user: User) -> dict[str, Any]:
+    """Representación JSON del usuario autenticado (sin password)."""
+    role = RoleService.get(user.role_id)
+    sector = None
+    if user.sector_id and user.sector is not None:
+        sector = {"id": user.sector.id, "name": user.sector.name}
+    elif user.sector_id is not None:
+        sector = {"id": user.sector_id, "name": None}
+
+    return {
+        "id": user.id,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "email": user.email,
+        "role": role.name if role else None,
+        "sector": sector,
+    }
+
+
+def get_current_api_user() -> User:
+    """Usuario activo asociado al Bearer token de la request actual."""
+    token = extract_bearer_token()
+    payload = decode_access_token(token)
+    try:
+        user_id = int(payload["sub"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ApiAuthError("token_invalid", "El token es inválido.") from exc
+
+    user = AuthService.get_active_user(user_id)
+    if user is None:
+        raise ApiAuthError("unauthorized", "Usuario inexistente o bloqueado.")
+    return user
+
+
+def api_auth_required(view: Callable):
+    """Exige Bearer válido. Deja el usuario en g.api_user. Responde 401 en JSON."""
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        try:
+            g.api_user = get_current_api_user()
+        except ApiAuthError as error:
+            return (
+                jsonify(
+                    {
+                        "error": {
+                            "code": error.code,
+                            "message": error.message,
+                        }
+                    }
+                ),
+                401,
+            )
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def role_name_of(user: User) -> str | None:
+    """Nombre del rol del usuario, o None si no tiene rol cargable."""
+    role = RoleService.get(user.role_id)
+    return role.name if role else None
+
+
+def api_roles_required(*allowed_roles: str):
+    """Exige Bearer + que el rol del usuario esté en allowed_roles (403 si no)."""
+
+    def decorator(view: Callable):
+        @wraps(view)
+        @api_auth_required
+        def wrapped(*args, **kwargs):
+            role_name = role_name_of(g.api_user)
+            if role_name not in allowed_roles:
+                return (
+                    jsonify(
+                        {
+                            "error": {
+                                "code": "forbidden",
+                                "message": "No tenés permisos para esta operación.",
+                            }
+                        }
+                    ),
+                    403,
+                )
+            return view(*args, **kwargs)
+
+        return wrapped
+
+    return decorator

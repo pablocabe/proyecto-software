@@ -1,13 +1,14 @@
 import os
 
 from flask import Flask
-from flask import render_template
+from flask import jsonify, render_template
 from flask_session import Session
 
 from .handlers.error import not_found, unauthorized, forbidden, internal_server_error, bad_request
 from .helpers.jinja_filters import register_filters
 from .config import config
 from core import database
+from web.api import register_api
 from web.controllers.request_controller import request_api_bp
 
 # env es para definir si el entorno es de desarrollo, testing o producción
@@ -61,6 +62,7 @@ def create_app(env="development", static_folder="../../static"):
     app.register_blueprint(orders_bp)
     app.register_blueprint(settings_bp)
     app.register_blueprint(request_api_bp)
+    register_api(app)
 
     @app.before_request
     def enforce_maintenance():
@@ -74,6 +76,10 @@ def create_app(env="development", static_folder="../../static"):
             return None
         if endpoint.startswith("auth."):
             return None
+        # Login de API sigue disponible para que un admin pueda autenticarse
+        # por otros canales; el resto de /api responde JSON 503.
+        if endpoint == "api_auth.login":
+            return None
         if not SystemSettingService.is_maintenance():
             return None
 
@@ -82,6 +88,18 @@ def create_app(env="development", static_folder="../../static"):
             return None
 
         message = SystemSettingService.get_maintenance_message()
+        if request.path.startswith("/api/"):
+            return (
+                jsonify(
+                    {
+                        "error": {
+                            "code": "maintenance",
+                            "message": message,
+                        }
+                    }
+                ),
+                503,
+            )
         return render_template("maintenance.html", message=message), 503
 
     @app.route("/")
