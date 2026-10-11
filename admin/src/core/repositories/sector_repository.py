@@ -38,6 +38,11 @@ class SectorRepository:
         return list(db.session.scalars(stmt).all())
 
     @staticmethod
+    def list_all() -> list[Sector]:
+        stmt = select(Sector).order_by(Sector.name)
+        return list(db.session.scalars(stmt).all())
+
+    @staticmethod
     def list_paginated(
         *,
         name: str | None = None,
