@@ -6,7 +6,10 @@ from core.database import db
 from core.models.request_detail import RequestDetail
 from core.services.personnel_service import PersonnelService
 from core.repositories.request_detail_repository import RequestDetailRepository
-from core.constants.personnel_types import PERSONNEL_TYPE_PERSONAL_FIJO
+from core.constants.personnel_types import (
+    PERSONNEL_TYPE_PERSONAL_FIJO,
+    PERSONNEL_TYPE_RESIDENTE,
+)
 
 
 class RequestDetailService:
@@ -63,10 +66,13 @@ class RequestDetailService:
         # Paso 3: Validar reglas de dominio sobre el estado del personal y sector
         for p in personas_db:
             if not p.is_active:
-                raise ValueError(f"La persona con ID {p.id} ({p.name} {p.last_name}) no está activa.")
+                raise ValueError(f"La persona con ID {p.id} ({p.first_name} {p.last_name}) no está activa.")
             # Un Jefe de Servicio puede pedir viandas para Personal Fijo sólo si pertenece a su mismo sector
             if p.personnel_type.name == PERSONNEL_TYPE_PERSONAL_FIJO and p.sector_id != sector_id:
                 raise ValueError(f"No se puede solicitar comida para Personal Fijo de otro sector (Persona ID: {p.id}).")
+            # Un Residente con sector asignado sólo puede recibir viandas solicitadas por su sector asignado
+            if p.personnel_type.name == PERSONNEL_TYPE_RESIDENTE and p.sector_id is not None and p.sector_id != sector_id:
+                raise ValueError(f"No se puede solicitar comida para un Residente asignado a otro sector (Persona ID: {p.id}).")
 
         # Paso 4: Generar el rango de fechas entre inicio y fin
         delta = end_date - start_date

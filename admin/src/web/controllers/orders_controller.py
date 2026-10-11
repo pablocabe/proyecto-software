@@ -103,16 +103,17 @@ def new():
         
     user_id = current_user_id()
     
-    # 1. Traer personal fijo activo del sector
+    # 1. Traer personal fijo y asignado activo del sector
     personnel_list, _ = PersonnelService.list(sector_id=sector_id, is_active=True, per_page=1000)
     
-    # 2. Traer todos los residentes activos (pueden ser sumados a cualquier pedido)
+    # 2. Traer residentes activos sin sector asignado (disponibles para cualquier jefe de servicio)
     residente_type = PersonnelTypeService.get_by_name(PERSONNEL_TYPE_RESIDENTE)
     residents_list = []
     if residente_type:
-        residents_list, _ = PersonnelService.list(personnel_type_id=residente_type.id, is_active=True, per_page=1000)
+        all_residents, _ = PersonnelService.list(personnel_type_id=residente_type.id, is_active=True, per_page=1000)
+        residents_list = [r for r in all_residents if r.sector_id is None]
         
-    # Mezclar y desduplicar (por si algún residente tiene este sector asignado accidentalmente)
+    # Mezclar y desduplicar (personal del sector + residentes sin sector)
     all_personnel_map = {p.id: p for p in personnel_list}
     for r in residents_list:
         all_personnel_map[r.id] = r
@@ -233,14 +234,15 @@ def edit(order_id: int):
     start_date = min(r.meal_date for r in order.requests)
     end_date = max(r.meal_date for r in order.requests)
     
-    # 1. Traer personal fijo activo del sector
+    # 1. Traer personal fijo y asignado activo del sector
     personnel_list, _ = PersonnelService.list(sector_id=sector_id, is_active=True, per_page=1000)
     
-    # 2. Traer todos los residentes activos
+    # 2. Traer residentes activos sin sector asignado (disponibles para cualquier jefe de servicio)
     residente_type = PersonnelTypeService.get_by_name(PERSONNEL_TYPE_RESIDENTE)
     residents_list = []
     if residente_type:
-        residents_list, _ = PersonnelService.list(personnel_type_id=residente_type.id, is_active=True, per_page=1000)
+        all_residents, _ = PersonnelService.list(personnel_type_id=residente_type.id, is_active=True, per_page=1000)
+        residents_list = [r for r in all_residents if r.sector_id is None]
         
     all_personnel_map = {p.id: p for p in personnel_list}
     for r in residents_list:

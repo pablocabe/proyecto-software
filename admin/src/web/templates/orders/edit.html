@@ -102,7 +102,14 @@
                         <tr class="person-row" data-type="{{ person.personnel_type.name if person.personnel_type else '' }}">
                             <td class="ps-4 py-3">
                                 <div>
-                                    <h6 class="mb-0 person-name">{{ person.last_name }}, {{ person.first_name }}</h6>
+                                    <h6 class="mb-0 person-name">
+                                        {{ person.last_name }}, {{ person.first_name }}
+                                        {% if person.personnel_type and person.personnel_type.name == 'Residente' %}
+                                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle ms-1" style="font-size: 0.75rem;">
+                                                Residente{% if not person.sector_id %} (Sin sector){% endif %}
+                                            </span>
+                                        {% endif %}
+                                    </h6>
                                     <div class="text-muted small person-dni" data-menu="{{ person.menu_type.name if person.menu_type else 'General' }}">
                                         DNI: {{ person.dni }} &nbsp;|&nbsp; Menú: {{ person.menu_type.name if person.menu_type else 'General' }}
                                     </div>
