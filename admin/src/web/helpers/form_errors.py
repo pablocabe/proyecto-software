@@ -31,6 +31,11 @@ _POR_CAMPO = {
     ("menu_type_id", "menu_type_not_found"): "El tipo de menú no existe.",
     ("form", "admin_not_destroyable"): "No se puede eliminar un administrador.",
     ("is_active", "admin_not_blockable"): "No se puede bloquear un administrador.",
+    ("items_per_page", "missing"): "La cantidad de elementos por página es obligatoria.",
+    ("items_per_page", "int_parsing"): "Ingresá un número entero.",
+    ("items_per_page", "greater_than_equal"): "La cantidad tiene que ser al menos {ge}.",
+    ("items_per_page", "less_than_equal"): "La cantidad no puede superar {le}.",
+    ("maintenance_message", "string_too_long"): "El mensaje no puede superar los {max_length} caracteres.",
 }
 
 _POR_TIPO = {
@@ -39,6 +44,8 @@ _POR_TIPO = {
     "string_too_long": "Este campo no puede superar los {max_length} caracteres.",
     "int_parsing": "Ingresá un número entero.",
     "greater_than": "El valor tiene que ser mayor que {gt}.",
+    "greater_than_equal": "El valor tiene que ser al menos {ge}.",
+    "less_than_equal": "El valor no puede superar {le}.",
     "name_format": "Usá solo letras, espacios, guion o apóstrofe.",
 }
 

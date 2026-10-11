@@ -1,0 +1,17 @@
+{% extends "layout.html" %}
+
+{% block title %}Mantenimiento{% endblock %}
+
+{% block content %}
+<div class="text-center py-5">
+    <h1 class="h3">Sitio en mantenimiento</h1>
+    <p class="text-body-secondary mt-3 mb-0">{{ message }}</p>
+    {% if session.get('user_id') %}
+        <form method="post" action="{{ url_for('auth.logout') }}" class="mt-4">
+            <button type="submit" class="btn btn-outline-secondary">Cerrar sesión</button>
+        </form>
+    {% else %}
+        <a href="{{ url_for('auth.login') }}" class="btn btn-primary mt-4">Iniciar sesión</a>
+    {% endif %}
+</div>
+{% endblock %}

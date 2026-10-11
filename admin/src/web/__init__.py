@@ -51,6 +51,7 @@ def create_app(env="development", static_folder="../../static"):
     from .controllers.users_controller import users_bp
     from .controllers.sectors_controller import sectors_bp
     from .controllers.orders_controller import orders_bp
+    from .controllers.settings_controller import settings_bp
     from .helpers.auth import login_required
 
     app.register_blueprint(auth_bp)
@@ -58,7 +59,30 @@ def create_app(env="development", static_folder="../../static"):
     app.register_blueprint(personnel_bp)
     app.register_blueprint(sectors_bp)
     app.register_blueprint(orders_bp)
+    app.register_blueprint(settings_bp)
     app.register_blueprint(request_api_bp)
+
+    @app.before_request
+    def enforce_maintenance():
+        """Si el sitio está en mantenimiento, bloquea a quien no administra ajustes."""
+        from flask import request, session
+
+        from core.services.system_setting_service import SystemSettingService
+
+        endpoint = request.endpoint
+        if endpoint is None or endpoint == "static":
+            return None
+        if endpoint.startswith("auth."):
+            return None
+        if not SystemSettingService.is_maintenance():
+            return None
+
+        permissions = session.get("permissions") or []
+        if "setting_update" in permissions:
+            return None
+
+        message = SystemSettingService.get_maintenance_message()
+        return render_template("maintenance.html", message=message), 503
 
     @app.route("/")
     @login_required

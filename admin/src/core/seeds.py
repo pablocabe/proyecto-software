@@ -72,6 +72,12 @@ ORDER_PERMISSION_NAMES = (
     "order_show",
 )
 
+# Permisos del módulo ajustes (enunciado §8). Solo Admin modifica.
+SETTING_PERMISSION_NAMES = (
+    "setting_show",
+    "setting_update",
+)
+
 # Sectores/servicios del enunciado [*2]. Todos, activos, para desarrollo.
 _SEED_SECTOR_NAMES = (
     "Medicos Internos",
@@ -208,6 +214,12 @@ def seed_order_permissions() -> list[Permission]:
     """Carga los permisos del módulo pedidos (no los asigna a roles)."""
     print("Permisos de pedidos...")
     return [_get_or_create_permission(name) for name in ORDER_PERMISSION_NAMES]
+
+
+def seed_setting_permissions() -> list[Permission]:
+    """Carga los permisos del módulo ajustes (no los asigna a roles)."""
+    print("Permisos de ajustes...")
+    return [_get_or_create_permission(name) for name in SETTING_PERMISSION_NAMES]
 
 
 def seed_admin_permissions(
@@ -462,8 +474,12 @@ def run(
     sector_permissions = seed_sector_permissions()
     personnel_permissions = seed_personnel_permissions()
     order_permissions = seed_order_permissions()
-    
-    seed_admin_permissions(roles, user_permissions + sector_permissions + order_permissions)
+    setting_permissions = seed_setting_permissions()
+
+    seed_admin_permissions(
+        roles,
+        user_permissions + sector_permissions + order_permissions + setting_permissions,
+    )
     seed_personnel_role_permissions(roles, personnel_permissions)
     seed_sector_role_permissions(roles, sector_permissions)
     seed_order_role_permissions(roles, order_permissions)

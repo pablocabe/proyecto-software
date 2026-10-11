@@ -111,9 +111,14 @@
                     <li class="nav-item">
                         <a class="nav-link is-unavailable" href="#">Tipos de menú</a>
                     </li>
+                    {% if 'setting_show' in session.get('permissions', []) %}
                     <li class="nav-item">
-                        <a class="nav-link is-unavailable" href="#">Ajustes</a>
+                        <a class="nav-link{% if request.endpoint and request.endpoint.startswith('settings.') %} active{% endif %}"
+                           href="{{ url_for('settings.edit') }}">
+                            Ajustes
+                        </a>
                     </li>
+                    {% endif %}
                 </ul>
             </nav>
             {% endif %}
@@ -146,7 +151,14 @@
         </footer>
     </div>
 
+    {% if session.get('user_id') %}
+        {% include "components/_confirm_modal.html" %}
+    {% endif %}
+
     <script src="{{ url_for('static', filename='vendor/bootstrap-5.3.8/js/bootstrap.bundle.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    {% if session.get('user_id') %}
+        <script src="{{ url_for('static', filename='js/confirm_action.js') }}"></script>
+    {% endif %}
 </body>
 </html>

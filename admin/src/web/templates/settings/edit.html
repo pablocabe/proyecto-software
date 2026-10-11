@@ -1,0 +1,78 @@
+{% extends "layout.html" %}
+
+{% block title %}Ajustes{% endblock %}
+
+{% block content %}
+<div class="page-form">
+    <h1 class="h3 mb-3">Ajustes del sistema</h1>
+    <p class="text-body-secondary mb-4">
+        Configuración general de la aplicación privada. Solo un administrador puede modificarla.
+    </p>
+
+    <form action="{{ url_for('settings.edit') }}" method="POST" novalidate>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="items_per_page" class="form-label">Elementos por página *</label>
+                <input
+                    type="number"
+                    class="form-control {% if errores.get('items_per_page') %}is-invalid{% endif %}"
+                    id="items_per_page"
+                    name="items_per_page"
+                    value="{{ form.get('items_per_page', '25') }}"
+                    min="1"
+                    max="25"
+                    required
+                    {% if not can_update %}disabled{% endif %}
+                >
+                <p class="form-text">Todos los listados usan este valor (entre 1 y 25).</p>
+                {% if errores.get('items_per_page') %}
+                    <div class="invalid-feedback">{{ errores.get('items_per_page') }}</div>
+                {% endif %}
+            </div>
+
+            <div class="col-md-6">
+                <label for="is_maintenance" class="form-label">Sitio en mantenimiento</label>
+                <select
+                    class="form-select {% if errores.get('is_maintenance') %}is-invalid{% endif %}"
+                    id="is_maintenance"
+                    name="is_maintenance"
+                    {% if not can_update %}disabled{% endif %}
+                >
+                    <option value="0" {% if form.get('is_maintenance', '0') == '0' %}selected{% endif %}>No</option>
+                    <option value="1" {% if form.get('is_maintenance') == '1' %}selected{% endif %}>Sí</option>
+                </select>
+                <p class="form-text">
+                    Si está activo, el resto ve el mensaje de mantenimiento.
+                    Quien administra ajustes puede seguir entrando para desactivarlo.
+                </p>
+                {% if errores.get('is_maintenance') %}
+                    <div class="invalid-feedback">{{ errores.get('is_maintenance') }}</div>
+                {% endif %}
+            </div>
+
+            <div class="col-12">
+                <label for="maintenance_message" class="form-label">Mensaje de mantenimiento</label>
+                <textarea
+                    class="form-control {% if errores.get('maintenance_message') %}is-invalid{% endif %}"
+                    id="maintenance_message"
+                    name="maintenance_message"
+                    maxlength="255"
+                    rows="3"
+                    {% if not can_update %}disabled{% endif %}
+                >{{ form.get('maintenance_message', '') }}</textarea>
+                <p class="form-text">Opcional. Si queda vacío se muestra un mensaje por defecto.</p>
+                {% if errores.get('maintenance_message') %}
+                    <div class="invalid-feedback">{{ errores.get('maintenance_message') }}</div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if can_update %}
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">Guardar cambios</button>
+            <a href="{{ url_for('home') }}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+        {% endif %}
+    </form>
+</div>
+{% endblock %}
