@@ -107,6 +107,15 @@
                         </a>
                     </li>
                     {% endif %}
+
+                    {% if 'authorization_index' in session.get('permissions', []) %}
+                    <li class="nav-item">
+                        <a class="nav-link{% if request.endpoint and request.endpoint.startswith('authorizations.') %} active{% endif %}"
+                           href="{{ url_for('authorizations.index') }}">
+                            Autorizaciones
+                        </a>
+                    </li>
+                    {% endif %}
                     
                     <li class="nav-item">
                         <a class="nav-link is-unavailable" href="#">Tipos de menú</a>

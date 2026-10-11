@@ -72,6 +72,14 @@ ORDER_PERMISSION_NAMES = (
     "order_show",
 )
 
+# Permisos del módulo autorizaciones (authorizations)
+AUTHORIZATION_PERMISSION_NAMES = (
+    "authorization_index",
+    "authorization_show",
+    "authorization_update",
+    "authorization_reject",
+)
+
 # Sectores/servicios del enunciado [*2]. Todos, activos, para desarrollo.
 _SEED_SECTOR_NAMES = (
     "Medicos Internos",
@@ -210,6 +218,12 @@ def seed_order_permissions() -> list[Permission]:
     return [_get_or_create_permission(name) for name in ORDER_PERMISSION_NAMES]
 
 
+def seed_authorization_permissions() -> list[Permission]:
+    """Carga los permisos del módulo autorizaciones."""
+    print("Permisos de autorizaciones...")
+    return [_get_or_create_permission(name) for name in AUTHORIZATION_PERMISSION_NAMES]
+
+
 def seed_admin_permissions(
     roles: dict[str, Role],
     permissions: list[Permission],
@@ -267,6 +281,17 @@ def seed_order_role_permissions(
             _ensure_role_permission(jefe_role, permission)
         if permission.name in ("order_index", "order_show", "order_update"):
             _ensure_role_permission(alimentacion_role, permission)
+
+
+def seed_authorization_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Asigna permisos de autorizaciones al Servicio de Alimentación."""
+    print("Permisos de autorizaciones por rol...")
+    alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
+    for permission in permissions:
+        _ensure_role_permission(alimentacion_role, permission)
 
 
 def seed_sectors() -> list[Sector]:
@@ -450,6 +475,62 @@ def seed_test_data(roles: dict[str, Role]) -> None:
             db.session.flush()
             print(f"  + personal: {first_name} {last_name}")
 
+    # 5. Crear usuario de Servicio de Alimentación (para operar autorizaciones y cupos)
+    alim_email = "alimentacion@hospital.local"
+    existing_alim = db.session.scalar(select(User).filter_by(email=alim_email))
+    if existing_alim is None:
+        alim_user = User(
+            first_name="Responsable",
+            last_name="Alimentación",
+            email=alim_email,
+            dni="30000003",
+            password_hash=hash_password("password"),
+            is_active=True,
+            is_system_admin=False,
+            role_id=roles[ROLE_SERVICIO_ALIMENTACION].id,
+            sector_id=None,
+        )
+        db.session.add(alim_user)
+        db.session.flush()
+        print(f"  + alimentación: {alim_email}")
+
+    # 6. Crear un pedido de prueba pendiente para que esté disponible para autorizar
+    jefe_user = db.session.scalar(select(User).filter_by(email=jefe_email))
+    if jefe_user:
+        from datetime import date
+        today = date.today()
+        from core.models.order import Order
+        from core.models.request_detail import RequestDetail
+
+        existing_order = db.session.scalar(select(Order).filter_by(sector_id=sector.id, load_date=today))
+        if existing_order is None:
+            sample_order = Order(
+                load_date=today,
+                service_chief_id=jefe_user.id,
+                sector_id=sector.id,
+            )
+            db.session.add(sample_order)
+            db.session.flush()
+
+            # Viandas de prueba
+            personnel_list = list(db.session.scalars(select(Personnel).where(Personnel.sector_id == sector.id)).all())
+            meal_des = db.session.scalar(select(MealType).filter_by(id=1))
+            meal_alm = db.session.scalar(select(MealType).filter_by(id=2))
+
+            for idx, p in enumerate(personnel_list[:4]):
+                m_type = meal_des if idx % 2 == 0 else meal_alm
+                cond = "Regular" if idx < 2 else "Excepcion"
+                sample_req = RequestDetail(
+                    order_id=sample_order.id,
+                    personnel_id=p.id,
+                    meal_date=today,
+                    condition=cond,
+                    meal_type_id=m_type.id if m_type else 1,
+                    menu_type_id=p.menu_type_id,
+                )
+                db.session.add(sample_req)
+            print(f"  + pedido de prueba creado: ID #{sample_order.id} con viandas pendientes")
+
 
 def run(
     admin_email: str | None = None,
@@ -462,11 +543,13 @@ def run(
     sector_permissions = seed_sector_permissions()
     personnel_permissions = seed_personnel_permissions()
     order_permissions = seed_order_permissions()
+    authorization_permissions = seed_authorization_permissions()
     
-    seed_admin_permissions(roles, user_permissions + sector_permissions + order_permissions)
+    seed_admin_permissions(roles, user_permissions + sector_permissions + order_permissions + authorization_permissions)
     seed_personnel_role_permissions(roles, personnel_permissions)
     seed_sector_role_permissions(roles, sector_permissions)
     seed_order_role_permissions(roles, order_permissions)
+    seed_authorization_role_permissions(roles, authorization_permissions)
     seed_sectors()
     seed_personnel_types()
     seed_menu_types()

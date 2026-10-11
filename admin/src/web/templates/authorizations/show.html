@@ -1,0 +1,291 @@
+{% extends "layout.html" %}
+
+{% block title %}Pedido #{{ order.order_id }} — Autorización{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Encabezado con navegación y estado -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <div class="d-flex align-items-center gap-2">
+                <a href="{{ url_for('authorizations.index') }}" class="btn btn-sm btn-outline-secondary">
+                    &larr; Volver al listado
+                </a>
+                <h1 class="h3 mb-0">Revisión de Pedido #{{ order.order_id }}</h1>
+                {% if order.status == 'Confirmado' %}
+                    <span class="badge bg-secondary">Pendiente</span>
+                {% elif order.status == 'En Revisión' %}
+                    <span class="badge bg-warning text-dark">En Revisión</span>
+                {% elif order.status == 'Autorizado' %}
+                    <span class="badge bg-success">Autorizado</span>
+                {% elif order.status == 'Rechazado' %}
+                    <span class="badge bg-danger">Rechazado</span>
+                {% endif %}
+            </div>
+            <p class="text-muted small mb-0 mt-2">
+                <strong>Sector:</strong> {{ order.sector_name }} &bull;
+                <strong>Jefe de Servicio:</strong> {{ order.service_chief.name or 'N/A' }} &bull;
+                <strong>Fecha de Carga:</strong> {{ order.load_date }}
+            </p>
+        </div>
+
+        {% if order.status in ['Confirmado', 'En Revisión'] and 'authorization_reject' in session.get('permissions', []) %}
+        <div>
+            <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalRejectOrder">
+                Rechazar Pedido Completo
+            </button>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Alertas contextuales de estado de Bootstrap -->
+    {% if order.status == 'Confirmado' %}
+    <div class="alert alert-info d-flex align-items-center shadow-sm mb-4" role="alert">
+        <div>
+            <strong>Pedido pendiente de autorización:</strong> Las viandas aún no han sido procesadas por el Servicio de Alimentación. Puede autorizar o rechazar solicitudes de forma nominada a continuación.
+        </div>
+    </div>
+    {% elif order.status == 'En Revisión' %}
+    <div class="alert alert-warning d-flex align-items-center shadow-sm mb-4" role="alert">
+        <div>
+            <strong>Pedido en revisión:</strong> Se han registrado decisiones parciales sobre este pedido (quedan {{ order.totals.total_pending }} viandas pendientes). Complete la revisión para finalizarlo.
+        </div>
+    </div>
+    {% elif order.status == 'Autorizado' %}
+    <div class="alert alert-success d-flex align-items-center shadow-sm mb-4" role="alert">
+        <div>
+            <strong>Pedido autorizado:</strong> Este pedido ha sido procesado completamente y las cantidades autorizadas están disponibles para retiro en el Sector Comedor.
+        </div>
+    </div>
+    {% elif order.status == 'Rechazado' %}
+    <div class="alert alert-danger d-flex align-items-center shadow-sm mb-4" role="alert">
+        <div>
+            <strong>Pedido rechazado:</strong> Este pedido fue rechazado en su totalidad. Ninguna de sus comidas está habilitada para entrega.
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Tarjetas de Totales: Solicitado vs Autorizado (Bootstrap Cards) -->
+    <div class="row g-3 mb-4">
+        <!-- Totales Solicitados -->
+        <div class="col-md-6">
+            <div class="card shadow-sm border h-100">
+                <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold small text-uppercase text-secondary">Totales Solicitados</span>
+                    <span class="badge bg-secondary fs-6">{{ order.totals.total_requested }}</span>
+                </div>
+                <div class="card-body p-3">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <span class="text-muted small d-block mb-1">Por Condición:</span>
+                            <span class="badge bg-secondary me-1">Regulares: {{ order.totals.requested.regular }}</span>
+                            <span class="badge bg-warning text-dark">Excepciones: {{ order.totals.requested.exception }}</span>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted small d-block mb-1">Por Comida:</span>
+                            {% for meal, count in order.totals.requested.by_meal.items() %}
+                                <span class="badge bg-secondary me-1">{{ meal }}: {{ count }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-muted small d-block mb-1">Por Tipo de Menú:</span>
+                        {% for menu, count in order.totals.requested.by_menu.items() %}
+                            <span class="badge bg-secondary me-1">{{ menu }}: {{ count }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Totales Autorizados -->
+        <div class="col-md-6">
+            <div class="card shadow-sm border h-100">
+                <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold small text-uppercase text-secondary">Totales Autorizados</span>
+                    <span class="badge bg-success fs-6">{{ order.totals.total_authorized }}</span>
+                </div>
+                <div class="card-body p-3">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <span class="text-muted small d-block mb-1">Por Condición:</span>
+                            <span class="badge bg-success me-1">Regulares: {{ order.totals.authorized.regular }}</span>
+                            <span class="badge bg-warning text-dark">Excepciones: {{ order.totals.authorized.exception }}</span>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted small d-block mb-1">Por Comida:</span>
+                            {% for meal, count in order.totals.authorized.by_meal.items() %}
+                                <span class="badge bg-secondary me-1">{{ meal }}: {{ count }}</span>
+                            {% else %}
+                                <span class="text-muted small">0 autorizadas</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-muted small d-block mb-1">Por Tipo de Menú:</span>
+                        {% for menu, count in order.totals.authorized.by_menu.items() %}
+                            <span class="badge bg-secondary me-1">{{ menu }}: {{ count }}</span>
+                        {% else %}
+                            <span class="text-muted small">0 autorizadas</span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Formulario de Autorización Nominada (Bootstrap Card + Table) -->
+    <div class="card shadow-sm border mb-4">
+        <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h5 class="card-title mb-0">Solicitudes Nominadas del Pedido</h5>
+                <small class="text-muted">Resolución independiente por persona y tipo de comida.</small>
+            </div>
+            {% if order.status in ['Confirmado', 'En Revisión'] and 'authorization_update' in session.get('permissions', []) %}
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-success" id="btn-authorize-all">
+                    Marcar todas Autorizadas
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" id="btn-reject-all">
+                    Marcar todas Rechazadas
+                </button>
+            </div>
+            {% endif %}
+        </div>
+
+        <form method="post" action="{{ url_for('authorizations.authorize', order_id=order.order_id) }}">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-3">Persona (Comensal)</th>
+                            <th>DNI</th>
+                            <th>Fecha</th>
+                            <th>Comida</th>
+                            <th>Menú</th>
+                            <th>Condición</th>
+                            <th>Estado Actual</th>
+                            {% if order.status in ['Confirmado', 'En Revisión'] and 'authorization_update' in session.get('permissions', []) %}
+                            <th class="text-center pe-3" style="min-width: 200px;">Decisión</th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in order.requests %}
+                        <tr>
+                            <td class="ps-3 fw-semibold">
+                                {{ r.personnel.last_name }}, {{ r.personnel.first_name }}
+                            </td>
+                            <td>{{ r.personnel.dni }}</td>
+                            <td>{{ r.meal_date }}</td>
+                            <td><span class="fw-medium">{{ r.meal_type }}</span></td>
+                            <td><span class="badge bg-secondary">{{ r.menu_type }}</span></td>
+                            <td>
+                                {% if r.condition == 'Regular' %}
+                                    <span class="badge bg-secondary">Regular</span>
+                                {% else %}
+                                    <span class="badge bg-warning text-dark">Excepción</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if r.authorization %}
+                                    {% if r.authorization.status == 'Autorizada' %}
+                                        <span class="badge bg-success">Autorizada</span>
+                                    {% elif r.authorization.status == 'Rechazada' %}
+                                        <span class="badge bg-danger">Rechazada</span>
+                                    {% endif %}
+                                    {% if r.authorization.is_delivered %}
+                                        <span class="badge bg-info text-dark">Entregada</span>
+                                    {% endif %}
+                                    {% if r.authorization.status not in ['Autorizada', 'Rechazada'] %}
+                                        <span class="badge bg-secondary">{{ r.authorization.status }}</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="badge bg-secondary">Pendiente</span>
+                                {% endif %}
+                            </td>
+
+                            {% if order.status in ['Confirmado', 'En Revisión'] and 'authorization_update' in session.get('permissions', []) %}
+                            <td class="text-center pe-3">
+                                {% if r.authorization and r.authorization.is_delivered %}
+                                    <span class="badge bg-secondary">Entregada (Bloqueada)</span>
+                                {% else %}
+                                    <div class="btn-group btn-group-sm w-100" role="group">
+                                        <input type="radio" class="btn-check auth-radio-authorize" 
+                                               name="status_{{ r.request_detail_id }}" 
+                                               id="auth_{{ r.request_detail_id }}" 
+                                               value="Autorizada"
+                                               {% if r.authorization and r.authorization.status == 'Autorizada' %}checked{% endif %}>
+                                        <label class="btn btn-outline-success" for="auth_{{ r.request_detail_id }}">Autorizar</label>
+
+                                        <input type="radio" class="btn-check auth-radio-reject" 
+                                               name="status_{{ r.request_detail_id }}" 
+                                               id="rej_{{ r.request_detail_id }}" 
+                                               value="Rechazada"
+                                               {% if r.authorization and r.authorization.status == 'Rechazada' %}checked{% endif %}>
+                                        <label class="btn btn-outline-danger" for="rej_{{ r.request_detail_id }}">Rechazar</label>
+                                    </div>
+                                {% endif %}
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if order.status in ['Confirmado', 'En Revisión'] and 'authorization_update' in session.get('permissions', []) %}
+            <div class="card-footer p-3 d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary px-4">
+                    Guardar Decisiones de Autorización
+                </button>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Modal Bootstrap para Rechazar Pedido Completo -->
+<div class="modal fade" id="modalRejectOrder" tabindex="-1" aria-labelledby="modalRejectOrderLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" action="{{ url_for('authorizations.reject', order_id=order.order_id) }}" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-danger" id="modalRejectOrderLabel">Confirmar Rechazo del Pedido</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning mb-3" role="alert">
+                    Esta acción rechazará todas las solicitudes pendientes de este pedido. No se podrán entregar comidas correspondientes a este pedido.
+                </div>
+                <div class="mb-3">
+                    <label for="rejectReason" class="form-label small fw-semibold">Motivo del rechazo (opcional):</label>
+                    <textarea class="form-control form-control-sm" id="rejectReason" name="reason" rows="3" placeholder="Ej: Período festivo o sin insumos disponibles"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-sm btn-danger">Rechazar Pedido Completo</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const btnAuthAll = document.getElementById("btn-authorize-all");
+    const btnRejAll = document.getElementById("btn-reject-all");
+
+    if (btnAuthAll) {
+        btnAuthAll.addEventListener("click", function() {
+            document.querySelectorAll(".auth-radio-authorize").forEach(el => el.checked = true);
+        });
+    }
+
+    if (btnRejAll) {
+        btnRejAll.addEventListener("click", function() {
+            document.querySelectorAll(".auth-radio-reject").forEach(el => el.checked = true);
+        });
+    }
+});
+</script>
+{% endblock %}

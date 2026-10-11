@@ -51,6 +51,8 @@ def create_app(env="development", static_folder="../../static"):
     from .controllers.users_controller import users_bp
     from .controllers.sectors_controller import sectors_bp
     from .controllers.orders_controller import orders_bp
+    from .controllers.authorization_controller import authorization_api_bp
+    from .controllers.authorization_web_controller import authorizations_web_bp
     from .helpers.auth import login_required
 
     app.register_blueprint(auth_bp)
@@ -59,6 +61,8 @@ def create_app(env="development", static_folder="../../static"):
     app.register_blueprint(sectors_bp)
     app.register_blueprint(orders_bp)
     app.register_blueprint(request_api_bp)
+    app.register_blueprint(authorization_api_bp)
+    app.register_blueprint(authorizations_web_bp)
 
     @app.route("/")
     @login_required
