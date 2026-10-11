@@ -11,13 +11,6 @@
             <span class="text-muted">Información general y viandas asignadas al personal</span>
         </div>
         <div class="d-flex align-items-center gap-2">
-            {% if 'order_new' in session.get('permissions', []) %}
-                <a href="{{ url_for('orders.new', sector_id=sector.id) }}" class="btn btn-primary d-inline-flex align-items-center gap-1 shadow-sm">
-                    <i class="bi bi-cart-plus-fill"></i>
-                    <span>Crear Pedido</span>
-                </a>
-            {% endif %}
-
             {% if 'sector_update' in session.get('permissions', []) %}
                 <a href="{{ url_for('sectors.edit', sector_id=sector.id) }}" class="btn btn-outline-primary d-inline-flex align-items-center gap-1">
                     <i class="bi bi-pencil-square"></i>
@@ -312,11 +305,6 @@
                         {% if selected_date != today %}
                             <a href="{{ url_for('sectors.show', sector_id=sector.id) }}" class="btn btn-outline-primary btn-sm">
                                 <i class="bi bi-calendar-check me-1"></i>Ir a Hoy
-                            </a>
-                        {% endif %}
-                        {% if 'order_new' in session.get('permissions', []) %}
-                            <a href="{{ url_for('orders.new', sector_id=sector.id) }}" class="btn btn-primary btn-sm">
-                                <i class="bi bi-cart-plus-fill me-1"></i>Crear Pedido para este Sector
                             </a>
                         {% endif %}
                     </div>

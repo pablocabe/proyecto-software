@@ -102,11 +102,6 @@
                                     <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
                                 </form>
                             {% endif %}
-                            {% if sector.is_active and 'order_new' in session.get('permissions', []) %}
-                                <a href="{{ url_for('orders.new', sector_id=sector.id) }}" class="btn btn-sm btn-primary shadow-sm" title="Crear Pedido de Viandas">
-                                    <i class="bi bi-cart-plus me-1"></i>Crear Pedido
-                                </a>
-                            {% endif %}
                         </div>
                     </td>
                 </tr>

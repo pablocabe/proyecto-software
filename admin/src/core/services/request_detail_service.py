@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date
 from sqlalchemy import and_, tuple_
 from sqlalchemy.exc import IntegrityError
 
@@ -7,6 +7,7 @@ from core.models.request_detail import RequestDetail
 from core.services.personnel_service import PersonnelService
 from core.repositories.request_detail_repository import RequestDetailRepository
 from core.constants.personnel_types import PERSONNEL_TYPE_PERSONAL_FIJO
+from core.utils.dates import generate_date_range
 
 
 class RequestDetailService:
@@ -68,9 +69,8 @@ class RequestDetailService:
             if p.personnel_type.name == PERSONNEL_TYPE_PERSONAL_FIJO and p.sector_id != sector_id:
                 raise ValueError(f"No se puede solicitar comida para Personal Fijo de otro sector (Persona ID: {p.id}).")
 
-        # Paso 4: Generar el rango de fechas entre inicio y fin
-        delta = end_date - start_date
-        fechas = [start_date + timedelta(days=i) for i in range(delta.days + 1)]
+        # Paso 4: Generar el rango de fechas entre inicio y fin usando helper de fechas
+        fechas = generate_date_range(start_date, end_date)
 
         # Paso 5: Consultar solicitudes preexistentes para omitir duplicados
         existing_keys = set()

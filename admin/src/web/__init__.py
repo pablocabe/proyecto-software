@@ -8,7 +8,7 @@ from .handlers.error import not_found, unauthorized, forbidden, internal_server_
 from .helpers.jinja_filters import register_filters
 from .config import config
 from core import database
-from web.controllers.request_controller import request_api_bp
+from web.api import request_api_bp, orders_api_bp
 
 # env es para definir si el entorno es de desarrollo, testing o producción
 # static_folder es para definir la carpeta de archivos estáticos
@@ -50,7 +50,6 @@ def create_app(env="development", static_folder="../../static"):
     from .controllers.personnel_controller import personnel_bp
     from .controllers.users_controller import users_bp
     from .controllers.sectors_controller import sectors_bp
-    from .controllers.orders_controller import orders_bp
     from .controllers.settings_controller import settings_bp
     from .helpers.auth import login_required
 
@@ -58,9 +57,9 @@ def create_app(env="development", static_folder="../../static"):
     app.register_blueprint(users_bp)
     app.register_blueprint(personnel_bp)
     app.register_blueprint(sectors_bp)
-    app.register_blueprint(orders_bp)
     app.register_blueprint(settings_bp)
     app.register_blueprint(request_api_bp)
+    app.register_blueprint(orders_api_bp)
 
     @app.before_request
     def enforce_maintenance():
