@@ -1,0 +1,497 @@
+from datetime import datetime, timezone, date
+from typing import Any
+
+from core.models.authorization import Authorization
+from core.models.order import Order
+from core.models.request_detail import RequestDetail
+from core.repositories.authorization_repository import AuthorizationRepository
+from core.repositories.order_repository import OrderRepository
+from core.services.order_service import OrderService
+from core.services.user_service import UserService
+from core.services.role_service import RoleService
+from core.constants.roles import ROLE_ADMINISTRADOR, ROLE_SERVICIO_ALIMENTACION
+from core.constants.authorizations import (
+    AUTHORIZATION_STATUS_AUTORIZADA,
+    AUTHORIZATION_STATUS_RECHAZADA,
+    AUTHORIZATION_STATUSES,
+    ORDER_STATUS_CONFIRMADO,
+    ORDER_STATUS_EN_REVISION,
+    ORDER_STATUS_AUTORIZADO,
+    ORDER_STATUS_RECHAZADO,
+)
+from core.validators.authorization_validator import AuthorizationItemDTO
+
+
+class AuthorizationValidationError(Exception):
+    """Errores de validación de negocio / datos inválidos (HTTP 400)."""
+
+    def __init__(self, errors: dict[str, str] | str) -> None:
+        self.errors = errors
+        super().__init__(str(errors))
+
+
+class AuthorizationNotFoundError(Exception):
+    """El recurso solicitado no fue encontrado (HTTP 404)."""
+
+    def __init__(self, message: str = "Recurso no encontrado.") -> None:
+        self.message = message
+        super().__init__(message)
+
+
+class AuthorizationConflictError(Exception):
+    """Conflicto con el estado actual del pedido o de la autorización (HTTP 409)."""
+
+    def __init__(self, message: str) -> None:
+        self.message = message
+        super().__init__(message)
+
+
+class AuthorizationForbiddenError(Exception):
+    """El usuario no posee permisos suficientes para esta operación (HTTP 403)."""
+
+    def __init__(self, message: str = "No posee permisos para esta operación.") -> None:
+        self.message = message
+        super().__init__(message)
+
+
+class AuthorizationService:
+    """Servicio de dominio para la gestión y resolución de Autorizaciones de pedidos.
+
+    Cumple estrictamente con las reglas de negocio del Enunciado §9 y DOMAIN.md:
+    - Las cantidades autorizadas se calculan a partir de solicitudes nominadas.
+    - No sobrescribe la información del pedido original.
+    - Mantiene diferenciadas las cantidades pedidas y autorizadas.
+    - Cada comida y persona se autoriza de forma independiente.
+    """
+
+    @staticmethod
+    def _validate_authorizer(authorizer_id: int) -> None:
+        """Valida que el usuario exista, esté activo y posea rol autorizado."""
+        user = UserService.find_by_id(authorizer_id)
+        if not user or not user.is_active:
+            raise AuthorizationForbiddenError("El usuario autorizador no existe o se encuentra inactivo.")
+
+        role = RoleService.get(user.role_id)
+        if not role or role.name not in (ROLE_SERVICIO_ALIMENTACION, ROLE_ADMINISTRADOR):
+            raise AuthorizationForbiddenError("Solo usuarios del Servicio de Alimentación pueden autorizar pedidos.")
+
+    @staticmethod
+    def calculate_order_totals(order: Order) -> dict[str, Any]:
+        """Calcula de forma atómica los totales pedidos, autorizados y pendientes.
+
+        Mantiene la condición Regular / Excepción y discrimina por comida y menú.
+        """
+        requested_by_meal: dict[str, int] = {}
+        requested_by_menu: dict[str, int] = {}
+        requested_regular = 0
+        requested_exception = 0
+
+        authorized_by_meal: dict[str, int] = {}
+        authorized_by_menu: dict[str, int] = {}
+        authorized_regular = 0
+        authorized_exception = 0
+
+        total_rejected = 0
+        total_pending = 0
+
+        for req in order.requests:
+            meal_name = req.meal_type.type if req.meal_type else str(req.meal_type_id)
+            menu_name = req.menu_type.name if req.menu_type else str(req.menu_type_id)
+
+            # Acumulación de solicitados
+            requested_by_meal[meal_name] = requested_by_meal.get(meal_name, 0) + 1
+            requested_by_menu[menu_name] = requested_by_menu.get(menu_name, 0) + 1
+            if req.condition == "Regular":
+                requested_regular += 1
+            else:
+                requested_exception += 1
+
+            # Acumulación de autorizados / rechazados / pendientes
+            auth = req.authorization
+            if auth is not None:
+                if auth.status == AUTHORIZATION_STATUS_AUTORIZADA:
+                    authorized_by_meal[meal_name] = authorized_by_meal.get(meal_name, 0) + 1
+                    authorized_by_menu[menu_name] = authorized_by_menu.get(menu_name, 0) + 1
+                    if req.condition == "Regular":
+                        authorized_regular += 1
+                    else:
+                        authorized_exception += 1
+                elif auth.status == AUTHORIZATION_STATUS_RECHAZADA:
+                    total_rejected += 1
+            else:
+                total_pending += 1
+
+        total_requested = len(order.requests)
+        total_authorized = sum(authorized_by_meal.values())
+        status = OrderService.get_order_status(order)
+
+        return {
+            "status": status,
+            "total_requested": total_requested,
+            "total_authorized": total_authorized,
+            "total_rejected": total_rejected,
+            "total_pending": total_pending,
+            "requested": {
+                "by_meal": requested_by_meal,
+                "by_menu": requested_by_menu,
+                "regular": requested_regular,
+                "exception": requested_exception,
+            },
+            "authorized": {
+                "by_meal": authorized_by_meal,
+                "by_menu": authorized_by_menu,
+                "regular": authorized_regular,
+                "exception": authorized_exception,
+            },
+        }
+
+    @staticmethod
+    def get_order_authorization_detail(order_id: int) -> dict[str, Any]:
+        """Obtiene el detalle completo de un pedido para su autorización (GET /api/authorizations/{request_id}).
+
+        Retorna cantidades pedidas y autorizadas por separado, y la lista nominada de viandas.
+        """
+        order = OrderRepository.get_with_full_details(order_id)
+        if not order:
+            raise AuthorizationNotFoundError(f"El pedido con ID {order_id} no existe.")
+
+        totals = AuthorizationService.calculate_order_totals(order)
+
+        # Mapeo nominado de viandas
+        nominated_requests: list[dict[str, Any]] = []
+        for req in order.requests:
+            auth = req.authorization
+            nominated_requests.append({
+                "request_detail_id": req.id,
+                "meal_date": req.meal_date.isoformat(),
+                "meal_type_id": req.meal_type_id,
+                "meal_type": req.meal_type.type if req.meal_type else None,
+                "menu_type_id": req.menu_type_id,
+                "menu_type": req.menu_type.name if req.menu_type else None,
+                "condition": req.condition,
+                "personnel": {
+                    "id": req.personnel.id if req.personnel else req.personnel_id,
+                    "dni": req.personnel.dni if req.personnel else None,
+                    "first_name": req.personnel.first_name if req.personnel else None,
+                    "last_name": req.personnel.last_name if req.personnel else None,
+                },
+                "authorization": {
+                    "id": auth.id if auth else None,
+                    "status": auth.status if auth else None,
+                    "processed_at": auth.processed_at.isoformat() if auth and auth.processed_at else None,
+                    "authorizer_id": auth.authorizer_id if auth else None,
+                    "is_delivered": (auth.delivery is not None) if auth else False,
+                } if auth else None,
+            })
+
+        return {
+            "order_id": order.id,
+            "sector_id": order.sector_id,
+            "sector_name": order.sector.name if order.sector else None,
+            "load_date": order.load_date.isoformat(),
+            "service_chief": {
+                "id": order.service_chief.id if order.service_chief else order.service_chief_id,
+                "name": f"{order.service_chief.first_name} {order.service_chief.last_name}" if order.service_chief else None,
+            },
+            "status": totals["status"],
+            "totals": totals,
+            "requests": nominated_requests,
+        }
+
+    @staticmethod
+    def authorize_order(
+        order_id: int,
+        authorizer_id: int,
+        items: list[AuthorizationItemDTO | dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Autoriza o desautoriza de manera nominada las solicitudes de un pedido (PUT /api/authorizations/{request_id}).
+
+        Reglas de negocio:
+        - 404 si el pedido no existe.
+        - 409 si el pedido ya está 100% finalizado (Autorizado o Rechazado).
+        - 400 si se intenta autorizar una solicitud que no pertenece al pedido.
+        - 409 si una solicitud ya tiene entrega física registrada.
+        - Mantiene trazabilidad nominada registrando autorizador y marca temporal UTC.
+        """
+        AuthorizationService._validate_authorizer(authorizer_id)
+
+        order = OrderRepository.get_with_full_details(order_id)
+        if not order:
+            raise AuthorizationNotFoundError(f"El pedido con ID {order_id} no existe.")
+
+        current_status = OrderService.get_order_status(order)
+        if current_status in (ORDER_STATUS_AUTORIZADO, ORDER_STATUS_RECHAZADO):
+            raise AuthorizationConflictError(
+                f"No se puede modificar un pedido que ya se encuentra en estado '{current_status}'."
+            )
+
+        if not items:
+            raise AuthorizationValidationError({"items": "Debe enviar al menos una solicitud para autorizar."})
+
+        # Mapeo de solicitudes legítimas del pedido
+        order_requests_map: dict[int, RequestDetail] = {req.id: req for req in order.requests}
+
+        now_utc = datetime.now(timezone.utc)
+        authorizations_to_save: list[Authorization] = []
+
+        for item in items:
+            req_id = item.request_detail_id if isinstance(item, AuthorizationItemDTO) else item.get("request_detail_id")
+            status = item.status if isinstance(item, AuthorizationItemDTO) else item.get("status")
+
+            if not req_id or req_id not in order_requests_map:
+                raise AuthorizationValidationError(
+                    {"request_detail_id": f"La solicitud {req_id} no pertenece al pedido ID {order_id}."}
+                )
+
+            if status not in AUTHORIZATION_STATUSES:
+                raise AuthorizationValidationError(
+                    {"status": f"Estado de autorización inválido '{status}'. Valores permitidos: {', '.join(AUTHORIZATION_STATUSES)}."}
+                )
+
+            req = order_requests_map[req_id]
+            existing_auth = req.authorization
+
+            # Invariante: no modificar comidas que ya fueron entregadas
+            if existing_auth and existing_auth.delivery is not None:
+                raise AuthorizationConflictError(
+                    f"La solicitud ID {req_id} ya fue entregada en el comedor y no puede modificarse."
+                )
+
+            if existing_auth:
+                existing_auth.status = status
+                existing_auth.processed_at = now_utc
+                existing_auth.authorizer_id = authorizer_id
+                authorizations_to_save.append(existing_auth)
+            else:
+                new_auth = Authorization(
+                    request_detail_id=req_id,
+                    status=status,
+                    processed_at=now_utc,
+                    authorizer_id=authorizer_id,
+                )
+                authorizations_to_save.append(new_auth)
+
+        try:
+            AuthorizationRepository.save_all_with_flush(authorizations_to_save)
+            AuthorizationRepository.commit()
+        except Exception:
+            AuthorizationRepository.rollback()
+            raise
+
+        # Recalcular totales con el estado actualizado
+        updated_order = OrderRepository.get_with_full_details(order_id)
+        totals = AuthorizationService.calculate_order_totals(updated_order or order)
+
+        return {
+            "message": "Pedido actualizado exitosamente con las autorizaciones indicadas.",
+            "order_id": order.id,
+            "status": totals["status"],
+            "totals": totals,
+        }
+
+    @staticmethod
+    def reject_order(
+        order_id: int,
+        authorizer_id: int,
+        reason: str | None = None,
+    ) -> dict[str, Any]:
+        """Rechaza completamente un pedido (POST /api/authorizations/{request_id}/reject).
+
+        Reglas de negocio:
+        - 404 si el pedido no existe.
+        - 409 si el pedido ya estaba previamente autorizado o tiene entregas físicas.
+        - Marca todas las solicitudes del pedido como 'Rechazada'.
+        """
+        AuthorizationService._validate_authorizer(authorizer_id)
+
+        order = OrderRepository.get_with_full_details(order_id)
+        if not order:
+            raise AuthorizationNotFoundError(f"El pedido con ID {order_id} no existe.")
+
+        current_status = OrderService.get_order_status(order)
+        if current_status == ORDER_STATUS_AUTORIZADO:
+            raise AuthorizationConflictError("No se puede rechazar un pedido que ya fue autorizado previamente.")
+
+        # Verificar si alguna solicitud ya tiene entrega
+        for req in order.requests:
+            if req.authorization and req.authorization.delivery is not None:
+                raise AuthorizationConflictError("No se puede rechazar un pedido con comidas ya entregadas.")
+
+        now_utc = datetime.now(timezone.utc)
+        authorizations_to_save: list[Authorization] = []
+
+        for req in order.requests:
+            if req.authorization:
+                req.authorization.status = AUTHORIZATION_STATUS_RECHAZADA
+                req.authorization.processed_at = now_utc
+                req.authorization.authorizer_id = authorizer_id
+                authorizations_to_save.append(req.authorization)
+            else:
+                new_auth = Authorization(
+                    request_detail_id=req.id,
+                    status=AUTHORIZATION_STATUS_RECHAZADA,
+                    processed_at=now_utc,
+                    authorizer_id=authorizer_id,
+                )
+                authorizations_to_save.append(new_auth)
+
+        try:
+            AuthorizationRepository.save_all_with_flush(authorizations_to_save)
+            AuthorizationRepository.commit()
+        except Exception:
+            AuthorizationRepository.rollback()
+            raise
+
+        updated_order = OrderRepository.get_with_full_details(order_id)
+        totals = AuthorizationService.calculate_order_totals(updated_order or order)
+
+        return {
+            "message": "El pedido ha sido rechazado completamente.",
+            "order_id": order.id,
+            "status": ORDER_STATUS_RECHAZADO,
+            "reason": reason,
+            "totals": totals,
+        }
+
+    @staticmethod
+    def list_authorizations(
+        *,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        sector_id: int | None = None,
+        meal_type_id: int | None = None,
+        menu_type_id: int | None = None,
+        status: str | None = None,
+        page: int = 1,
+        per_page: int = 25,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Lista pedidos para el Servicio de Alimentación (GET /api/authorizations).
+
+        Permite filtrar por rango de fechas, sector, tipo de comida, tipo de menú y estado.
+        Devuelve información paginada con cantidades pedidas y autorizadas diferenciadas.
+        """
+        # Obtenemos pedidos mediante OrderService
+        orders = OrderService.list_orders(sector_id=sector_id)
+
+        # Filtros en memoria para consistencia con OrderService.get_order_status
+        filtered_orders: list[Order] = []
+        for o in orders:
+            # 1. Filtro por estado calculado
+            order_status = OrderService.get_order_status(o)
+            if status:
+                st_clean = status.strip().lower()
+                # Compatibilidad: 'confirmado' equivale a pendiente
+                if st_clean == "pendiente" and order_status.lower() != "confirmado":
+                    continue
+                elif st_clean != "pendiente" and order_status.lower() != st_clean:
+                    continue
+
+            # 2. Filtro por rango de fechas
+            order_requests = o.requests
+            if start_date is not None:
+                order_requests = [r for r in order_requests if r.meal_date >= start_date]
+            if end_date is not None:
+                order_requests = [r for r in order_requests if r.meal_date <= end_date]
+
+            # 3. Filtro por tipo de comida
+            if meal_type_id is not None:
+                order_requests = [r for r in order_requests if r.meal_type_id == meal_type_id]
+
+            # 4. Filtro por tipo de menú
+            if menu_type_id is not None:
+                order_requests = [r for r in order_requests if r.menu_type_id == menu_type_id]
+
+            # Si el pedido no tiene viandas que cumplan los filtros de fecha/comida/menú, se excluye
+            if not order_requests and o.requests:
+                continue
+
+            filtered_orders.append(o)
+
+        total_count = len(filtered_orders)
+
+        # Paginación
+        start_idx = (page - 1) * per_page
+        end_idx = start_idx + per_page
+        paginated = filtered_orders[start_idx:end_idx]
+
+        results: list[dict[str, Any]] = []
+        for o in paginated:
+            totals = AuthorizationService.calculate_order_totals(o)
+            results.append({
+                "id": o.id,
+                "sector_id": o.sector_id,
+                "sector_name": o.sector.name if o.sector else None,
+                "load_date": o.load_date.isoformat(),
+                "status": totals["status"],
+                "total_requested": totals["total_requested"],
+                "total_authorized": totals["total_authorized"],
+                "requested_by_meal": totals["requested"]["by_meal"],
+                "authorized_by_meal": totals["authorized"]["by_meal"],
+                "requested_by_menu": totals["requested"]["by_menu"],
+                "authorized_by_menu": totals["authorized"]["by_menu"],
+                "regular_count": totals["requested"]["regular"],
+                "exception_count": totals["requested"]["exception"],
+            })
+
+        return results, total_count
+
+    @staticmethod
+    def get_authorized_meals(
+        *,
+        specific_date: date | None = None,
+        dni: str | None = None,
+        name: str | None = None,
+        sector_id: int | None = None,
+        meal_type_id: int | None = None,
+        person_id: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Consulta viandas autorizadas (GET /api/authorized-meals).
+
+        Utilizado por Sector Comedor para verificar autorización y estado de entrega.
+        """
+        meals = AuthorizationRepository.get_authorized_meals(
+            specific_date=specific_date,
+            dni=dni,
+            name=name,
+            sector_id=sector_id,
+            meal_type_id=meal_type_id,
+            person_id=person_id,
+        )
+
+        results: list[dict[str, Any]] = []
+        for req in meals:
+            auth = req.authorization
+            is_delivered = auth.delivery is not None if auth else False
+            results.append({
+                "request_detail_id": req.id,
+                "meal_date": req.meal_date.isoformat(),
+                "meal_type_id": req.meal_type_id,
+                "meal_type": req.meal_type.type if req.meal_type else None,
+                "menu_type_id": req.menu_type_id,
+                "menu_type": req.menu_type.name if req.menu_type else None,
+                "condition": req.condition,
+                "personnel": {
+                    "id": req.personnel.id,
+                    "dni": req.personnel.dni,
+                    "first_name": req.personnel.first_name,
+                    "last_name": req.personnel.last_name,
+                    "sector_id": req.personnel.sector_id,
+                },
+                "authorization_id": auth.id if auth else None,
+                "is_delivered": is_delivered,
+            })
+
+        return results
+
+    @staticmethod
+    def get_authorized_meals_for_person(
+        person_id: int,
+        meal_date: date | None = None,
+    ) -> list[dict[str, Any]]:
+        """Consulta viandas autorizadas para una persona específica (GET /api/authorized-meals/{person_id})."""
+        target_date = meal_date or date.today()
+        return AuthorizationService.get_authorized_meals(
+            person_id=person_id,
+            specific_date=target_date,
+        )
+

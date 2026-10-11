@@ -1,0 +1,23 @@
+"""Constantes para el módulo de autorizaciones de viandas (enunciado §9 y DOMAIN.md)."""
+
+AUTHORIZATION_STATUS_AUTORIZADA = "Autorizada"
+AUTHORIZATION_STATUS_RECHAZADA = "Rechazada"
+
+AUTHORIZATION_STATUSES = (
+    AUTHORIZATION_STATUS_AUTORIZADA,
+    AUTHORIZATION_STATUS_RECHAZADA,
+)
+
+# Estados consolidados calculados para un pedido (Order)
+ORDER_STATUS_CONFIRMADO = "Confirmado"
+ORDER_STATUS_EN_REVISION = "En Revisión"
+ORDER_STATUS_AUTORIZADO = "Autorizado"
+ORDER_STATUS_RECHAZADO = "Rechazado"
+
+ORDER_STATUSES = (
+    ORDER_STATUS_CONFIRMADO,
+    ORDER_STATUS_EN_REVISION,
+    ORDER_STATUS_AUTORIZADO,
+    ORDER_STATUS_RECHAZADO,
+)
+

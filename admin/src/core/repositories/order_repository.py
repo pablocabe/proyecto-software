@@ -7,6 +7,10 @@ from core.models.order import Order
 from core.models.request_detail import RequestDetail
 
 
+from core.models.authorization import Authorization
+from core.models.personnel import Personnel
+
+
 class OrderRepository:
     """
     Repositorio para la entidad Order (Pedido de un Jefe de Servicio).
@@ -34,6 +38,24 @@ class OrderRepository:
     def get_by_id(order_id: int) -> Order | None:
         """Recupera un pedido por su identificador primario."""
         return db.session.get(Order, order_id)
+
+    @staticmethod
+    def get_with_full_details(order_id: int) -> Order | None:
+        """Recupera un pedido con todas sus relaciones cargadas para evitar N+1 queries."""
+        stmt = (
+            select(Order)
+            .where(Order.id == order_id)
+            .options(
+                selectinload(Order.sector),
+                selectinload(Order.service_chief),
+                selectinload(Order.requests).selectinload(RequestDetail.personnel),
+                selectinload(Order.requests).selectinload(RequestDetail.meal_type),
+                selectinload(Order.requests).selectinload(RequestDetail.menu_type),
+                selectinload(Order.requests).selectinload(RequestDetail.authorization).selectinload(Authorization.authorizer),
+                selectinload(Order.requests).selectinload(RequestDetail.authorization).selectinload(Authorization.delivery),
+            )
+        )
+        return db.session.scalar(stmt)
 
     @staticmethod
     def commit() -> None:
