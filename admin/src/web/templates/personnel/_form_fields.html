@@ -73,7 +73,7 @@
         {% endif %}
     </div>
 
-    <div class="col-md-6 sector-field-wrapper">
+    <div class="col-md-6 sector-field-wrapper" data-residente-type-id="{{ residente_type_id | default('') }}">
         <label class="form-label" for="{{ prefix }}_sector_id">
             Sector <span class="text-danger sector-required-star" aria-hidden="true">*</span>
         </label>
@@ -132,85 +132,69 @@
 </div>
 
 <script>
-    if (!window.personnelFormScriptLoaded) {
-        window.personnelFormScriptLoaded = true;
-        document.addEventListener("DOMContentLoaded", function () {
-            const residenteTypeId = {{ residente_type_id | tojson }};
+    (function () {
+        function bindPersonnelForm(form) {
+            const typeSelect = form.querySelector(".personnel-type-select");
+            const sectorField = form.querySelector(".sector-field-wrapper");
+            const sectorSelect = form.querySelector(".sector-select");
+            const sectorStar = form.querySelector(".sector-required-star");
+            const sectorHelp = form.querySelector(".sector-help-text");
 
-            function bindPersonnelForm(form) {
-                const typeSelect = form.querySelector('.personnel-type-select');
-                const sectorField = form.querySelector('.sector-field-wrapper');
-                const sectorSelect = form.querySelector('.sector-select');
-                const sectorStar = form.querySelector('.sector-required-star');
-                const sectorHelp = form.querySelector('.sector-help-text');
+            // El id del tipo Residente se pasa como data-attribute en el HTML (sin Jinja en JS)
+            const residenteTypeId = sectorField ? sectorField.dataset.residenteTypeId : "";
 
-                function syncSector() {
-                    if (!typeSelect || !sectorSelect) return;
-                    const isResidente = residenteTypeId && typeSelect.value === String(residenteTypeId);
-                    if (isResidente) {
-                        // Residente: sector opcional — habilitado pero no requerido
-                        sectorSelect.required = false;
-                        sectorSelect.disabled = false;
-                        sectorSelect.classList.remove("is-invalid");
-                        if (sectorStar) sectorStar.style.display = "none";
-                        if (sectorHelp) sectorHelp.textContent = "Opcional. Los residentes pueden rotar entre sectores.";
-                        if (sectorField) sectorField.style.opacity = "1";
-                    } else if (typeSelect.value) {
-                        // Personal Fijo u otro tipo: sector obligatorio
-                        sectorSelect.disabled = false;
-                        sectorSelect.required = true;
-                        if (sectorStar) sectorStar.style.display = "inline";
-                        if (sectorHelp) sectorHelp.textContent = "Obligatorio para Personal Fijo.";
-                        if (sectorField) sectorField.style.opacity = "1";
-                    } else {
-                        // Sin tipo elegido aún
-                        sectorSelect.disabled = false;
-                        sectorSelect.required = false;
-                        if (sectorStar) sectorStar.style.display = "none";
-                        if (sectorField) sectorField.style.opacity = "1";
-                    }
+            function syncSector() {
+                if (!typeSelect || !sectorSelect) return;
+                const isResidente = residenteTypeId && typeSelect.value === residenteTypeId;
+                if (isResidente) {
+                    sectorSelect.required = false;
+                    sectorSelect.disabled = false;
+                    sectorSelect.classList.remove("is-invalid");
+                    if (sectorStar) sectorStar.style.display = "none";
+                    if (sectorHelp) sectorHelp.textContent = "Opcional. Los residentes pueden rotar entre sectores.";
+                    if (sectorField) sectorField.style.opacity = "1";
+                } else if (typeSelect.value) {
+                    sectorSelect.disabled = false;
+                    sectorSelect.required = true;
+                    if (sectorStar) sectorStar.style.display = "inline";
+                    if (sectorHelp) sectorHelp.textContent = "Obligatorio para Personal Fijo.";
+                    if (sectorField) sectorField.style.opacity = "1";
+                } else {
+                    sectorSelect.disabled = false;
+                    sectorSelect.required = false;
+                    if (sectorStar) sectorStar.style.display = "none";
+                    if (sectorField) sectorField.style.opacity = "1";
                 }
-
-                if (typeSelect) {
-                    typeSelect.addEventListener("change", syncSector);
-                    syncSector();
-                }
-
-                form.addEventListener("submit", function (event) {
-                    syncSector();
-                    if (!form.checkValidity()) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        form.classList.add("was-validated");
-                        const firstInvalid = form.querySelector(":invalid");
-                        if (firstInvalid) firstInvalid.focus();
-                    }
-                }, false);
             }
 
-            document.querySelectorAll("form").forEach(form => {
-                if (form.querySelector(".personnel-type-select")) {
+            if (typeSelect) {
+                typeSelect.addEventListener("change", syncSector);
+                syncSector();
+            }
+
+            form.addEventListener("submit", function (event) {
+                syncSector();
+                if (!form.checkValidity()) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    form.classList.add("was-validated");
+                    const firstInvalid = form.querySelector(":invalid");
+                    if (firstInvalid) firstInvalid.focus();
+                }
+            }, false);
+        }
+
+        function bindAllPersonnelForms(root) {
+            root.querySelectorAll("form").forEach(function (form) {
+                if (form.querySelector(".personnel-type-select") && !form.dataset.personnelBound) {
+                    form.dataset.personnelBound = "true";
                     bindPersonnelForm(form);
                 }
             });
-            
-            // Re-bind forms if they are added dynamically (e.g. modals opening)
-            const observer = new MutationObserver(mutations => {
-                mutations.forEach(mutation => {
-                    mutation.addedNodes.forEach(node => {
-                        if (node.nodeType === 1 && node.matches && node.matches('div.modal')) {
-                            const forms = node.querySelectorAll('form');
-                            forms.forEach(form => {
-                                if (form.querySelector(".personnel-type-select") && !form.hasAttribute('data-bound')) {
-                                    form.setAttribute('data-bound', 'true');
-                                    bindPersonnelForm(form);
-                                }
-                            });
-                        }
-                    });
-                });
-            });
-            observer.observe(document.body, { childList: true, subtree: true });
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            bindAllPersonnelForms(document);
         });
-    }
+    }());
 </script>
