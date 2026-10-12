@@ -7,6 +7,7 @@ Credenciales del admin bootstrap (solo al crear, no al re-ejecutar):
   Si no están, se usan defaults locales de desarrollo.
 """
 
+from datetime import date
 import os
 
 from sqlalchemy import select
@@ -19,19 +20,21 @@ from core.constants.roles import (
     ROLE_NAMES,
     ROLE_SECTOR_COMEDOR,
     ROLE_SERVICIO_ALIMENTACION,
-    ROLE_SECTOR_COMEDOR,
 )
 from core.database import db
 from core.models.menu_type import MenuType
+from core.models.order import Order
 from core.models.permission import Permission
+from core.models.personnel import Personnel
 from core.models.personnel_type import PersonnelType
 from core.models.meal_type import MealType
+from core.models.request_detail import RequestDetail
 from core.models.role import Role
 from core.models.role_permission import RolePermission
 from core.models.sector import Sector
 from core.models.system_setting import SystemSetting
 from core.models.user import User
-from core.models.personnel import Personnel
+from core.services.personnel_service import PersonnelService
 from core.utils.hashing import hash_password
 
 # Defaults del enunciado §8 (ajustes) / tope de paginación §3.
@@ -537,13 +540,11 @@ def seed_test_data(roles: dict[str, Role]) -> None:
         db.session.flush()
 
         # Crear la entidad Personnel para que pueda pedir comida para sí mismo
-        from core.services.personnel_service import PersonnelService
         PersonnelService.sync_user_as_personnel(jefe)
 
         print(f"  + jefe: {jefe_email}")
     else:
         # Asegurarnos de que tenga su entidad Personnel vinculada incluso si ya existía
-        from core.services.personnel_service import PersonnelService
         PersonnelService.sync_user_as_personnel(existing_jefe)
 
     # 4. Obtener tipos de menú y personal
@@ -583,10 +584,7 @@ def seed_test_data(roles: dict[str, Role]) -> None:
     # 5. Crear un pedido de prueba pendiente para que esté disponible para autorizar
     jefe_user = db.session.scalar(select(User).filter_by(email=jefe_email))
     if jefe_user:
-        from datetime import date
         today = date.today()
-        from core.models.order import Order
-        from core.models.request_detail import RequestDetail
 
         existing_order = db.session.scalar(select(Order).filter_by(sector_id=sector.id, load_date=today))
         if existing_order is None:
