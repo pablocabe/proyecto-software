@@ -1,133 +1,98 @@
 from datetime import date
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, g, jsonify, request
 
-from core.database import db
-from core.models.request_detail import RequestDetail
-from core.services.order_service import OrderService, OrderValidationError
-from core.validators.order_validator import OrderCreateDTO
-from core.services.user_service import UserService
-from core.services.role_service import RoleService
-from core.services.request_detail_service import RequestDetailService
-from core.repositories.order_repository import OrderRepository
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
+from core.services.order_service import OrderService, OrderValidationError
 from core.utils.dates import parse_api_date, parse_optional_date
-from web.helpers.auth import current_user_id
+from core.validators.order_validator import OrderCreateDTO
+from web.helpers.jwt_auth import api_roles_required
 
 request_api_bp = Blueprint('request_api', __name__, url_prefix='/api/requests')
 
 
+def _api_error(code: str, message: str, status: int, fields: dict | None = None):
+    payload = {"error": {"code": code, "message": message}}
+    if fields:
+        payload["error"]["fields"] = fields
+    return jsonify(payload), status
+
+
 @request_api_bp.route('', methods=['GET'])
 @request_api_bp.route('/', methods=['GET'])
+@api_roles_required(ROLE_JEFE_DE_SERVICIO)
 def list_requests():
-    """
-    GET /api/requests — listar pedidos
-    Entrada: filtros por query — rango de fechas, tipo de comida, tipo de menú, estado; paginación.
-    Salida: listado paginado de pedidos con sus totales por comida y tipo de menú en JSON.
-    """
-    user_id = current_user_id()
-    if not user_id:
-        return jsonify({"error": "Autenticación requerida."}), 401
+    """GET /api/requests — listar pedidos con filtros y paginación."""
+    sector_id = g.api_user.sector_id
+    if not sector_id:
+        return _api_error("forbidden", "El Jefe de Servicio no tiene sector asignado.", 403)
 
-    user = UserService.find_by_id(user_id)
-    if not user:
-        return jsonify({"error": "Usuario no encontrado."}), 401
-
-    role = RoleService.get(user.role_id)
-    sector_id = None
-    if role and role.name == ROLE_JEFE_DE_SERVICIO:
-        sector_id = user.sector_id
-        if not sector_id:
-            return jsonify({"error": "El Jefe de Servicio no tiene sector asignado."}), 403
-
-    orders = OrderService.list_orders(sector_id=sector_id)
-    
-    # Filtros opcionales por query
     status_filter = request.args.get("status")
     s_date = parse_optional_date(request.args.get("start_date"))
     e_date = parse_optional_date(request.args.get("end_date"))
     meal_type_id = request.args.get("meal_type_id", type=int)
     menu_type_id = request.args.get("menu_type_id", type=int)
 
-    filtered_orders = []
-    for o in orders:
+    filtered = []
+    for o in OrderService.list_orders(sector_id=sector_id):
         status = OrderService.get_order_status(o)
         if status_filter and status.lower() != status_filter.lower():
             continue
             
-        requests_list = o.requests
+        reqs = o.requests
         if s_date:
-            requests_list = [r for r in requests_list if r.meal_date >= s_date]
+            reqs = [r for r in reqs if r.meal_date >= s_date]
         if e_date:
-            requests_list = [r for r in requests_list if r.meal_date <= e_date]
+            reqs = [r for r in reqs if r.meal_date <= e_date]
         if meal_type_id:
-            requests_list = [r for r in requests_list if r.meal_type_id == meal_type_id]
+            reqs = [r for r in reqs if r.meal_type_id == meal_type_id]
         if menu_type_id:
-            requests_list = [r for r in requests_list if r.menu_type_id == menu_type_id]
+            reqs = [r for r in reqs if r.menu_type_id == menu_type_id]
 
-        if (s_date or e_date or meal_type_id or menu_type_id) and not requests_list:
+        if (s_date or e_date or meal_type_id or menu_type_id) and not reqs:
             continue
 
-        # Usar la serialización delegada en OrderService
-        filtered_orders.append(OrderService.serialize_order_summary(o, requests_list))
+        filtered.append(OrderService.serialize_order_summary(o, reqs))
 
-    # Paginación
-    page = request.args.get("page", 1, type=int)
+    page = max(1, request.args.get("page", 1, type=int))
     per_page = request.args.get("per_page", 25, type=int)
-    if page < 1:
-        page = 1
-    if per_page < 1 or per_page > 100:
-        per_page = 25
+    per_page = per_page if 1 <= per_page <= 100 else 25
 
-    total_count = len(filtered_orders)
-    total_pages = max(1, (total_count + per_page - 1) // per_page)
+    total = len(filtered)
     start_idx = (page - 1) * per_page
-    end_idx = start_idx + per_page
 
     return jsonify({
         "page": page,
         "per_page": per_page,
-        "total": total_count,
-        "total_pages": total_pages,
-        "data": filtered_orders[start_idx:end_idx]
+        "total": total,
+        "total_pages": max(1, (total + per_page - 1) // per_page),
+        "data": filtered[start_idx:start_idx + per_page]
     }), 200
 
 
 @request_api_bp.route('', methods=['POST'])
 @request_api_bp.route('/', methods=['POST'])
+@api_roles_required(ROLE_JEFE_DE_SERVICIO)
 def create_request():
-    """
-    POST /api/requests — crear un pedido
-    """
-    body = request.get_json()
-    if not body:
-        return jsonify({"error": "No se enviaron datos JSON válidos."}), 400
+    """POST /api/requests — crear un pedido atómico con sus viandas."""
+    body = request.get_json(silent=True)
+    if body is None:
+        return _api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
 
-    user_id = current_user_id()
-    if not user_id:
-        return jsonify({"error": "Usuario no autenticado."}), 401
-
-    user = UserService.find_by_id(user_id)
-    if not user or not user.sector_id:
-        return jsonify({"error": "El usuario no pertenece a un sector."}), 403
+    user = g.api_user
+    if not user.sector_id:
+        return _api_error("forbidden", "El usuario no pertenece a un sector.", 403)
 
     try:
-        start_date = parse_api_date(body["start_date"])
-        end_date = parse_api_date(body["end_date"])
-        meal_data = body.get("meal_data", {})
-
-        order_dto = OrderCreateDTO(
-            load_date=date.today(),
-            service_chief_id=user.id,
-            sector_id=user.sector_id
-        )
+        start_date = parse_api_date(body.get("start_date", ""))
+        end_date = parse_api_date(body.get("end_date", ""))
+        order_dto = OrderCreateDTO(load_date=date.today(), service_chief_id=user.id, sector_id=user.sector_id)
 
         order = OrderService.create_full_order(
             order_dto=order_dto,
             start_date=start_date,
             end_date=end_date,
-            meal_data=meal_data
+            meal_data=body.get("meal_data", {})
         )
-
         return jsonify({
             "message": "Pedido creado exitosamente.",
             "id": order.id,
@@ -135,143 +100,83 @@ def create_request():
         }), 201
 
     except OrderValidationError as e:
-        return jsonify({"error": e.errors}), 409
+        return _api_error("order_validation_error", "Error al validar el pedido.", 409, e.errors)
     except (ValueError, KeyError) as e:
-        return jsonify({"error": str(e)}), 400
+        return _api_error("validation_error", str(e), 400)
     except Exception as e:
-        return jsonify({"error": f"Error interno: {str(e)}"}), 500
+        return _api_error("internal_error", f"Error interno: {str(e)}", 500)
 
 
 @request_api_bp.route('/<int:request_id>', methods=['GET'])
+@api_roles_required(ROLE_JEFE_DE_SERVICIO)
 def get_request(request_id):
-    """
-    GET /api/requests/{request_id} — obtener un pedido
-    Salida: detalle completo del pedido usando OrderService.serialize_order_detail.
-    """
+    """GET /api/requests/{request_id} — detalle completo de un pedido."""
     order = OrderService.get_by_id(request_id)
     if not order:
-        return jsonify({"error": "Pedido no encontrado."}), 404
-
-    user_id = current_user_id()
-    if not user_id:
-        return jsonify({"error": "Autenticación requerida."}), 401
-
-    user = UserService.find_by_id(user_id)
-    if user and user.sector_id and order.sector_id != user.sector_id:
-        role = RoleService.get(user.role_id)
-        if role and role.name == ROLE_JEFE_DE_SERVICIO:
-            return jsonify({"error": "No tiene permisos para ver pedidos de otro sector."}), 403
+        return _api_error("not_found", "Pedido no encontrado.", 404)
+    if g.api_user.sector_id and order.sector_id != g.api_user.sector_id:
+        return _api_error("forbidden", "No tiene permisos para ver pedidos de otro sector.", 403)
 
     return jsonify(OrderService.serialize_order_detail(order)), 200
 
 
 @request_api_bp.route('/<int:request_id>', methods=['PUT'])
+@api_roles_required(ROLE_JEFE_DE_SERVICIO)
 def update_request(request_id):
-    """
-    PUT /api/requests/{request_id} — modificar un pedido
-    Solo para pedidos en estado 'Confirmado' de su propio sector.
-    """
-    order = OrderService.get_by_id(request_id)
-    if not order:
-        return jsonify({"error": "Pedido no encontrado."}), 404
-
-    user_id = current_user_id()
-    if not user_id:
-        return jsonify({"error": "Autenticación requerida."}), 401
-
-    user = UserService.find_by_id(user_id)
-    if user and user.sector_id and order.sector_id != user.sector_id:
-        return jsonify({"error": "No tiene permisos para modificar pedidos de otro sector."}), 403
-
-    if OrderService.get_order_status(order) != "Confirmado":
-        return jsonify({"error": "Solo se pueden modificar pedidos en estado 'Confirmado'."}), 409
-
-    body = request.get_json()
-    if not body:
-        return jsonify({"error": "Datos JSON requeridos."}), 400
+    """PUT /api/requests/{request_id} — modificar viandas de un pedido Confirmado."""
+    body = request.get_json(silent=True)
+    if body is None:
+        return _api_error("invalid_json", "Datos JSON requeridos.", 400)
 
     try:
-        start_date_str = body.get("start_date")
-        end_date_str = body.get("end_date")
-        meal_data = body.get("meal_data", {})
-
-        if not start_date_str or not end_date_str:
-            return jsonify({"error": "start_date y end_date requeridos."}), 400
-
-        start_date = parse_api_date(start_date_str)
-        end_date = parse_api_date(end_date_str)
-
-        # Modificación atómica de viandas del pedido
-        RequestDetailService.create_batch_requests(
-            order_id=order.id,
-            sector_id=order.sector_id,
+        start_date = parse_api_date(body.get("start_date", ""))
+        end_date = parse_api_date(body.get("end_date", ""))
+        order = OrderService.update_order(
+            order_id=request_id,
+            sector_id=g.api_user.sector_id,
             start_date=start_date,
             end_date=end_date,
-            meal_data=meal_data
+            meal_data=body.get("meal_data", {})
         )
-        OrderRepository.commit()
-
         return jsonify({
             "message": "Pedido modificado exitosamente.",
             "id": order.id,
             "status": OrderService.get_order_status(order)
         }), 200
     except ValueError as e:
-        db.session.rollback()
-        return jsonify({"error": str(e)}), 400
+        msg = str(e)
+        code = "not_found" if "no encontrado" in msg else ("forbidden" if "permisos" in msg else "conflict")
+        status = 404 if code == "not_found" else (403 if code == "forbidden" else 409)
+        return _api_error(code, msg, status)
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": str(e)}), 400
+        return _api_error("internal_error", str(e), 500)
 
 
 @request_api_bp.route('/<int:request_id>', methods=['DELETE'])
+@api_roles_required(ROLE_JEFE_DE_SERVICIO)
 def delete_request(request_id):
-    """
-    DELETE /api/requests/{request_id} — eliminar un pedido
-    Solo para pedidos en estado 'Confirmado' de su propio sector.
-    """
-    order = OrderService.get_by_id(request_id)
-    if not order:
-        return jsonify({"error": "Pedido no encontrado."}), 404
-
-    user_id = current_user_id()
-    if not user_id:
-        return jsonify({"error": "Autenticación requerida."}), 401
-
-    sector_id = None
-    user = UserService.find_by_id(user_id)
-    if user and user.sector_id:
-        if order.sector_id != user.sector_id:
-            return jsonify({"error": "No tiene permisos para eliminar pedidos de otro sector."}), 403
-        sector_id = user.sector_id
-
+    """DELETE /api/requests/{request_id} — eliminar un pedido Confirmado."""
     try:
-        OrderService.delete_order(request_id, sector_id)
+        OrderService.delete_order(request_id, g.api_user.sector_id)
         return jsonify({}), 200
     except ValueError as e:
-        return jsonify({"error": str(e)}), 409
+        msg = str(e)
+        status = 404 if "no existe" in msg else (403 if "permisos" in msg else 409)
+        return _api_error("error", msg, status)
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        return _api_error("internal_error", str(e), 500)
 
 
 @request_api_bp.route('/availability', methods=['GET'])
+@api_roles_required(ROLE_JEFE_DE_SERVICIO)
 def check_availability():
-    """
-    GET /api/requests/availability — consultar viandas ocupadas por rango de fechas
-    """
+    """GET /api/requests/availability — consultar viandas ocupadas por rango de fechas."""
     s_date = parse_optional_date(request.args.get("start_date"))
     e_date = parse_optional_date(request.args.get("end_date"))
 
     if not s_date or not e_date:
-        return jsonify({"taken": []}), 400 if (request.args.get("start_date") or request.args.get("end_date")) else 200
+        if request.args.get("start_date") or request.args.get("end_date"):
+            return _api_error("validation_error", "Formato de fechas inválido (YYYY-MM-DD).", 400)
+        return jsonify({"taken": []}), 200
 
-    taken_records = db.session.query(
-        RequestDetail.personnel_id,
-        RequestDetail.meal_type_id
-    ).filter(
-        RequestDetail.meal_date >= s_date,
-        RequestDetail.meal_date <= e_date
-    ).distinct().all()
-
-    taken = [{"personnel_id": r[0], "meal_type_id": r[1]} for r in taken_records]
-    return jsonify({"taken": taken}), 200
+    return jsonify({"taken": OrderService.get_taken_meals(s_date, e_date)}), 200

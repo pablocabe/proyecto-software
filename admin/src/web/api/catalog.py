@@ -7,6 +7,8 @@ GET /api/configuration
 
 from flask import Blueprint, jsonify
 
+from core.database import db
+from core.models.meal_type import MealType
 from core.services.menu_type_service import MenuTypeService
 from core.services.personnel_type_service import PersonnelTypeService
 from core.services.system_setting_service import (
@@ -37,6 +39,15 @@ def list_personnel_types():
         {"id": personnel_type.id, "name": personnel_type.name}
         for personnel_type in PersonnelTypeService.list_all()
     ]
+    return jsonify({"data": items}), 200
+
+
+@catalog_api_bp.get("/meal-types")
+@api_auth_required
+def list_meal_types():
+    """Listado completo de tipos de comidas (Desayuno, Almuerzo, Merienda, Cena)."""
+    meals = db.session.query(MealType).order_by(MealType.id).all()
+    items = [{"id": m.id, "name": m.type} for m in meals]
     return jsonify({"data": items}), 200
 
 

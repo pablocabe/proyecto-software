@@ -1,6 +1,8 @@
 from datetime import date
 
+from core.database import db
 from core.models.order import Order
+from core.models.request_detail import RequestDetail
 from core.repositories.order_repository import OrderRepository
 from core.services.user_service import UserService
 from core.services.sector_service import SectorService
@@ -160,6 +162,42 @@ class OrderService:
             raise ValueError(f"No se puede eliminar un pedido con estado '{status}'. Solo se pueden eliminar pedidos en estado 'Confirmado'.")
             
         OrderRepository.delete(order)
+
+    @staticmethod
+    def update_order(order_id: int, sector_id: int, start_date: date, end_date: date, meal_data: dict) -> Order:
+        """
+        Modifica un pedido si está en estado 'Confirmado' y pertenece al sector.
+        """
+        order = OrderRepository.get_by_id(order_id)
+        if not order:
+            raise ValueError("Pedido no encontrado.")
+        if order.sector_id != sector_id:
+            raise ValueError("No tiene permisos para modificar pedidos de otro sector.")
+        if OrderService.get_order_status(order) != "Confirmado":
+            raise ValueError("Solo se pueden modificar pedidos en estado 'Confirmado'.")
+
+        RequestDetailService.create_batch_requests(
+            order_id=order.id,
+            sector_id=order.sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            meal_data=meal_data
+        )
+        OrderRepository.commit()
+        return order
+
+    @staticmethod
+    def get_taken_meals(start_date: date, end_date: date) -> list[dict]:
+        """Obtiene las viandas ocupadas por persona y tipo de comida en un rango."""
+        taken_records = db.session.query(
+            RequestDetail.personnel_id,
+            RequestDetail.meal_type_id
+        ).filter(
+            RequestDetail.meal_date >= start_date,
+            RequestDetail.meal_date <= end_date
+        ).distinct().all()
+
+        return [{"personnel_id": r[0], "meal_type_id": r[1]} for r in taken_records]
 
     @staticmethod
     def serialize_order_summary(order: Order, requests_list: list | None = None) -> dict:

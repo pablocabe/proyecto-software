@@ -7,7 +7,7 @@ GET  /api/auth/me
 Reutiliza AuthService / LoginDTO. Emite JWT (no sesión Flask).
 """
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 from pydantic import ValidationError
 
 from core.services.auth_service import AuthError, AuthService
@@ -107,6 +107,4 @@ def logout():
 @api_auth_required
 def me():
     """Datos del usuario autenticado por el token Bearer."""
-    from flask import g
-
     return jsonify(user_public_dict(g.api_user)), 200
