@@ -8,10 +8,17 @@ from core.constants.personnel_types import (
     PERSONNEL_TYPE_PERSONAL_FIJO,
     PERSONNEL_TYPE_RESIDENTE,
 )
+from core.constants.roles import (
+    ROLE_JEFE_DE_SERVICIO,
+    ROLE_SECTOR_COMEDOR,
+    ROLE_SERVICIO_ALIMENTACION,
+)
 from core.models.personnel import Personnel
+from core.models.user import User
 from core.repositories.personnel_repository import PersonnelRepository
 from core.services.menu_type_service import MenuTypeService
 from core.services.personnel_type_service import PersonnelTypeService
+from core.services.role_service import RoleService
 from core.services.sector_service import SectorService
 from core.validators.personnel_validator import PersonnelFormDTO
 
@@ -26,6 +33,10 @@ class PersonnelValidationError(Exception):
 
 class PersonnelNotFoundError(Exception):
     """La persona solicitada no existe."""
+
+
+class PersonnelForbiddenError(Exception):
+    """El actor autenticado no puede operar sobre este personal."""
 
 
 class PersonnelService:
@@ -47,12 +58,182 @@ class PersonnelService:
         return PersonnelRepository.get_by_ids(personnel_ids)
 
     @staticmethod
+    def is_resident(person: Personnel) -> bool:
+        ptype = person.personnel_type or PersonnelTypeService.get(
+            person.personnel_type_id
+        )
+        return ptype is not None and ptype.name == PERSONNEL_TYPE_RESIDENTE
+
+    @staticmethod
+    def _role_name(user: User) -> str | None:
+        role = RoleService.get(user.role_id)
+        return role.name if role else None
+
+    @staticmethod
+    def actor_can_view(actor: User, person: Personnel) -> bool:
+        role_name = PersonnelService._role_name(actor)
+        if role_name in (ROLE_SERVICIO_ALIMENTACION, ROLE_SECTOR_COMEDOR):
+            return True
+        if role_name != ROLE_JEFE_DE_SERVICIO:
+            return False
+        if actor.sector_id is None:
+            return False
+        if person.sector_id == actor.sector_id:
+            return True
+        return PersonnelService.is_resident(person)
+
+    @staticmethod
+    def actor_can_mutate(actor: User, person: Personnel) -> bool:
+        """Escritura: Alimentación todo; Jefe solo Personal Fijo de su sector."""
+        role_name = PersonnelService._role_name(actor)
+        if role_name == ROLE_SERVICIO_ALIMENTACION:
+            return True
+        if role_name != ROLE_JEFE_DE_SERVICIO:
+            return False
+        if actor.sector_id is None:
+            return False
+        if PersonnelService.is_resident(person):
+            return False
+        return person.sector_id == actor.sector_id
+
+    @staticmethod
+    def get_for_actor(actor: User, person_id: int) -> Personnel:
+        person = PersonnelService.get(person_id)
+        if not PersonnelService.actor_can_view(actor, person):
+            raise PersonnelForbiddenError()
+        return person
+
+    @staticmethod
+    def list_for_actor(
+        actor: User,
+        *,
+        dni: str | None = None,
+        name: str | None = None,
+        sector_id: int | None = None,
+        personnel_type_id: int | None = None,
+        is_active: bool | None = True,
+        sort_by: str = "name",
+        sort_dir: str = "asc",
+        page: int = 1,
+        per_page: int = 25,
+    ) -> tuple[list[Personnel], int]:
+        """Listado API con scoping del Jefe (su sector + Residentes)."""
+        role_name = PersonnelService._role_name(actor)
+        sector_or_resident_type = None
+        effective_sector_id = sector_id
+
+        if role_name == ROLE_JEFE_DE_SERVICIO:
+            if actor.sector_id is None:
+                raise PersonnelForbiddenError()
+            # No confiar en sector_id del cliente: forzar alcance del jefe.
+            effective_sector_id = None
+            residente = PersonnelTypeService.get_by_name(PERSONNEL_TYPE_RESIDENTE)
+            if residente is None:
+                raise PersonnelValidationError(
+                    {"personnel_type_id": "personnel_type_not_found"}
+                )
+            sector_or_resident_type = (actor.sector_id, residente.id)
+        elif role_name not in (ROLE_SERVICIO_ALIMENTACION, ROLE_SECTOR_COMEDOR):
+            raise PersonnelForbiddenError()
+
+        return PersonnelRepository.list_paginated(
+            dni=dni,
+            name=name,
+            sector_id=effective_sector_id,
+            personnel_type_id=personnel_type_id,
+            is_active=is_active,
+            sector_or_resident_type=sector_or_resident_type,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
+            page=page,
+            per_page=per_page,
+        )
+
+    @staticmethod
+    def list_by_sector_for_actor(
+        actor: User,
+        sector_id: int,
+        *,
+        page: int = 1,
+        per_page: int = 25,
+        sort_by: str = "name",
+        sort_dir: str = "asc",
+    ) -> tuple[list[Personnel], int]:
+        """Personal activo de un sector (nested). Jefe solo su propio sector."""
+        role_name = PersonnelService._role_name(actor)
+        if role_name == ROLE_JEFE_DE_SERVICIO:
+            if actor.sector_id is None or actor.sector_id != sector_id:
+                raise PersonnelForbiddenError()
+        elif role_name not in (ROLE_SERVICIO_ALIMENTACION, ROLE_SECTOR_COMEDOR):
+            raise PersonnelForbiddenError()
+
+        SectorService.get(sector_id)  # 404 si no existe
+
+        return PersonnelRepository.list_paginated(
+            sector_id=sector_id,
+            is_active=True,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
+            page=page,
+            per_page=per_page,
+        )
+
+    @staticmethod
+    def create_for_actor(actor: User, dto: PersonnelFormDTO) -> Personnel:
+        role_name = PersonnelService._role_name(actor)
+        if role_name == ROLE_JEFE_DE_SERVICIO:
+            if actor.sector_id is None:
+                raise PersonnelForbiddenError()
+            ptype = PersonnelTypeService.get(dto.personnel_type_id)
+            if ptype is None:
+                raise PersonnelValidationError(
+                    {"personnel_type_id": "personnel_type_not_found"}
+                )
+            if ptype.name == PERSONNEL_TYPE_RESIDENTE:
+                raise PersonnelForbiddenError()
+            if ptype.name != PERSONNEL_TYPE_PERSONAL_FIJO:
+                raise PersonnelForbiddenError()
+            # Sector desde el token; ignorar body.
+            dto = dto.model_copy(update={"sector_id": actor.sector_id})
+        elif role_name != ROLE_SERVICIO_ALIMENTACION:
+            raise PersonnelForbiddenError()
+
+        return PersonnelService.create(dto)
+
+    @staticmethod
+    def update_for_actor(
+        actor: User, person_id: int, dto: PersonnelFormDTO
+    ) -> Personnel:
+        person = PersonnelService.get(person_id)
+        if not PersonnelService.actor_can_mutate(actor, person):
+            raise PersonnelForbiddenError()
+
+        role_name = PersonnelService._role_name(actor)
+        if role_name == ROLE_JEFE_DE_SERVICIO:
+            ptype = PersonnelTypeService.get(dto.personnel_type_id)
+            if ptype is None:
+                raise PersonnelValidationError(
+                    {"personnel_type_id": "personnel_type_not_found"}
+                )
+            if ptype.name != PERSONNEL_TYPE_PERSONAL_FIJO:
+                raise PersonnelForbiddenError()
+            # No trasladar de sector ni convertir a Residente.
+            dto = dto.model_copy(update={"sector_id": actor.sector_id})
+
+        return PersonnelService.update(person_id, dto)
+
+    @staticmethod
+    def destroy_for_actor(actor: User, person_id: int) -> str:
+        person = PersonnelService.get(person_id)
+        if not PersonnelService.actor_can_mutate(actor, person):
+            raise PersonnelForbiddenError()
+        return PersonnelService.destroy(person_id)
+
+    @staticmethod
     def sync_user_as_personnel(user) -> None:
         """Crea o vincula un registro de Personal para un Jefe de Servicio."""
-        from core.constants.roles import ROLE_JEFE_DE_SERVICIO
-        from core.services.role_service import RoleService
         from core.constants.menu_types import MENU_TYPE_GENERAL
-        
+
         role = RoleService.get(user.role_id)
         if not role or role.name != ROLE_JEFE_DE_SERVICIO:
             return
@@ -69,7 +250,7 @@ class PersonnelService:
             # Si no existe, lo creamos como Personal Fijo
             fijo_type = PersonnelTypeService.get_by_name(PERSONNEL_TYPE_PERSONAL_FIJO)
             general_menu = MenuTypeService.get_by_name(MENU_TYPE_GENERAL)
-            
+
             if fijo_type:
                 new_person = Personnel(
                     first_name=user.first_name,
@@ -293,18 +474,12 @@ class PersonnelService:
             if data.sector_id is None:
                 errors["sector_id"] = "sector_required"
             else:
-                sector = SectorService.get(data.sector_id)
+                sector = SectorService.find_by_id(data.sector_id)
                 if sector is None:
                     errors["sector_id"] = "sector_not_found"
                 elif not sector.is_active:
                     errors["sector_id"] = "sector_inactive"
-        elif data.sector_id is not None:
-            # Residente: sector opcional, pero si se elige debe ser válido y activo
-            sector = SectorService.get(data.sector_id)
-            if sector is None:
-                errors["sector_id"] = "sector_not_found"
-            elif not sector.is_active:
-                errors["sector_id"] = "sector_inactive"
+        # Residente: sin sector (se limpia en _resolve_sector); no validar sector_id del body.
 
         # 4. Existencia de Tipo de Menú
         mt = MenuTypeService.get(data.menu_type_id)
@@ -315,9 +490,8 @@ class PersonnelService:
 
     @staticmethod
     def _resolve_sector(personnel_type_id: int, sector_id: int | None) -> int | None:
-        """Devuelve el sector_id tal como fue elegido.
-
-        Personal Fijo: sector obligatorio (validado antes de llegar acá).
-        Residente: sector opcional — si lo eligió se respeta, si no queda None.
-        """
+        """Personal Fijo conserva sector; Residente siempre queda sin sector."""
+        pt = PersonnelTypeService.get(personnel_type_id)
+        if pt is not None and pt.name == PERSONNEL_TYPE_RESIDENTE:
+            return None
         return sector_id
