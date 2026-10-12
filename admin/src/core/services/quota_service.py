@@ -49,6 +49,11 @@ class QuotaService:
         return quota
 
     @staticmethod
+    def get_by_sector_and_meal(sector_id: int, meal_type_id: int) -> Quota | None:
+        """Obtiene el cupo vigente para un sector y tipo de comida."""
+        return QuotaRepository.get_by_sector_and_meal(sector_id, meal_type_id)
+
+    @staticmethod
     def list(
         *,
         sector_id: int | None = None,

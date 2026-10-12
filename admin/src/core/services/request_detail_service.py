@@ -1,17 +1,17 @@
 from datetime import date
-from sqlalchemy import and_, tuple_
+from sqlalchemy import and_, func, tuple_
 from sqlalchemy.exc import IntegrityError
 
 from core.database import db
 from core.models.request_detail import RequestDetail
 from core.services.personnel_service import PersonnelService
+from core.services.quota_service import QuotaService
 from core.repositories.request_detail_repository import RequestDetailRepository
-from core.constants.personnel_types import PERSONNEL_TYPE_PERSONAL_FIJO
-from core.utils.dates import generate_date_range
 from core.constants.personnel_types import (
     PERSONNEL_TYPE_PERSONAL_FIJO,
     PERSONNEL_TYPE_RESIDENTE,
 )
+from core.utils.dates import generate_date_range
 
 
 class RequestDetailService:
@@ -92,16 +92,40 @@ class RequestDetailService:
 
         requests_to_save = []
         
-        # Paso 6: Construir entidades RequestDetail omitiendo combinaciones duplicadas
+        # Paso 6: Construir entidades RequestDetail evaluando cupo (Regular vs Excepcion)
         for meal_type_id_str, person_ids in meal_data.items():
             meal_type_id = int(meal_type_id_str)
             
+            # Obtener el cupo configurado para este sector y tipo de comida
+            quota = QuotaService.get_by_sector_and_meal(sector_id, meal_type_id)
+            quota_limit = quota.amount if quota else 0
+            
             for fecha_actual in fechas:
-                condition = "Regular"
+                # Contar cuántas viandas 'Regular' ya existen para este sector, comida y fecha (excluyendo el pedido actual si se edita)
+                regular_count = (
+                    db.session.query(func.count(RequestDetail.id))
+                    .join(RequestDetail.order)
+                    .filter(
+                        RequestDetail.order.has(sector_id=sector_id),
+                        RequestDetail.meal_date == fecha_actual,
+                        RequestDetail.meal_type_id == meal_type_id,
+                        RequestDetail.condition == "Regular",
+                        RequestDetail.order_id != order_id,
+                    )
+                    .scalar()
+                    or 0
+                )
                 
                 for p_id in person_ids:
                     if (p_id, fecha_actual, meal_type_id) in existing_keys:
                         continue
+                    
+                    # Si aún no se superó el límite de comensales del cupo, es Regular; sino Excepción
+                    if quota_limit > 0 and regular_count < quota_limit:
+                        condition = "Regular"
+                        regular_count += 1
+                    else:
+                        condition = "Excepcion"
                         
                     p = personas_dict[p_id]
                     nueva_vianda = RequestDetail(
