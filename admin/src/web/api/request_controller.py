@@ -2,7 +2,9 @@ from datetime import date
 from flask import Blueprint, g, jsonify, request
 
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
-from core.services.order_service import OrderService, OrderValidationError
+from core.exceptions.order import OrderValidationError
+from core.services.order_service import OrderService
+from core.services.system_setting_service import SystemSettingService
 from core.utils.dates import parse_api_date, parse_optional_date
 from core.validators.order_validator import OrderCreateDTO
 from web.helpers.jwt_auth import api_roles_required
@@ -54,8 +56,9 @@ def list_requests():
         filtered.append(OrderService.serialize_order_summary(o, reqs))
 
     page = max(1, request.args.get("page", 1, type=int))
-    per_page = request.args.get("per_page", 25, type=int)
-    per_page = per_page if 1 <= per_page <= 100 else 25
+    max_pp = SystemSettingService.get_items_per_page()
+    req_pp = request.args.get("per_page", type=int)
+    per_page = req_pp if (req_pp and 1 <= req_pp <= max_pp) else max_pp
 
     total = len(filtered)
     start_idx = (page - 1) * per_page

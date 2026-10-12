@@ -81,9 +81,9 @@ def _person_dict(person: Personnel) -> dict:
 
 def _get_pagination_args():
     page = max(1, request.args.get("page", 1, type=int))
-    max_pp = min(SystemSettingService.get_items_per_page(), 25)
+    max_pp = SystemSettingService.get_items_per_page()
     per_page = request.args.get("per_page", max_pp, type=int)
-    per_page = per_page if 1 <= per_page <= 25 else max_pp
+    per_page = per_page if 1 <= per_page <= max_pp else max_pp
     return page, per_page
 
 

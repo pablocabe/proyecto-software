@@ -22,6 +22,7 @@ from core.exceptions.delivery import (
     DeliveryValidationError,
 )
 from core.services.delivery_service import DeliveryService
+from core.services.system_setting_service import SystemSettingService
 from core.validators.delivery_validator import DeliveryCreateDTO
 from core.utils.dates import parse_optional_date
 from web.helpers.jwt_auth import api_roles_required
@@ -55,7 +56,9 @@ def list_deliveries():
         sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
         meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
         page = max(1, _parse_int(request.args.get("page")) or 1)
-        per_page = max(1, min(100, _parse_int(request.args.get("per_page")) or 25))
+        max_pp = SystemSettingService.get_items_per_page()
+        raw_pp = _parse_int(request.args.get("per_page"))
+        per_page = raw_pp if (raw_pp and 1 <= raw_pp <= max_pp) else max_pp
     except ValueError:
         return _api_error("bad_request", "Parámetros de filtro o fecha inválidos (use YYYY-MM-DD).", 400)
 

@@ -15,13 +15,13 @@ from core.constants.roles import (
     ROLE_SECTOR_COMEDOR,
     ROLE_SERVICIO_ALIMENTACION,
 )
-
-from core.services.quota_service import (
-    QuotaService,
+from core.exceptions.quota import (
+    QuotaForbiddenError,
     QuotaNotFoundError,
     QuotaValidationError,
-    QuotaForbiddenError,
 )
+from core.services.quota_service import QuotaService
+from core.services.system_setting_service import SystemSettingService
 
 from core.validators.quota_validator import QuotaFormDTO
 
@@ -110,7 +110,10 @@ def list_quotas():
 
     sector_id = request.args.get("sector_id", type=int)
     meal_type_id = request.args.get("meal_type_id", type=int)
-    page = request.args.get("page", default=1, type=int)
+    page = max(1, request.args.get("page", default=1, type=int))
+    max_pp = SystemSettingService.get_items_per_page()
+    req_pp = request.args.get("per_page", type=int)
+    per_page = req_pp if (req_pp and 1 <= req_pp <= max_pp) else max_pp
 
     try:
         quotas, total = QuotaService.list(
@@ -118,6 +121,7 @@ def list_quotas():
             meal_type_id=meal_type_id,
             chief_id=chief_id,
             page=page,
+            per_page=per_page,
         )
     except QuotaForbiddenError:
         return jsonify({
@@ -130,8 +134,10 @@ def list_quotas():
     return jsonify({
         "data": [_quota_dict(quota) for quota in quotas],
         "meta": {
-            "page": max(1, page),
+            "page": page,
+            "per_page": per_page,
             "total": total,
+            "total_pages": max(1, (total + per_page - 1) // per_page) if total else 1,
         },
     }), 200
 

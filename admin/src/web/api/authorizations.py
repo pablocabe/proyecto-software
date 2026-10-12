@@ -24,6 +24,7 @@ from core.exceptions.authorization import (
     AuthorizationValidationError,
 )
 from core.services.authorization_service import AuthorizationService
+from core.services.system_setting_service import SystemSettingService
 from core.validators.authorization_validator import (
     OrderAuthorizationDTO,
     OrderRejectDTO,
@@ -62,7 +63,9 @@ def list_authorizations():
         meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
         menu_type_id = _parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
         page = max(1, _parse_int(request.args.get("page")) or 1)
-        per_page = max(1, min(100, _parse_int(request.args.get("per_page")) or 25))
+        max_pp = SystemSettingService.get_items_per_page()
+        raw_pp = _parse_int(request.args.get("per_page"))
+        per_page = raw_pp if (raw_pp and 1 <= raw_pp <= max_pp) else max_pp
     except ValueError:
         return _api_error("bad_request", "Parámetros de filtro o paginación inválidos.", 400)
 
