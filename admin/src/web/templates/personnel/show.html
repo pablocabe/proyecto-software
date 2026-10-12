@@ -11,10 +11,14 @@
         <div class="d-flex gap-2">
             <a class="btn btn-primary" href="{{ url_for('personnel.edit', person_id=person.id) }}">Editar</a>
             <form method="post" action="{{ url_for('personnel.delete', person_id=person.id) }}" class="d-inline"
-                  data-confirm="¿Seguro que querés eliminar o desactivar a esta persona?"
-                  data-confirm-title="Eliminar personal"
-                  data-confirm-btn="Eliminar">
-                <button type="submit" class="btn btn-outline-danger">Eliminar</button>
+                  data-confirm="¿Seguro que querés {% if person.is_active %}desactivar{% else %}activar{% endif %} a esta persona?"
+                  data-confirm-title="{% if person.is_active %}Desactivar personal{% else %}Activar personal{% endif %}"
+                  data-confirm-btn="{% if person.is_active %}Desactivar{% else %}Activar{% endif %}">
+                {% if person.is_active %}
+                    <button type="submit" class="btn btn-outline-danger">Desactivar</button>
+                {% else %}
+                    <button type="submit" class="btn btn-outline-positive">Activar</button>
+                {% endif %}
             </form>
             <a class="btn btn-outline-secondary" href="{{ url_for('personnel.index') }}">Volver al listado</a>
         </div>

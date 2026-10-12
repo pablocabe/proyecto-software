@@ -51,13 +51,14 @@ def create_app(env="development", static_folder="../../static"):
     from .controllers.users_controller import users_bp
     from .controllers.sectors_controller import sectors_bp
     from .controllers.settings_controller import settings_bp
+    from .api.quotas import quotas_api_bp
     from .helpers.auth import login_required
-
     app.register_blueprint(auth_bp)
     app.register_blueprint(users_bp)
     app.register_blueprint(personnel_bp)
     app.register_blueprint(sectors_bp)
     app.register_blueprint(settings_bp)
+    app.register_blueprint(quotas_api_bp)
     register_api(app)
 
     @app.before_request

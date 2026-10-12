@@ -3,19 +3,28 @@
 {% block title %}Editar sector{% endblock %}
 
 {% block content %}
-<div class="page-form">
-    <h1 class="h3 mb-3">Editar sector</h1>
-    <p class="mb-4">
-        <a class="back-link" href="{{ url_for('sectors.index') }}">← Volver al listado</a>
-    </p>
-
-    <form action="{{ url_for('sectors.edit', sector_id=sector_id) }}" method="POST" class="vstack gap-4" novalidate>
-        {% include "sectors/_form_fields.html" %}
-
-        <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary">Guardar cambios</button>
-            <a href="{{ url_for('sectors.index') }}" class="btn btn-outline-secondary">Cancelar</a>
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="modal-content shadow-sm border">
+            <form method="post"
+                  action="{{ url_for('sectors.edit', sector_id=sector_id) }}"
+                  class="sector-form"
+                  novalidate>
+                <div class="modal-header">
+                    <h1 class="modal-title h5 mb-0">Editar sector{% if form.get('name') %}: {{ form.get('name') }}{% endif %}</h1>
+                    <a class="btn-close" href="{{ url_for('sectors.index') }}" aria-label="Cerrar"></a>
+                </div>
+                <div class="modal-body">
+                    {% set mode = 'edit' %}
+                    {% set prefix = 'edit_page' %}
+                    {% include "sectors/_form_fields.html" %}
+                </div>
+                <div class="modal-footer">
+                    <a class="btn btn-outline-secondary" href="{{ url_for('sectors.index') }}">Cancelar</a>
+                    <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                </div>
+            </form>
         </div>
-    </form>
+    </div>
 </div>
 {% endblock %}

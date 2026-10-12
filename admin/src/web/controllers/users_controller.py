@@ -6,7 +6,7 @@ Español solo acá / form_errors. Gates: login + permisos user_*.
 
 from math import ceil
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from pydantic import ValidationError
 
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
@@ -110,6 +110,12 @@ def index():
     )
     total_pages = max(1, ceil(total / per_page)) if total else 1
 
+    roles = RoleService.list_all()
+    jefe_role_id = next(
+        (role.id for role in roles if role.name == ROLE_JEFE_DE_SERVICIO),
+        None,
+    )
+
     return render_template(
         "users/index.html",
         users=users,
@@ -117,8 +123,9 @@ def index():
         page=page,
         total_pages=total_pages,
         per_page=per_page,
-        roles=RoleService.list_all(),
+        roles=roles,
         sectors=SectorService.list_active(),
+        jefe_role_id=jefe_role_id,
         filters={
             "email": email or "",
             "name": name or "",
@@ -184,15 +191,22 @@ def edit(user_id: int):
     except UserNotFoundError:
         abort(404)
 
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json
+
     if request.method == "POST":
         form_data = request.form.to_dict()
+        # El estado solo se cambia con Activar/Desactivar, no desde el formulario.
+        form_data["is_active"] = "1" if user.is_active else "0"
         try:
             data = UserUpdateDTO(**form_data)
         except ValidationError as error:
+            errores = mensajes_en_espanol(error)
+            if is_ajax:
+                return jsonify({"success": False, "errors": errores}), 422
             return render_template(
                 "users/edit.html",
                 user=user,
-                **_form_context(form=form_data, errores=mensajes_en_espanol(error)),
+                **_form_context(form=form_data, errores=errores),
             )
 
         try:
@@ -200,17 +214,22 @@ def edit(user_id: int):
         except UserNotFoundError:
             abort(404)
         except UserValidationError as error:
+            errores = codigos_en_espanol(error.errors)
+            if is_ajax:
+                return jsonify({"success": False, "errors": errores}), 422
             return render_template(
                 "users/edit.html",
                 user=user,
                 **_form_context(
                     form=form_data,
-                    errores=codigos_en_espanol(error.errors),
+                    errores=errores,
                 ),
             )
 
         flash("Usuario actualizado con éxito.", "success")
-        return redirect(url_for("users.show", user_id=user.id))
+        if is_ajax:
+            return jsonify({"success": True, "redirect": url_for("users.index")})
+        return redirect(url_for("users.index"))
 
     return render_template(
         "users/edit.html",
@@ -220,16 +239,22 @@ def edit(user_id: int):
 
 
 @users_bp.route("/<int:user_id>/delete", methods=["POST"])
+@users_bp.route("/<int:user_id>/toggle-active", methods=["POST"])
 @permission_required("user_destroy")
 def delete(user_id: int):
+    """Cambia el estado del usuario (Activar / Desactivar)."""
     try:
-        UserService.destroy(user_id)
+        new_state = UserService.toggle_active(user_id)
     except UserNotFoundError:
         abort(404)
     except UserValidationError as error:
         errores = codigos_en_espanol(error.errors)
-        flash(errores.get("form", "No se pudo eliminar el usuario."), "error")
-        return redirect(url_for("users.show", user_id=user_id))
+        flash(errores.get("form", "No se pudo cambiar el estado del usuario."), "error")
+        return redirect(request.referrer or url_for("users.show", user_id=user_id))
 
-    flash("Usuario desactivado.", "success")
-    return redirect(url_for("users.index"))
+    if new_state:
+        flash("Usuario activado con éxito.", "success")
+    else:
+        flash("Usuario desactivado con éxito.", "warning")
+
+    return redirect(request.referrer or url_for("users.index"))
