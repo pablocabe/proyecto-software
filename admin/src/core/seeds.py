@@ -19,6 +19,7 @@ from core.constants.roles import (
     ROLE_NAMES,
     ROLE_SECTOR_COMEDOR,
     ROLE_SERVICIO_ALIMENTACION,
+    ROLE_SECTOR_COMEDOR,
 )
 from core.database import db
 from core.models.menu_type import MenuType
@@ -71,6 +72,14 @@ ORDER_PERMISSION_NAMES = (
     "order_update",
     "order_destroy",
     "order_show",
+)
+# Permisos del módulo cupos
+QUOTA_PERMISSION_NAMES = (
+    "quota_index",
+    "quota_new",
+    "quota_update",
+    "quota_destroy",
+    "quota_show",
 )
 
 # Permisos del módulo ajustes (enunciado §8). Solo Admin modifica.
@@ -216,6 +225,13 @@ def seed_order_permissions() -> list[Permission]:
     print("Permisos de pedidos...")
     return [_get_or_create_permission(name) for name in ORDER_PERMISSION_NAMES]
 
+def seed_quota_permissions() -> list[Permission]:
+    """Carga los permisos del módulo cupos."""
+    print("Permisos de cupos...")
+    return [
+        _get_or_create_permission(name)
+        for name in QUOTA_PERMISSION_NAMES
+    ]
 
 def seed_setting_permissions() -> list[Permission]:
     """Carga los permisos del módulo ajustes (no los asigna a roles)."""
@@ -281,6 +297,28 @@ def seed_order_role_permissions(
         if permission.name in ("order_index", "order_show", "order_update"):
             _ensure_role_permission(alimentacion_role, permission)
 
+def seed_quota_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Asigna los permisos del módulo cupos según el rol."""
+    print("Permisos de cupos por rol...")
+
+    alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
+    jefe_role = roles[ROLE_JEFE_DE_SERVICIO]
+    comedor_role = roles[ROLE_SECTOR_COMEDOR]
+
+    for permission in permissions:
+        # Alimentación puede gestionar todos los cupos
+        _ensure_role_permission(alimentacion_role, permission)
+
+        # Jefe de Servicio solo puede consultar
+        if permission.name in ("quota_index", "quota_show"):
+            _ensure_role_permission(jefe_role, permission)
+
+        # Sector Comedor solo puede consultar
+        if permission.name in ("quota_index", "quota_show"):
+            _ensure_role_permission(comedor_role, permission)
 
 def seed_sectors() -> list[Sector]:
     """Instancia todos los sectores/servicios del listado [*2] del enunciado."""
@@ -529,14 +567,14 @@ def run(
     personnel_permissions = seed_personnel_permissions()
     order_permissions = seed_order_permissions()
     setting_permissions = seed_setting_permissions()
+    quota_permissions = seed_quota_permissions()
 
-    seed_admin_permissions(
-        roles,
-        user_permissions + sector_permissions + order_permissions + setting_permissions,
-    )
+    seed_admin_permissions(roles, user_permissions + sector_permissions + personnel_permissions + order_permissions + quota_permissions + setting_permissions,)
+
     seed_personnel_role_permissions(roles, personnel_permissions)
     seed_sector_role_permissions(roles, sector_permissions)
     seed_order_role_permissions(roles, order_permissions)
+    seed_quota_role_permissions(roles, quota_permissions)
     seed_sectors()
     seed_personnel_types()
     seed_menu_types()
