@@ -1,19 +1,10 @@
-# src/core/services/sector_service.py
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
+from core.exceptions.sector import SectorNotFoundError, SectorValidationError
 from core.models.sector import Sector
 from core.repositories.sector_repository import SectorRepository
 from core.services.role_service import RoleService
 from core.validators.sector_validator import SectorFormDTO
-class SectorValidationError(Exception):
-    """Errores de negocio/capa 2. `errors` es campo -> código en inglés."""
 
-    def __init__(self, errors: dict[str, str]) -> None:
-        self.errors = errors
-        super().__init__(errors)
-
-
-class SectorNotFoundError(Exception):
-    """El sector pedido no existe."""
 
 class SectorService:
     """Lógica de negocio de sectores. Sin Flask."""

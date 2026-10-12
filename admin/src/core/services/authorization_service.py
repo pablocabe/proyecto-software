@@ -1,12 +1,19 @@
 from datetime import datetime, timezone, date
 from typing import Any
 
+from core.exceptions.authorization import (
+    AuthorizationConflictError,
+    AuthorizationForbiddenError,
+    AuthorizationNotFoundError,
+    AuthorizationValidationError,
+)
+from core.exceptions.personnel import PersonnelNotFoundError
 from core.models.authorization import Authorization
 from core.models.order import Order
 from core.models.request_detail import RequestDetail
 from core.repositories.authorization_repository import AuthorizationRepository
-from core.repositories.order_repository import OrderRepository
 from core.services.order_service import OrderService
+from core.services.personnel_service import PersonnelService
 from core.services.user_service import UserService
 from core.services.role_service import RoleService
 from core.constants.roles import ROLE_ADMINISTRADOR, ROLE_SERVICIO_ALIMENTACION
@@ -20,38 +27,6 @@ from core.constants.authorizations import (
     ORDER_STATUS_RECHAZADO,
 )
 from core.validators.authorization_validator import AuthorizationItemDTO
-
-
-class AuthorizationValidationError(Exception):
-    """Errores de validación de negocio / datos inválidos (HTTP 400)."""
-
-    def __init__(self, errors: dict[str, str] | str) -> None:
-        self.errors = errors
-        super().__init__(str(errors))
-
-
-class AuthorizationNotFoundError(Exception):
-    """El recurso solicitado no fue encontrado (HTTP 404)."""
-
-    def __init__(self, message: str = "Recurso no encontrado.") -> None:
-        self.message = message
-        super().__init__(message)
-
-
-class AuthorizationConflictError(Exception):
-    """Conflicto con el estado actual del pedido o de la autorización (HTTP 409)."""
-
-    def __init__(self, message: str) -> None:
-        self.message = message
-        super().__init__(message)
-
-
-class AuthorizationForbiddenError(Exception):
-    """El usuario no posee permisos suficientes para esta operación (HTTP 403)."""
-
-    def __init__(self, message: str = "No posee permisos para esta operación.") -> None:
-        self.message = message
-        super().__init__(message)
 
 
 class AuthorizationService:
@@ -74,6 +49,16 @@ class AuthorizationService:
         role = RoleService.get(user.role_id)
         if not role or role.name not in (ROLE_SERVICIO_ALIMENTACION, ROLE_ADMINISTRADOR):
             raise AuthorizationForbiddenError("Solo usuarios del Servicio de Alimentación pueden autorizar pedidos.")
+
+    @staticmethod
+    def get_by_id(authorization_id: int) -> Authorization | None:
+        """Recupera una autorización por su ID primario."""
+        return AuthorizationRepository.get_by_id(authorization_id)
+
+    @staticmethod
+    def get_by_request_detail_id(request_detail_id: int) -> Authorization | None:
+        """Recupera una autorización por el ID de la solicitud asociada."""
+        return AuthorizationRepository.get_by_request_detail_id(request_detail_id)
 
     @staticmethod
     def calculate_order_totals(order: Order) -> dict[str, Any]:
@@ -151,7 +136,7 @@ class AuthorizationService:
 
         Retorna cantidades pedidas y autorizadas por separado, y la lista nominada de viandas.
         """
-        order = OrderRepository.get_with_full_details(order_id)
+        order = OrderService.get_with_full_details(order_id)
         if not order:
             raise AuthorizationNotFoundError(f"El pedido con ID {order_id} no existe.")
 
@@ -215,7 +200,7 @@ class AuthorizationService:
         """
         AuthorizationService._validate_authorizer(authorizer_id)
 
-        order = OrderRepository.get_with_full_details(order_id)
+        order = OrderService.get_with_full_details(order_id)
         if not order:
             raise AuthorizationNotFoundError(f"El pedido con ID {order_id} no existe.")
 
@@ -279,7 +264,7 @@ class AuthorizationService:
             raise
 
         # Recalcular totales con el estado actualizado
-        updated_order = OrderRepository.get_with_full_details(order_id)
+        updated_order = OrderService.get_with_full_details(order_id)
         totals = AuthorizationService.calculate_order_totals(updated_order or order)
 
         return {
@@ -304,7 +289,7 @@ class AuthorizationService:
         """
         AuthorizationService._validate_authorizer(authorizer_id)
 
-        order = OrderRepository.get_with_full_details(order_id)
+        order = OrderService.get_with_full_details(order_id)
         if not order:
             raise AuthorizationNotFoundError(f"El pedido con ID {order_id} no existe.")
 
@@ -342,7 +327,7 @@ class AuthorizationService:
             AuthorizationRepository.rollback()
             raise
 
-        updated_order = OrderRepository.get_with_full_details(order_id)
+        updated_order = OrderService.get_with_full_details(order_id)
         totals = AuthorizationService.calculate_order_totals(updated_order or order)
 
         return {
@@ -489,6 +474,11 @@ class AuthorizationService:
         meal_date: date | None = None,
     ) -> list[dict[str, Any]]:
         """Consulta viandas autorizadas para una persona específica (GET /api/authorized-meals/{person_id})."""
+        try:
+            person = PersonnelService.get(person_id)
+        except PersonnelNotFoundError:
+            raise AuthorizationNotFoundError(f"La persona con ID {person_id} no existe.")
+
         target_date = meal_date or date.today()
         return AuthorizationService.get_authorized_meals(
             person_id=person_id,

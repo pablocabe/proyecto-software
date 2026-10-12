@@ -1,5 +1,5 @@
-# src/core/services/user_service.py
 from core.constants.roles import ROLE_ADMINISTRADOR, ROLE_JEFE_DE_SERVICIO
+from core.exceptions.user import UserNotFoundError, UserValidationError
 from core.models.user import User
 from core.repositories.user_repository import UserRepository
 from core.services.role_service import RoleService
@@ -7,18 +7,6 @@ from core.services.sector_service import SectorService
 from core.services.personnel_service import PersonnelService
 from core.utils.hashing import hash_password
 from core.validators.user_validators import UserCreateDTO, UserFormDTO, UserUpdateDTO
-
-
-class UserValidationError(Exception):
-    """Errores de negocio/capa 2. `errors` es campo -> código en inglés."""
-
-    def __init__(self, errors: dict[str, str]) -> None:
-        self.errors = errors
-        super().__init__(errors)
-
-
-class UserNotFoundError(Exception):
-    """El usuario pedido no existe."""
 
 
 class UserService:

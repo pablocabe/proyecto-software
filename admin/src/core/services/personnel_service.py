@@ -12,6 +12,11 @@ from core.constants.roles import (
     ROLE_SERVICIO_ALIMENTACION,
 )
 from core.constants.menu_types import MENU_TYPE_GENERAL
+from core.exceptions.personnel import (
+    PersonnelForbiddenError,
+    PersonnelNotFoundError,
+    PersonnelValidationError,
+)
 from core.models.personnel import Personnel
 from core.models.user import User
 from core.repositories.personnel_repository import PersonnelRepository
@@ -20,21 +25,6 @@ from core.services.personnel_type_service import PersonnelTypeService
 from core.services.role_service import RoleService
 from core.services.sector_service import SectorService
 from core.validators.personnel_validator import PersonnelFormDTO
-
-
-class PersonnelValidationError(Exception):
-    """Errores de negocio/capa 2. `errors` es campo -> código en inglés."""
-    def __init__(self, errors: dict[str, str]) -> None:
-        self.errors = errors
-        super().__init__(errors)
-
-
-class PersonnelNotFoundError(Exception):
-    """La persona solicitada no existe."""
-
-
-class PersonnelForbiddenError(Exception):
-    """El actor autenticado no puede operar sobre este personal."""
 
 
 class PersonnelService:

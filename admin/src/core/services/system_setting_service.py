@@ -1,13 +1,10 @@
+from core.exceptions.system_setting import SettingNotFoundError
 from core.models.system_setting import SystemSetting
 from core.repositories.system_setting_repository import SystemSettingRepository
 from core.validators.system_setting_validator import SystemSettingUpdateDTO
 
 _DEFAULT_ITEMS_PER_PAGE = 25
 _DEFAULT_MAINTENANCE_MESSAGE = "El sitio se encuentra en mantenimiento."
-
-
-class SettingNotFoundError(Exception):
-    """No existe la fila de configuración (id=1)."""
 
 
 class SystemSettingService:

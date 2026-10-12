@@ -1,6 +1,7 @@
 from datetime import date
 
 from core.database import db
+from core.exceptions.order import OrderValidationError
 from core.models.order import Order
 from core.models.request_detail import RequestDetail
 from core.repositories.order_repository import OrderRepository
@@ -10,13 +11,6 @@ from core.services.role_service import RoleService
 from core.services.request_detail_service import RequestDetailService
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.validators.order_validator import OrderCreateDTO
-
-
-class OrderValidationError(Exception):
-    """Errores de negocio/capa 2 para Order. `errors` mapea campo -> código de error en inglés."""
-    def __init__(self, errors: dict[str, str]) -> None:
-        self.errors = errors
-        super().__init__(errors)
 
 
 class OrderService:
@@ -113,6 +107,11 @@ class OrderService:
     def get_by_id(order_id: int) -> Order | None:
         """Obtiene un pedido por su ID."""
         return OrderRepository.get_by_id(order_id)
+
+    @staticmethod
+    def get_with_full_details(order_id: int) -> Order | None:
+        """Obtiene un pedido con todas sus relaciones cargadas."""
+        return OrderRepository.get_with_full_details(order_id)
         
     @staticmethod
     def get_order_status(order: Order) -> str:

@@ -1,24 +1,15 @@
 
+from core.exceptions.quota import (
+    QuotaForbiddenError,
+    QuotaNotFoundError,
+    QuotaValidationError,
+)
 from core.models.quota import Quota
 from core.repositories.quota_repository import QuotaRepository
 from core.services.sector_service import SectorService
 from core.services.meal_type_service import MealTypeService
 from core.validators.quota_validator import QuotaFormDTO
 
-
-class QuotaValidationError(Exception):
-    """Errores de negocio: campo -> código en inglés."""
-
-    def __init__(self, errors: dict[str, str]) -> None:
-        self.errors = errors
-        super().__init__(errors)
-
-
-class QuotaNotFoundError(Exception):
-    """El cupo solicitado no existe."""
-
-class QuotaForbiddenError(Exception):
-    """El usuario no tiene permiso para consultar estos cupos."""
 
 class QuotaService:
     """Lógica de negocio de cupos. Sin Flask."""

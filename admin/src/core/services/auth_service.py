@@ -1,17 +1,10 @@
 """Autenticación de la app privada. Sin Flask."""
 
+from core.exceptions.auth import AuthError
 from core.models.user import User
 from core.services.role_service import RoleService
 from core.services.user_service import UserService
 from core.utils.hashing import check_password
-
-
-class AuthError(Exception):
-    """Fallo de autenticación. `code` en inglés para traducir en la capa web."""
-
-    def __init__(self, code: str) -> None:
-        self.code = code
-        super().__init__(code)
 
 
 class AuthService:
