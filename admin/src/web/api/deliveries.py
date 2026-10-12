@@ -12,7 +12,6 @@ from flask import Blueprint, g, jsonify, request
 from pydantic import ValidationError
 
 from core.constants.roles import (
-    ROLE_ADMINISTRADOR,
     ROLE_SECTOR_COMEDOR,
     ROLE_SERVICIO_ALIMENTACION,
 )
@@ -29,8 +28,8 @@ from web.helpers.jwt_auth import api_roles_required
 
 deliveries_api_bp = Blueprint("api_deliveries", __name__, url_prefix="/api/deliveries")
 
-_DELIVERY_READ_ROLES = (ROLE_SECTOR_COMEDOR, ROLE_SERVICIO_ALIMENTACION, ROLE_ADMINISTRADOR)
-_DELIVERY_WRITE_ROLES = (ROLE_SECTOR_COMEDOR, ROLE_ADMINISTRADOR)
+_DELIVERY_READ_ROLES = (ROLE_SECTOR_COMEDOR, ROLE_SERVICIO_ALIMENTACION)
+_DELIVERY_WRITE_ROLES = (ROLE_SECTOR_COMEDOR,)
 
 
 def _api_error(code: str, message: str, status: int, fields: dict | None = None):
