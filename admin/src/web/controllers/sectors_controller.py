@@ -4,7 +4,6 @@ Flujo: Controlador → DTO (capa 1) → SectorService (capa 2) → repos vía se
 Español solo acá / form_errors. Gates: login + permisos user_*.
 """
 
-from datetime import datetime
 from math import ceil
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, session, url_for
@@ -13,7 +12,6 @@ from pydantic import ValidationError
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.services.role_service import RoleService
 from core.services.sector_service import SectorService, SectorValidationError, SectorNotFoundError
-from core.services.request_detail_service import RequestDetailService
 from core.services.system_setting_service import SystemSettingService
 from core.services.user_service import (
     UserService,
@@ -104,62 +102,15 @@ def index():
 @sectors_bp.route("/<int:sector_id>", methods=["GET"])
 @permission_required("sector_show")
 def show(sector_id: int):
-    """
-    Detalle del sector y visualización atómica de las viandas del personal:
-    - Recupera el sector o retorna 404 si no existe.
-    - Maneja la fecha por defecto (hoy) o la fecha elegida en el selector.
-    - Consulta las viandas activas del personal mediante RequestDetailService.
-    - Calcula métricas estadísticas (totales por comida y personas) en tiempo real.
-    """
+    """Detalle del sector y jefes de servicio asignados."""
     try:
         sector = SectorService.get(sector_id)
     except SectorNotFoundError:
         abort(404)
 
-    # Determinación atómica de la fecha a consultar
-    today = datetime.now().date()
-    is_all = request.args.get("all") == "1"
-    custom_date_str = request.args.get("date")
-
-    selected_date = today
-    if custom_date_str:
-        try:
-            selected_date = datetime.strptime(custom_date_str, "%Y-%m-%d").date()
-        except ValueError:
-            selected_date = today
-
-    # Consulta de viandas según el filtro aplicado
-    if is_all:
-        meals = RequestDetailService.get_sector_current_meals(
-            sector_id=sector_id,
-            filter_type="all"
-        )
-    else:
-        meals = RequestDetailService.get_sector_current_meals(
-            sector_id=sector_id,
-            filter_type="custom",
-            custom_date=selected_date
-        )
-
-    # Cálculo atómico de indicadores para el resumen
-    stats = {
-        "total": len(meals),
-        "desayunos": sum(1 for m in meals if m.meal_type and getattr(m.meal_type, "type", getattr(m.meal_type, "name", "")) == "Desayuno"),
-        "almuerzos": sum(1 for m in meals if m.meal_type and getattr(m.meal_type, "type", getattr(m.meal_type, "name", "")) == "Almuerzo"),
-        "meriendas": sum(1 for m in meals if m.meal_type and getattr(m.meal_type, "type", getattr(m.meal_type, "name", "")) == "Merienda"),
-        "cenas": sum(1 for m in meals if m.meal_type and getattr(m.meal_type, "type", getattr(m.meal_type, "name", "")) == "Cena"),
-        "personas": len({m.personnel_id for m in meals if m.personnel_id}),
-    }
-
     return render_template(
         "sectors/show.html",
         sector=sector,
-        meals=meals,
-        stats=stats,
-        selected_date=selected_date,
-        selected_date_str=selected_date.strftime("%Y-%m-%d"),
-        today=today,
-        is_all=is_all,
     )
 
 
