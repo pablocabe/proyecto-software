@@ -1,12 +1,17 @@
-from datetime import date, timedelta
-from sqlalchemy import and_, tuple_
+from datetime import date
+from sqlalchemy import and_, func, tuple_
 from sqlalchemy.exc import IntegrityError
 
 from core.database import db
 from core.models.request_detail import RequestDetail
 from core.services.personnel_service import PersonnelService
+from core.services.quota_service import QuotaService
 from core.repositories.request_detail_repository import RequestDetailRepository
-from core.constants.personnel_types import PERSONNEL_TYPE_PERSONAL_FIJO
+from core.constants.personnel_types import (
+    PERSONNEL_TYPE_PERSONAL_FIJO,
+    PERSONNEL_TYPE_RESIDENTE,
+)
+from core.utils.dates import generate_date_range
 
 
 class RequestDetailService:
@@ -63,14 +68,16 @@ class RequestDetailService:
         # Paso 3: Validar reglas de dominio sobre el estado del personal y sector
         for p in personas_db:
             if not p.is_active:
-                raise ValueError(f"La persona con ID {p.id} ({p.name} {p.last_name}) no está activa.")
+                raise ValueError(f"La persona con ID {p.id} ({p.first_name} {p.last_name}) no está activa.")
             # Un Jefe de Servicio puede pedir viandas para Personal Fijo sólo si pertenece a su mismo sector
             if p.personnel_type.name == PERSONNEL_TYPE_PERSONAL_FIJO and p.sector_id != sector_id:
                 raise ValueError(f"No se puede solicitar comida para Personal Fijo de otro sector (Persona ID: {p.id}).")
+            # Un Residente con sector asignado sólo puede recibir viandas solicitadas por su sector asignado
+            if p.personnel_type.name == PERSONNEL_TYPE_RESIDENTE and p.sector_id is not None and p.sector_id != sector_id:
+                raise ValueError(f"No se puede solicitar comida para un Residente asignado a otro sector (Persona ID: {p.id}).")
 
-        # Paso 4: Generar el rango de fechas entre inicio y fin
-        delta = end_date - start_date
-        fechas = [start_date + timedelta(days=i) for i in range(delta.days + 1)]
+        # Paso 4: Generar el rango de fechas entre inicio y fin usando helper de fechas
+        fechas = generate_date_range(start_date, end_date)
 
         # Paso 5: Consultar solicitudes preexistentes para omitir duplicados
         existing_keys = set()
@@ -85,16 +92,40 @@ class RequestDetailService:
 
         requests_to_save = []
         
-        # Paso 6: Construir entidades RequestDetail omitiendo combinaciones duplicadas
+        # Paso 6: Construir entidades RequestDetail evaluando cupo (Regular vs Excepcion)
         for meal_type_id_str, person_ids in meal_data.items():
             meal_type_id = int(meal_type_id_str)
             
+            # Obtener el cupo configurado para este sector y tipo de comida
+            quota = QuotaService.get_by_sector_and_meal(sector_id, meal_type_id)
+            quota_limit = quota.amount if quota else 0
+            
             for fecha_actual in fechas:
-                condition = "Regular"
+                # Contar cuántas viandas 'Regular' ya existen para este sector, comida y fecha (excluyendo el pedido actual si se edita)
+                regular_count = (
+                    db.session.query(func.count(RequestDetail.id))
+                    .join(RequestDetail.order)
+                    .filter(
+                        RequestDetail.order.has(sector_id=sector_id),
+                        RequestDetail.meal_date == fecha_actual,
+                        RequestDetail.meal_type_id == meal_type_id,
+                        RequestDetail.condition == "Regular",
+                        RequestDetail.order_id != order_id,
+                    )
+                    .scalar()
+                    or 0
+                )
                 
                 for p_id in person_ids:
                     if (p_id, fecha_actual, meal_type_id) in existing_keys:
                         continue
+                    
+                    # Si aún no se superó el límite de comensales del cupo, es Regular; sino Excepción
+                    if quota_limit > 0 and regular_count < quota_limit:
+                        condition = "Regular"
+                        regular_count += 1
+                    else:
+                        condition = "Excepcion"
                         
                     p = personas_dict[p_id]
                     nueva_vianda = RequestDetail(

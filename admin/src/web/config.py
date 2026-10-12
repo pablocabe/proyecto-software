@@ -5,8 +5,12 @@ from cachelib import FileSystemCache
 
 
 class Config:
-    # Si no existe la variable de entorno SECRET_KEY se utiliza por defecto 'mysecretkey'
-    SECRET_KEY = os.environ.get("SECRET_KEY", "mysecretkey")
+    # Si no existe SECRET_KEY se usa un default local (≥32 bytes para HS256/JWT).
+    # En producción siempre definir SECRET_KEY (y opcionalmente JWT_SECRET_KEY).
+    SECRET_KEY = os.environ.get(
+        "SECRET_KEY",
+        "dev-only-change-me-hospital-ludovica-32b",
+    )
     TESTING = False
 
     # Flask-Session (server-side). 'filesystem' está deprecado; usar cachelib.
@@ -22,6 +26,11 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     # En desarrollo (HTTP) False; en producción se sobrescribe a True.
     SESSION_COOKIE_SECURE = False
+
+    # JWT para la API (/api/*). Misma SECRET_KEY salvo que se defina JWT_SECRET_KEY.
+    JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY") or SECRET_KEY
+    JWT_ALGORITHM = "HS256"
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=8)
 
 
 # Las siguientes clases heredan de Config

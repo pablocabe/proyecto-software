@@ -63,7 +63,11 @@ def has_permission(permission: str) -> bool:
 
 
 def refresh_session_if_stale() -> bool:
-    """Si el usuario de sesión fue bloqueado o borrado, limpia y devuelve False."""
+    """Si el usuario de sesión fue bloqueado o borrado, limpia y devuelve False.
+
+    También sincroniza nombre y permisos desde la BD (p. ej. tras un seed nuevo),
+    para que el menú lateral refleje permisos sin forzar un re-login.
+    """
     user_id = current_user_id()
     if user_id is None:
         return False
@@ -71,6 +75,8 @@ def refresh_session_if_stale() -> bool:
     if user is None:
         clear_session()
         return False
+    session[SESSION_USER_NAME] = f"{user.first_name} {user.last_name}"
+    session[SESSION_PERMISSIONS] = AuthService.permission_names_for(user)
     return True
 
 

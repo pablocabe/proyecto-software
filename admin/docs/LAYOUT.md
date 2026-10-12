@@ -76,6 +76,7 @@ El oscuro es el otro set, activo solo con `data-theme="dark"` en `<html>`. Tambi
 | hover            | `#4D1A55` | `#D4B8E4` |
 | on-accent        | `#FFFFFF` | `#0F0B12` |
 | danger           | `#B42318` | `#F04438` |
+| positive         | `#0F766E` | `#5EB3A8` |
 
 
 Criterio: el violeta institucional es **acento**, no atmósfera completa. Fondos neutros fríos.
@@ -122,7 +123,36 @@ Cuando nazca un módulo, en el mismo MR:
 2. Sacar `is-unavailable`.
 3. Marcar activo con la clase Bootstrap `active` según `request.endpoint`.
 
-**Paleta en componentes Bootstrap:** las clases compiladas (`.btn-primary`, `.page-link`, focus de inputs, badges semánticos) usan el azul/verde por defecto de Bootstrap aunque `--bs-primary` esté en `:root`. En `styles.css` se remapean a los tokens de esta página. No usar `text-bg-success` / `text-bg-info` (verde/cyan); para estados de usuario usar `badge-status-active`, `badge-status-blocked`, `badge-status-admin`.
+**Paleta en componentes Bootstrap:** las clases compiladas (`.btn-primary`, `.page-link`, focus de inputs, badges semánticos) usan el azul/verde por defecto de Bootstrap aunque `--bs-primary` esté en `:root`. En `styles.css` se remapean a los tokens de esta página.
+
+### Clases permitidas / prohibidas (módulos)
+
+Usar siempre tokens o clases ya remapeadas. Objetivo: mismo look en claro y oscuro, sin verde/amarillo/cyan de Bootstrap.
+
+| Uso | Usar | No usar |
+| --- | ---- | ------- |
+| CTA principal (Nuevo, Guardar, Confirmar) | `btn-primary` | `btn-success`, `btn-info` |
+| Filtrar / Cancelar / Volver | `btn-outline-primary` (filtrar) / `btn-outline-secondary` (cancelar, volver) | `btn-warning`, `btn-secondary` “de fábrica” sin remap |
+| Acciones de fila en listados | **Ver** `btn-outline-secondary` · **Editar** `btn-outline-primary` · **Activar** `btn-outline-positive` · **Desactivar** `btn-outline-danger` | Invertir Ver/Editar; `btn-outline-primary` en Activar; omitir Eliminar en un módulo y no en otro |
+| Destructiva (fuera de fila) | `btn-outline-danger` o `btn-danger` | — |
+| Activar / restaurar | `btn-outline-positive` | `btn-outline-success`, `btn-success` |
+| Estado activo / inactivo | `badge-status-active`, `badge-status-blocked` | `bg-success`, `bg-secondary`, `text-bg-success` |
+| Pedido / autorización | `badge-status-confirmed`, `badge-status-authorized`, `badge-status-rejected`, `badge-status-review`, `badge-status-pending` | `bg-warning text-dark`, `bg-light`, `bg-dark` |
+| Regular / Excepción | `badge-status-regular`, `badge-status-exception` | `bg-warning`, `bg-info` |
+| Tipo de comida / menú | `badge-meal`, `badge-neutral` | un color Bootstrap distinto por comida |
+| Rol (ej. Jefe) | `badge-role` | `bg-info text-dark` |
+| Íconos de acento | `icon-accent` o `text-primary` | `text-success`, `text-warning`, `text-info` |
+| Contraste forzado | — | `text-dark`, `bg-light`, `bg-dark`, `*-subtle` de success/info |
+| Encabezado de tabla | thead por defecto (ya estilizado en `styles.css`) | `table-dark` |
+
+`styles.css` incluye un **parche defensivo**: si queda un `btn-success` / `btn-info` / `btn-warning` sueltos, se ven como primary/neutro. Igual, en código nuevo preferí las clases de la columna “Usar”.
+
+Referencia rápida de badges de estado (todos con tokens `--accent` / `--danger` / `--fg-muted`):
+
+- `badge-status-active` / `badge-status-blocked` / `badge-status-admin`
+- `badge-status-confirmed` / `badge-status-authorized` / `badge-status-rejected` / `badge-status-review`
+- `badge-status-regular` / `badge-status-exception`
+- `badge-meal` / `badge-neutral` / `badge-role`
 
 ---
 

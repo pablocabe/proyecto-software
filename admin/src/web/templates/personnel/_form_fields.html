@@ -1,9 +1,9 @@
 {# Campos compartidos de alta/edición de Personal. Espera: form, errores, personnel_types, menu_types, sectors, residente_type_id, mode ('create'|'edit'), prefix (opcional, para ids únicos en modales) #}
 {% set prefix = prefix | default(mode) %}
 
-{% if errores.form %}
-    <div class="alert alert-danger" role="alert">{{ errores.form }}</div>
-{% endif %}
+<div class="alert alert-danger form-global-error {% if not errores.form %}d-none{% endif %}" role="alert">
+    {{ errores.form if errores.form else '' }}
+</div>
 
 <div class="row g-3">
     <div class="col-md-6">
@@ -13,12 +13,10 @@
         <input class="form-control {% if errores.first_name %}is-invalid{% endif %}"
                type="text" id="{{ prefix }}_first_name" name="first_name"
                value="{{ form.get('first_name', '') }}" required maxlength="50"
+               pattern="[A-Za-zÀ-ÿ\u00f1\u00d1]+(?:[ '\-][A-Za-zÀ-ÿ\u00f1\u00d1]+)*"
+               title="Solo letras, espacios, guión o apóstrofe"
                autocomplete="given-name">
-        {% if errores.first_name %}
-            <div class="invalid-feedback d-block">{{ errores.first_name }}</div>
-        {% else %}
-            <div class="invalid-feedback">El nombre es obligatorio.</div>
-        {% endif %}
+        <div class="invalid-feedback {% if errores.first_name %}d-block{% endif %}">{{ errores.first_name or 'El nombre es obligatorio y solo puede contener letras.' }}</div>
     </div>
 
     <div class="col-md-6">
@@ -28,12 +26,10 @@
         <input class="form-control {% if errores.last_name %}is-invalid{% endif %}"
                type="text" id="{{ prefix }}_last_name" name="last_name"
                value="{{ form.get('last_name', '') }}" required maxlength="50"
+               pattern="[A-Za-zÀ-ÿ\u00f1\u00d1]+(?:[ '\-][A-Za-zÀ-ÿ\u00f1\u00d1]+)*"
+               title="Solo letras, espacios, guión o apóstrofe"
                autocomplete="family-name">
-        {% if errores.last_name %}
-            <div class="invalid-feedback d-block">{{ errores.last_name }}</div>
-        {% else %}
-            <div class="invalid-feedback">El apellido es obligatorio.</div>
-        {% endif %}
+        <div class="invalid-feedback {% if errores.last_name %}d-block{% endif %}">{{ errores.last_name or 'El apellido es obligatorio y solo puede contener letras.' }}</div>
     </div>
 
     <div class="col-md-6">
@@ -45,11 +41,7 @@
                value="{{ form.get('dni', '') }}" required maxlength="8" minlength="7"
                pattern="[0-9]{7,8}" inputmode="numeric"
                autocomplete="off">
-        {% if errores.dni %}
-            <div class="invalid-feedback d-block">{{ errores.dni }}</div>
-        {% else %}
-            <div class="invalid-feedback">El DNI debe tener 7 u 8 dígitos numéricos.</div>
-        {% endif %}
+        <div class="invalid-feedback {% if errores.dni %}d-block{% endif %}">{{ errores.dni or 'El DNI debe tener 7 u 8 dígitos numéricos.' }}</div>
     </div>
 
     <div class="col-md-6">
@@ -61,25 +53,24 @@
             <option value="">Elegí un tipo de personal</option>
             {% for pt in personnel_types %}
                 <option value="{{ pt.id }}"
+                    data-is-residente="{{ 'true' if (residente_type_id and pt.id|string == residente_type_id|string) or pt.name|lower == 'residente' else 'false' }}"
                     {% if form.get('personnel_type_id')|string == pt.id|string %}selected{% endif %}>
                     {{ pt.name }}
                 </option>
             {% endfor %}
         </select>
-        {% if errores.personnel_type_id %}
-            <div class="invalid-feedback d-block">{{ errores.personnel_type_id }}</div>
-        {% else %}
-            <div class="invalid-feedback">Seleccioná el tipo de personal.</div>
-        {% endif %}
+        <div class="invalid-feedback {% if errores.personnel_type_id %}d-block{% endif %}">{{ errores.personnel_type_id or 'Seleccioná el tipo de personal.' }}</div>
     </div>
 
-    <div class="col-md-6 sector-field-wrapper">
+    <div class="col-md-6 sector-field-wrapper" data-residente-type-id="{{ residente_type_id | default('') }}">
+        {% set current_type = form.get('personnel_type_id')|string %}
+        {% set is_residente_initial = (residente_type_id and current_type == residente_type_id|string) %}
         <label class="form-label" for="{{ prefix }}_sector_id">
-            Sector <span class="text-danger sector-required-star" aria-hidden="true">*</span>
+            Sector <span class="text-danger sector-required-star" aria-hidden="true" {% if is_residente_initial or not current_type %}style="display: none;"{% endif %}>*</span>
         </label>
         <select class="form-select sector-select {% if errores.sector_id %}is-invalid{% endif %}"
                 id="{{ prefix }}_sector_id" name="sector_id">
-            <option value="">Elegí un sector</option>
+            <option value="">Sin sector</option>
             {% for sector in sectors %}
                 <option value="{{ sector.id }}"
                     {% if form.get('sector_id')|string == sector.id|string %}selected{% endif %}>
@@ -87,12 +78,8 @@
                 </option>
             {% endfor %}
         </select>
-        {% if errores.sector_id %}
-            <div class="invalid-feedback d-block">{{ errores.sector_id }}</div>
-        {% else %}
-            <div class="invalid-feedback">El sector es obligatorio para Personal Fijo.</div>
-        {% endif %}
-        <div class="form-text sector-help-text">Los residentes no tienen sector asignado.</div>
+        <div class="invalid-feedback {% if errores.sector_id %}d-block{% endif %}">{{ errores.sector_id or 'El sector es obligatorio para Personal Fijo.' }}</div>
+        <div class="form-text sector-help-text">{% if not is_residente_initial %}Obligatorio para Personal Fijo.{% endif %}</div>
     </div>
 
     <div class="col-md-6">
@@ -109,101 +96,6 @@
                 </option>
             {% endfor %}
         </select>
-        {% if errores.menu_type_id %}
-            <div class="invalid-feedback d-block">{{ errores.menu_type_id }}</div>
-        {% else %}
-            <div class="invalid-feedback">Seleccioná un tipo de menú.</div>
-        {% endif %}
-    </div>
-
-    <div class="col-md-6">
-        <label class="form-label" for="{{ prefix }}_is_active">
-            Estado <span class="text-danger" aria-hidden="true">*</span>
-        </label>
-        <select class="form-select {% if errores.is_active %}is-invalid{% endif %}"
-                id="{{ prefix }}_is_active" name="is_active" required>
-            <option value="1" {% if form.get('is_active')|string != '0' %}selected{% endif %}>Activo</option>
-            <option value="0" {% if form.get('is_active')|string == '0' %}selected{% endif %}>Inactivo</option>
-        </select>
-        {% if errores.is_active %}
-            <div class="invalid-feedback d-block">{{ errores.is_active }}</div>
-        {% endif %}
+        <div class="invalid-feedback {% if errores.menu_type_id %}d-block{% endif %}">{{ errores.menu_type_id or 'Seleccioná un tipo de menú.' }}</div>
     </div>
 </div>
-
-<script>
-    if (!window.personnelFormScriptLoaded) {
-        window.personnelFormScriptLoaded = true;
-        document.addEventListener("DOMContentLoaded", function () {
-            const residenteTypeId = {{ residente_type_id | tojson }};
-
-            function bindPersonnelForm(form) {
-                const typeSelect = form.querySelector('.personnel-type-select');
-                const sectorField = form.querySelector('.sector-field-wrapper');
-                const sectorSelect = form.querySelector('.sector-select');
-                const sectorStar = form.querySelector('.sector-required-star');
-                const sectorHelp = form.querySelector('.sector-help-text');
-
-                function syncSector() {
-                    if (!typeSelect || !sectorSelect) return;
-                    const isResidente = residenteTypeId && typeSelect.value === String(residenteTypeId);
-                    if (isResidente) {
-                        sectorSelect.value = "";
-                        sectorSelect.required = false;
-                        sectorSelect.classList.remove("is-invalid");
-                        sectorSelect.disabled = true;
-                        if (sectorStar) sectorStar.style.display = "none";
-                        if (sectorHelp) sectorHelp.textContent = "Los residentes no tienen sector asignado.";
-                        if (sectorField) sectorField.style.opacity = "0.5";
-                    } else {
-                        sectorSelect.disabled = false;
-                        sectorSelect.required = Boolean(typeSelect.value);
-                        if (sectorStar) sectorStar.style.display = "inline";
-                        if (sectorHelp) sectorHelp.textContent = "Obligatorio para Personal Fijo.";
-                        if (sectorField) sectorField.style.opacity = "1";
-                    }
-                }
-
-                if (typeSelect) {
-                    typeSelect.addEventListener("change", syncSector);
-                    syncSector();
-                }
-
-                form.addEventListener("submit", function (event) {
-                    syncSector();
-                    if (!form.checkValidity()) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        form.classList.add("was-validated");
-                        const firstInvalid = form.querySelector(":invalid");
-                        if (firstInvalid) firstInvalid.focus();
-                    }
-                }, false);
-            }
-
-            document.querySelectorAll("form").forEach(form => {
-                if (form.querySelector(".personnel-type-select")) {
-                    bindPersonnelForm(form);
-                }
-            });
-            
-            // Re-bind forms if they are added dynamically (e.g. modals opening)
-            const observer = new MutationObserver(mutations => {
-                mutations.forEach(mutation => {
-                    mutation.addedNodes.forEach(node => {
-                        if (node.nodeType === 1 && node.matches && node.matches('div.modal')) {
-                            const forms = node.querySelectorAll('form');
-                            forms.forEach(form => {
-                                if (form.querySelector(".personnel-type-select") && !form.hasAttribute('data-bound')) {
-                                    form.setAttribute('data-bound', 'true');
-                                    bindPersonnelForm(form);
-                                }
-                            });
-                        }
-                    });
-                });
-            });
-            observer.observe(document.body, { childList: true, subtree: true });
-        });
-    }
-</script>

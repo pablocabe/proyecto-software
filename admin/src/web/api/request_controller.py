@@ -1,0 +1,182 @@
+from datetime import date
+from flask import Blueprint, g, jsonify, request
+
+from core.constants.roles import ROLE_JEFE_DE_SERVICIO
+from core.services.order_service import OrderService, OrderValidationError
+from core.utils.dates import parse_api_date, parse_optional_date
+from core.validators.order_validator import OrderCreateDTO
+from web.helpers.jwt_auth import api_roles_required
+
+request_api_bp = Blueprint('request_api', __name__, url_prefix='/api/requests')
+
+
+def _api_error(code: str, message: str, status: int, fields: dict | None = None):
+    payload = {"error": {"code": code, "message": message}}
+    if fields:
+        payload["error"]["fields"] = fields
+    return jsonify(payload), status
+
+
+@request_api_bp.route('', methods=['GET'])
+@request_api_bp.route('/', methods=['GET'])
+@api_roles_required(ROLE_JEFE_DE_SERVICIO)
+def list_requests():
+    """GET /api/requests — listar pedidos con filtros y paginación."""
+    sector_id = g.api_user.sector_id
+    if not sector_id:
+        return _api_error("forbidden", "El Jefe de Servicio no tiene sector asignado.", 403)
+
+    status_filter = request.args.get("status")
+    s_date = parse_optional_date(request.args.get("start_date"))
+    e_date = parse_optional_date(request.args.get("end_date"))
+    meal_type_id = request.args.get("meal_type_id", type=int)
+    menu_type_id = request.args.get("menu_type_id", type=int)
+
+    filtered = []
+    for o in OrderService.list_orders(sector_id=sector_id):
+        status = OrderService.get_order_status(o)
+        if status_filter and status.lower() != status_filter.lower():
+            continue
+            
+        reqs = o.requests
+        if s_date:
+            reqs = [r for r in reqs if r.meal_date >= s_date]
+        if e_date:
+            reqs = [r for r in reqs if r.meal_date <= e_date]
+        if meal_type_id:
+            reqs = [r for r in reqs if r.meal_type_id == meal_type_id]
+        if menu_type_id:
+            reqs = [r for r in reqs if r.menu_type_id == menu_type_id]
+
+        if (s_date or e_date or meal_type_id or menu_type_id) and not reqs:
+            continue
+
+        filtered.append(OrderService.serialize_order_summary(o, reqs))
+
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = request.args.get("per_page", 25, type=int)
+    per_page = per_page if 1 <= per_page <= 100 else 25
+
+    total = len(filtered)
+    start_idx = (page - 1) * per_page
+
+    return jsonify({
+        "page": page,
+        "per_page": per_page,
+        "total": total,
+        "total_pages": max(1, (total + per_page - 1) // per_page),
+        "data": filtered[start_idx:start_idx + per_page]
+    }), 200
+
+
+@request_api_bp.route('', methods=['POST'])
+@request_api_bp.route('/', methods=['POST'])
+@api_roles_required(ROLE_JEFE_DE_SERVICIO)
+def create_request():
+    """POST /api/requests — crear un pedido atómico con sus viandas."""
+    body = request.get_json(silent=True)
+    if body is None:
+        return _api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
+
+    user = g.api_user
+    if not user.sector_id:
+        return _api_error("forbidden", "El usuario no pertenece a un sector.", 403)
+
+    try:
+        start_date = parse_api_date(body.get("start_date", ""))
+        end_date = parse_api_date(body.get("end_date", ""))
+        order_dto = OrderCreateDTO(load_date=date.today(), service_chief_id=user.id, sector_id=user.sector_id)
+
+        order = OrderService.create_full_order(
+            order_dto=order_dto,
+            start_date=start_date,
+            end_date=end_date,
+            meal_data=body.get("meal_data", {})
+        )
+        return jsonify({
+            "message": "Pedido creado exitosamente.",
+            "id": order.id,
+            "status": OrderService.get_order_status(order)
+        }), 201
+
+    except OrderValidationError as e:
+        return _api_error("order_validation_error", "Error al validar el pedido.", 409, e.errors)
+    except (ValueError, KeyError) as e:
+        return _api_error("validation_error", str(e), 400)
+    except Exception as e:
+        return _api_error("internal_error", f"Error interno: {str(e)}", 500)
+
+
+@request_api_bp.route('/<int:request_id>', methods=['GET'])
+@api_roles_required(ROLE_JEFE_DE_SERVICIO)
+def get_request(request_id):
+    """GET /api/requests/{request_id} — detalle completo de un pedido."""
+    order = OrderService.get_by_id(request_id)
+    if not order:
+        return _api_error("not_found", "Pedido no encontrado.", 404)
+    if g.api_user.sector_id and order.sector_id != g.api_user.sector_id:
+        return _api_error("forbidden", "No tiene permisos para ver pedidos de otro sector.", 403)
+
+    return jsonify(OrderService.serialize_order_detail(order)), 200
+
+
+@request_api_bp.route('/<int:request_id>', methods=['PUT'])
+@api_roles_required(ROLE_JEFE_DE_SERVICIO)
+def update_request(request_id):
+    """PUT /api/requests/{request_id} — modificar viandas de un pedido Confirmado."""
+    body = request.get_json(silent=True)
+    if body is None:
+        return _api_error("invalid_json", "Datos JSON requeridos.", 400)
+
+    try:
+        start_date = parse_api_date(body.get("start_date", ""))
+        end_date = parse_api_date(body.get("end_date", ""))
+        order = OrderService.update_order(
+            order_id=request_id,
+            sector_id=g.api_user.sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            meal_data=body.get("meal_data", {})
+        )
+        return jsonify({
+            "message": "Pedido modificado exitosamente.",
+            "id": order.id,
+            "status": OrderService.get_order_status(order)
+        }), 200
+    except ValueError as e:
+        msg = str(e)
+        code = "not_found" if "no encontrado" in msg else ("forbidden" if "permisos" in msg else "conflict")
+        status = 404 if code == "not_found" else (403 if code == "forbidden" else 409)
+        return _api_error(code, msg, status)
+    except Exception as e:
+        return _api_error("internal_error", str(e), 500)
+
+
+@request_api_bp.route('/<int:request_id>', methods=['DELETE'])
+@api_roles_required(ROLE_JEFE_DE_SERVICIO)
+def delete_request(request_id):
+    """DELETE /api/requests/{request_id} — eliminar un pedido Confirmado."""
+    try:
+        OrderService.delete_order(request_id, g.api_user.sector_id)
+        return jsonify({}), 200
+    except ValueError as e:
+        msg = str(e)
+        status = 404 if "no existe" in msg else (403 if "permisos" in msg else 409)
+        return _api_error("error", msg, status)
+    except Exception as e:
+        return _api_error("internal_error", str(e), 500)
+
+
+@request_api_bp.route('/availability', methods=['GET'])
+@api_roles_required(ROLE_JEFE_DE_SERVICIO)
+def check_availability():
+    """GET /api/requests/availability — consultar viandas ocupadas por rango de fechas."""
+    s_date = parse_optional_date(request.args.get("start_date"))
+    e_date = parse_optional_date(request.args.get("end_date"))
+
+    if not s_date or not e_date:
+        if request.args.get("start_date") or request.args.get("end_date"):
+            return _api_error("validation_error", "Formato de fechas inválido (YYYY-MM-DD).", 400)
+        return jsonify({"taken": []}), 200
+
+    return jsonify({"taken": OrderService.get_taken_meals(s_date, e_date)}), 200

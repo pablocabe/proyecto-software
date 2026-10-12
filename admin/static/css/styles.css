@@ -67,6 +67,9 @@
     --accent-muted: color-mix(in srgb, #37003c 12%, white);
     --on-accent: #ffffff;
     --danger: #b42318;
+    --positive: #0f766e;
+    --positive-hover: #0d5f59;
+    --positive-rgb: 15, 118, 110;
 
     --bs-primary: #37003c;
     --bs-primary-rgb: 55, 0, 60;
@@ -101,6 +104,9 @@
     --accent-muted: color-mix(in srgb, #c4a0d8 15%, transparent);
     --on-accent: #0f0b12;
     --danger: #f04438;
+    --positive: #5eb3a8;
+    --positive-hover: #7bc4b8;
+    --positive-rgb: 94, 179, 168;
 
     --bs-primary: #c4a0d8;
     --bs-primary-rgb: 196, 160, 216;
@@ -494,6 +500,151 @@ h3,
     --bs-btn-disabled-border-color: var(--danger);
 }
 
+/* Activar / restaurar: teal propio (no success de Bootstrap) */
+.btn-outline-positive {
+    --bs-btn-color: var(--positive);
+    --bs-btn-border-color: var(--positive);
+    --bs-btn-hover-color: #ffffff;
+    --bs-btn-hover-bg: var(--positive);
+    --bs-btn-hover-border-color: var(--positive);
+    --bs-btn-focus-shadow-rgb: var(--positive-rgb);
+    --bs-btn-active-color: #ffffff;
+    --bs-btn-active-bg: var(--positive-hover);
+    --bs-btn-active-border-color: var(--positive-hover);
+    --bs-btn-disabled-color: var(--positive);
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--positive);
+}
+
+/* En oscuro, el coral #f04438 queda demasiado neón: profundizar y hover suave */
+[data-theme="dark"] .btn-outline-danger {
+    --bs-btn-color: color-mix(in srgb, var(--danger) 78%, var(--fg));
+    --bs-btn-border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+    --bs-btn-hover-color: #ffffff;
+    --bs-btn-hover-bg: color-mix(in srgb, var(--danger) 72%, black);
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--danger) 72%, black);
+    --bs-btn-active-color: #ffffff;
+    --bs-btn-active-bg: color-mix(in srgb, var(--danger) 65%, black);
+    --bs-btn-active-border-color: color-mix(in srgb, var(--danger) 65%, black);
+    --bs-btn-disabled-color: color-mix(in srgb, var(--danger) 45%, var(--fg-muted));
+    --bs-btn-disabled-border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+}
+
+[data-theme="dark"] .btn-outline-positive {
+    --bs-btn-color: color-mix(in srgb, var(--positive) 82%, var(--fg));
+    --bs-btn-border-color: color-mix(in srgb, var(--positive) 55%, var(--border));
+    --bs-btn-hover-color: var(--on-accent);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--positive) 72%, black);
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--positive) 72%, black);
+    --bs-btn-active-color: var(--on-accent);
+    --bs-btn-active-bg: color-mix(in srgb, var(--positive) 65%, black);
+    --bs-btn-active-border-color: color-mix(in srgb, var(--positive) 65%, black);
+    --bs-btn-disabled-color: color-mix(in srgb, var(--positive) 45%, var(--fg-muted));
+    --bs-btn-disabled-border-color: color-mix(in srgb, var(--positive) 35%, var(--border));
+}
+
+/* Secundario / peligro rellenos: mismos tokens (Bootstrap trae gris/rojo compilado) */
+.btn-secondary {
+    --bs-btn-color: var(--fg);
+    --bs-btn-bg: color-mix(in srgb, var(--fg-muted) 14%, var(--surface));
+    --bs-btn-border-color: var(--border);
+    --bs-btn-hover-color: var(--fg);
+    --bs-btn-hover-bg: var(--accent-muted);
+    --bs-btn-hover-border-color: var(--border);
+    --bs-btn-focus-shadow-rgb: var(--bs-secondary-rgb);
+    --bs-btn-active-color: var(--fg);
+    --bs-btn-active-bg: var(--accent-muted);
+    --bs-btn-active-border-color: var(--border);
+    --bs-btn-disabled-color: var(--fg-muted);
+    --bs-btn-disabled-bg: color-mix(in srgb, var(--fg-muted) 10%, var(--surface));
+    --bs-btn-disabled-border-color: var(--border);
+}
+
+.btn-danger {
+    --bs-btn-color: #ffffff;
+    --bs-btn-bg: var(--danger);
+    --bs-btn-border-color: var(--danger);
+    --bs-btn-hover-color: #ffffff;
+    --bs-btn-hover-bg: color-mix(in srgb, var(--danger) 85%, black);
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--danger) 85%, black);
+    --bs-btn-focus-shadow-rgb: var(--bs-danger-rgb);
+    --bs-btn-active-color: #ffffff;
+    --bs-btn-active-bg: color-mix(in srgb, var(--danger) 80%, black);
+    --bs-btn-active-border-color: color-mix(in srgb, var(--danger) 80%, black);
+    --bs-btn-disabled-color: #ffffff;
+    --bs-btn-disabled-bg: var(--danger);
+    --bs-btn-disabled-border-color: var(--danger);
+}
+
+/*
+  Parche defensivo: success/info/warning de Bootstrap no forman parte de la
+  paleta. Si algún template todavía los usa, se ven como primary/neutro.
+  Preferir btn-primary / badge-status-* / badge-meal en código nuevo.
+*/
+.btn-success,
+.btn-info {
+    --bs-btn-color: var(--on-accent);
+    --bs-btn-bg: var(--accent);
+    --bs-btn-border-color: var(--accent);
+    --bs-btn-hover-color: var(--on-accent);
+    --bs-btn-hover-bg: var(--accent-hover);
+    --bs-btn-hover-border-color: var(--accent-hover);
+    --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+    --bs-btn-active-color: var(--on-accent);
+    --bs-btn-active-bg: var(--accent-hover);
+    --bs-btn-active-border-color: var(--accent-hover);
+    --bs-btn-disabled-color: var(--on-accent);
+    --bs-btn-disabled-bg: var(--accent);
+    --bs-btn-disabled-border-color: var(--accent);
+}
+
+.btn-warning {
+    --bs-btn-color: var(--fg);
+    --bs-btn-bg: color-mix(in srgb, var(--fg-muted) 14%, var(--surface));
+    --bs-btn-border-color: var(--border);
+    --bs-btn-hover-color: var(--fg);
+    --bs-btn-hover-bg: var(--accent-muted);
+    --bs-btn-hover-border-color: var(--border);
+    --bs-btn-focus-shadow-rgb: var(--bs-secondary-rgb);
+    --bs-btn-active-color: var(--fg);
+    --bs-btn-active-bg: var(--accent-muted);
+    --bs-btn-active-border-color: var(--border);
+    --bs-btn-disabled-color: var(--fg-muted);
+    --bs-btn-disabled-bg: color-mix(in srgb, var(--fg-muted) 10%, var(--surface));
+    --bs-btn-disabled-border-color: var(--border);
+}
+
+.btn-outline-success,
+.btn-outline-info {
+    --bs-btn-color: var(--accent);
+    --bs-btn-border-color: var(--accent);
+    --bs-btn-hover-color: var(--on-accent);
+    --bs-btn-hover-bg: var(--accent);
+    --bs-btn-hover-border-color: var(--accent);
+    --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+    --bs-btn-active-color: var(--on-accent);
+    --bs-btn-active-bg: var(--accent);
+    --bs-btn-active-border-color: var(--accent);
+    --bs-btn-disabled-color: var(--accent);
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--accent);
+}
+
+.btn-outline-warning {
+    --bs-btn-color: var(--fg-muted);
+    --bs-btn-border-color: var(--border);
+    --bs-btn-hover-color: var(--fg);
+    --bs-btn-hover-bg: var(--accent-muted);
+    --bs-btn-hover-border-color: var(--border);
+    --bs-btn-focus-shadow-rgb: var(--bs-secondary-rgb);
+    --bs-btn-active-color: var(--fg);
+    --bs-btn-active-bg: var(--accent-muted);
+    --bs-btn-active-border-color: var(--border);
+    --bs-btn-disabled-color: var(--fg-muted);
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--border);
+}
+
 .form-control:focus,
 .form-select:focus {
     border-color: var(--accent);
@@ -637,7 +788,7 @@ h3,
     --bs-alert-link-color: var(--danger);
 }
 
-/* Estados de usuario: sin verde/cyan de Bootstrap; solo tokens de paleta */
+/* Badges de estado / catálogo: sin verde/cyan/amarillo de Bootstrap */
 .badge-status-active {
     background-color: var(--accent-muted);
     color: var(--accent);
@@ -651,6 +802,155 @@ h3,
 .badge-status-admin {
     background-color: var(--accent);
     color: var(--on-accent);
+}
+
+.badge-status-confirmed,
+.badge-status-pending {
+    background-color: color-mix(in srgb, var(--fg-muted) 14%, var(--surface));
+    color: var(--fg-muted);
+}
+
+.badge-status-authorized {
+    background-color: var(--accent);
+    color: var(--on-accent);
+}
+
+.badge-status-rejected {
+    background-color: color-mix(in srgb, var(--danger) 14%, var(--surface));
+    color: var(--danger);
+}
+
+.badge-status-review {
+    background-color: var(--accent-muted);
+    color: var(--accent);
+}
+
+.badge-status-regular {
+    background-color: color-mix(in srgb, var(--fg-muted) 12%, var(--surface));
+    color: var(--fg);
+    border: 1px solid var(--border);
+}
+
+.badge-status-exception {
+    background-color: var(--accent-muted);
+    color: var(--accent);
+}
+
+/* Tipo de comida / menú / rol: misma familia de tokens */
+.badge-meal {
+    background-color: var(--accent-muted);
+    color: var(--accent);
+}
+
+.badge-neutral {
+    background-color: color-mix(in srgb, var(--fg-muted) 12%, var(--surface));
+    color: var(--fg);
+    border: 1px solid var(--border);
+}
+
+.badge-role {
+    background-color: var(--accent-muted);
+    color: var(--accent);
+}
+
+.icon-accent {
+    color: var(--accent);
+}
+
+/* Modales, list-group e input-group: respetan claro/oscuro */
+.modal-content {
+    background-color: var(--surface);
+    color: var(--fg);
+    border-color: var(--border);
+}
+
+.modal-header,
+.modal-footer {
+    border-color: var(--border);
+}
+
+.modal-header .btn-close {
+    filter: var(--btn-close-filter, none);
+}
+
+[data-theme="dark"] .modal-header .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.list-group-item {
+    background-color: var(--surface);
+    color: var(--fg);
+    border-color: var(--border);
+}
+
+.input-group-text {
+    background-color: color-mix(in srgb, var(--accent) 6%, var(--surface));
+    color: var(--fg-muted);
+    border-color: var(--border);
+}
+
+code {
+    color: var(--accent);
+}
+
+/* Chips de filtros activos (personal, usuarios, sectores) */
+.filter-chips-container {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+}
+
+.filter-chip {
+    background-color: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+    color: var(--fg);
+    border-radius: 2rem;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.filter-chip:hover {
+    background-color: color-mix(in srgb, var(--accent) 18%, var(--surface));
+    border-color: var(--accent);
+}
+
+.filter-chip strong {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.filter-chip .btn-close {
+    font-size: 0.55rem;
+    padding: 0.2rem;
+    margin-left: 0.15rem;
+    opacity: 0.65;
+}
+
+.filter-chip .btn-close:hover {
+    opacity: 1;
+}
+
+.clear-all-filters-btn {
+    color: var(--danger);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.clear-all-filters-btn:hover {
+    color: var(--danger);
+    text-decoration: underline;
+    background-color: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 
 @media (max-width: 767.98px) {

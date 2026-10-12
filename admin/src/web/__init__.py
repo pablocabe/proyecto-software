@@ -1,14 +1,14 @@
 import os
 
 from flask import Flask
-from flask import render_template
+from flask import jsonify, render_template
 from flask_session import Session
 
 from .handlers.error import not_found, unauthorized, forbidden, internal_server_error, bad_request
 from .helpers.jinja_filters import register_filters
 from .config import config
 from core import database
-from web.controllers.request_controller import request_api_bp
+from web.api import register_api
 
 # env es para definir si el entorno es de desarrollo, testing o producción
 # static_folder es para definir la carpeta de archivos estáticos
@@ -53,8 +53,8 @@ def create_app(env="development", static_folder="../../static"):
     from .controllers.orders_controller import orders_bp
     from .controllers.authorization_controller import authorization_api_bp
     from .controllers.authorization_web_controller import authorizations_web_bp
+    from .controllers.settings_controller import settings_bp
     from .helpers.auth import login_required
-
     app.register_blueprint(auth_bp)
     app.register_blueprint(users_bp)
     app.register_blueprint(personnel_bp)
@@ -63,6 +63,46 @@ def create_app(env="development", static_folder="../../static"):
     app.register_blueprint(request_api_bp)
     app.register_blueprint(authorization_api_bp)
     app.register_blueprint(authorizations_web_bp)
+    app.register_blueprint(settings_bp)
+    register_api(app)
+
+    @app.before_request
+    def enforce_maintenance():
+        """Si el sitio está en mantenimiento, bloquea a quien no administra ajustes."""
+        from flask import request, session
+
+        from core.services.system_setting_service import SystemSettingService
+
+        endpoint = request.endpoint
+        if endpoint is None or endpoint == "static":
+            return None
+        if endpoint.startswith("auth."):
+            return None
+        # Login de API sigue disponible para que un admin pueda autenticarse
+        # por otros canales; el resto de /api responde JSON 503.
+        if endpoint == "api_auth.login":
+            return None
+        if not SystemSettingService.is_maintenance():
+            return None
+
+        permissions = session.get("permissions") or []
+        if "setting_update" in permissions:
+            return None
+
+        message = SystemSettingService.get_maintenance_message()
+        if request.path.startswith("/api/"):
+            return (
+                jsonify(
+                    {
+                        "error": {
+                            "code": "maintenance",
+                            "message": message,
+                        }
+                    }
+                ),
+                503,
+            )
+        return render_template("maintenance.html", message=message), 503
 
     @app.route("/")
     @login_required

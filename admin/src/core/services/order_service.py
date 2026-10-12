@@ -1,6 +1,8 @@
 from datetime import date
 
+from core.database import db
 from core.models.order import Order
+from core.models.request_detail import RequestDetail
 from core.repositories.order_repository import OrderRepository
 from core.services.user_service import UserService
 from core.services.sector_service import SectorService
@@ -160,4 +162,133 @@ class OrderService:
             raise ValueError(f"No se puede eliminar un pedido con estado '{status}'. Solo se pueden eliminar pedidos en estado 'Confirmado'.")
             
         OrderRepository.delete(order)
+
+    @staticmethod
+    def update_order(order_id: int, sector_id: int, start_date: date, end_date: date, meal_data: dict) -> Order:
+        """
+        Modifica un pedido si está en estado 'Confirmado' y pertenece al sector.
+        """
+        order = OrderRepository.get_by_id(order_id)
+        if not order:
+            raise ValueError("Pedido no encontrado.")
+        if order.sector_id != sector_id:
+            raise ValueError("No tiene permisos para modificar pedidos de otro sector.")
+        if OrderService.get_order_status(order) != "Confirmado":
+            raise ValueError("Solo se pueden modificar pedidos en estado 'Confirmado'.")
+
+        RequestDetailService.create_batch_requests(
+            order_id=order.id,
+            sector_id=order.sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            meal_data=meal_data
+        )
+        OrderRepository.commit()
+        return order
+
+    @staticmethod
+    def get_taken_meals(start_date: date, end_date: date) -> list[dict]:
+        """Obtiene las viandas ocupadas por persona y tipo de comida en un rango."""
+        taken_records = db.session.query(
+            RequestDetail.personnel_id,
+            RequestDetail.meal_type_id
+        ).filter(
+            RequestDetail.meal_date >= start_date,
+            RequestDetail.meal_date <= end_date
+        ).distinct().all()
+
+        return [{"personnel_id": r[0], "meal_type_id": r[1]} for r in taken_records]
+
+    @staticmethod
+    def serialize_order_summary(order: Order, requests_list: list | None = None) -> dict:
+        """
+        Serializa un pedido a JSON para listados de la API, calculando totales de comidas y menús.
+        """
+        reqs = requests_list if requests_list is not None else order.requests
+        meals_count: dict[str, int] = {}
+        menus_count: dict[str, int] = {}
+
+        for r in reqs:
+            m_type = r.meal_type.type if r.meal_type else str(r.meal_type_id)
+            meals_count[m_type] = meals_count.get(m_type, 0) + 1
+            menu_name = r.menu_type.name if r.menu_type else str(r.menu_type_id)
+            menus_count[menu_name] = menus_count.get(menu_name, 0) + 1
+
+        return {
+            "id": order.id,
+            "sector_id": order.sector_id,
+            "sector_name": order.sector.name if order.sector else None,
+            "load_date": order.load_date.isoformat(),
+            "status": OrderService.get_order_status(order),
+            "total_requests": len(reqs),
+            "totals_by_meal": meals_count,
+            "totals_by_menu": menus_count
+        }
+
+    @staticmethod
+    def serialize_order_detail(order: Order) -> dict:
+        """
+        Serializa el detalle completo de un pedido, discriminando solicitadas y autorizadas (referencia).
+        """
+        requested_meals: dict[str, int] = {}
+        requested_menus: dict[str, int] = {}
+        authorized_meals: dict[str, int] = {}
+        authorized_menus: dict[str, int] = {}
+        total_authorized = 0
+        has_reviews = False
+
+        details = []
+        for r in order.requests:
+            m_type = r.meal_type.type if r.meal_type else str(r.meal_type_id)
+            menu_name = r.menu_type.name if r.menu_type else str(r.menu_type_id)
+
+            requested_meals[m_type] = requested_meals.get(m_type, 0) + 1
+            requested_menus[menu_name] = requested_menus.get(menu_name, 0) + 1
+
+            auth_info = None
+            if r.authorization:
+                has_reviews = True
+                auth_info = {
+                    "id": r.authorization.id,
+                    "status": r.authorization.status,
+                    "is_delivered": r.authorization.is_delivered
+                }
+                if r.authorization.status == "Autorizada":
+                    total_authorized += 1
+                    authorized_meals[m_type] = authorized_meals.get(m_type, 0) + 1
+                    authorized_menus[menu_name] = authorized_menus.get(menu_name, 0) + 1
+
+            details.append({
+                "id": r.id,
+                "personnel_id": r.personnel_id,
+                "personnel_name": f"{r.personnel.last_name}, {r.personnel.first_name}" if r.personnel else None,
+                "meal_date": r.meal_date.isoformat(),
+                "meal_type": m_type,
+                "menu_type": menu_name,
+                "condition": r.condition,
+                "authorization": auth_info
+            })
+
+        response = {
+            "id": order.id,
+            "sector_id": order.sector_id,
+            "sector_name": order.sector.name if order.sector else None,
+            "load_date": order.load_date.isoformat(),
+            "status": OrderService.get_order_status(order),
+            "total_requested": len(order.requests),
+            "requested_totals": {
+                "by_meal": requested_meals,
+                "by_menu": requested_menus
+            },
+            "requests": details
+        }
+
+        if has_reviews:
+            response["authorized_totals"] = {
+                "total_authorized": total_authorized,
+                "by_meal": authorized_meals,
+                "by_menu": authorized_menus
+            }
+
+        return response
 
