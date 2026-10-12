@@ -4,7 +4,7 @@ from flask import Flask
 from flask import jsonify, render_template
 from flask_session import Session
 
-from .handlers.error import not_found, unauthorized, forbidden, internal_server_error, bad_request
+from .handlers import register_error_handlers
 from .helpers.jinja_filters import register_filters
 from .config import config
 from core import database
@@ -102,11 +102,7 @@ def create_app(env="development", static_folder="../../static"):
     def home():
         return render_template("home.html")
 
-    app.register_error_handler(400, bad_request)
-    app.register_error_handler(401, unauthorized)
-    app.register_error_handler(403, forbidden)
-    app.register_error_handler(404, not_found)
-    app.register_error_handler(500, internal_server_error)
+    register_error_handlers(app)
 
     @app.cli.command('reset-db')
     def reset_db():
