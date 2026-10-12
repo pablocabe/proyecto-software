@@ -7,7 +7,7 @@ Español solo acá / form_errors. Gates: login + permisos user_*.
 from datetime import datetime
 from math import ceil
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for, abort, session
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from pydantic import ValidationError
 
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
@@ -84,6 +84,11 @@ def index():
         per_page=per_page,
     )
 
+    jefes_por_sector = {
+        sector.id: UserService.list_jefes_for_sector_form(sector_id=sector.id)
+        for sector in sectores
+    }
+
     return render_template(
         "sectors/index.html",
         sectores=sectores,
@@ -91,8 +96,10 @@ def index():
         page=page,
         per_page=per_page,
         jefes_para_filtro=UserService.list_jefes_for_sector_form(),
+        jefes_por_sector=jefes_por_sector,
         is_jefe=is_jefe,
     )
+
 
 @sectors_bp.route("/<int:sector_id>", methods=["GET"])
 @permission_required("sector_show")
@@ -169,6 +176,8 @@ def new():
     form_data = request.form.to_dict()
     # Gotcha crucial: si no usamos getlist, perdemos jefes múltiples
     form_data["chief_ids"] = request.form.getlist("chief_ids")
+    # El estado no se edita en el formulario: los nuevos nacen activos.
+    form_data["is_active"] = "1"
 
     # Validación Capa 1 (DTO)
     try:
@@ -200,6 +209,8 @@ def edit(sector_id: int):
     except SectorNotFoundError:
         abort(404)
 
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json
+
     if request.method == "GET":
         form_data = _sector_to_form(sector)
         return render_template(
@@ -211,44 +222,58 @@ def edit(sector_id: int):
     # Método POST
     form_data = request.form.to_dict()
     form_data["chief_ids"] = request.form.getlist("chief_ids")
+    # El estado solo se cambia con Eliminar/Desactivar, no desde el formulario.
+    form_data["is_active"] = "1" if sector.is_active else "0"
 
     try:
         data = SectorFormDTO(**form_data)
     except ValidationError as error:
+        errores = mensajes_en_espanol(error)
+        if is_ajax:
+            return jsonify({"success": False, "errors": errores}), 422
         return render_template(
             "sectors/edit.html",
             sector_id=sector_id,
-            **_form_context(form=form_data, errores=mensajes_en_espanol(error), sector_id=sector_id),
+            **_form_context(form=form_data, errores=errores, sector_id=sector_id),
         )
 
     try:
         SectorService.update(sector_id, data)
     except SectorValidationError as error:
+        errores = codigos_en_espanol(error.errors)
+        if is_ajax:
+            return jsonify({"success": False, "errors": errores}), 422
         return render_template(
             "sectors/edit.html",
             sector_id=sector_id,
-            **_form_context(form=form_data, errores=codigos_en_espanol(error.errors), sector_id=sector_id),
+            **_form_context(form=form_data, errores=errores, sector_id=sector_id),
         )
 
     flash("Sector actualizado con éxito.", "success")
-    return redirect(url_for("sectors.show", sector_id=sector_id))
+    if is_ajax:
+        return jsonify({"success": True, "redirect": url_for("sectors.index")})
+    return redirect(url_for("sectors.index"))
 
 @sectors_bp.route("/<int:sector_id>/delete", methods=["POST"])
+@sectors_bp.route("/<int:sector_id>/toggle-active", methods=["POST"])
 @permission_required("sector_destroy")
 def delete(sector_id: int):
-    """Elimina o desactiva un sector según sus relaciones."""
+    """Cambia el estado del sector (Activar / Desactivar)."""
     try:
-        resultado = SectorService.destroy(sector_id)
-        if resultado == "deactivated":
-            flash("El sector fue desactivado porque contiene datos asociados.", "warning")
-        else:
-            flash("Sector eliminado físicamente con éxito.", "success")
+        new_state = SectorService.toggle_active(sector_id)
     except SectorNotFoundError:
-        flash("El sector no existe.", "error")
+        abort(404)
     except SectorValidationError as error:
-        # Se asume que extraemos el mensaje del diccionario devuelto
-        # Ejemplo: error.errors.get("is_active") -> "sector_has_active_users"
-        mensaje = codigos_en_espanol(error.errors).get("is_active", "No se pudo eliminar el sector.")
+        mensaje = codigos_en_espanol(error.errors).get(
+            "is_active",
+            "No se pudo cambiar el estado del sector.",
+        )
         flash(mensaje, "error")
+        return redirect(request.referrer or url_for("sectors.index"))
 
-    return redirect(url_for("sectors.index"))
+    if new_state:
+        flash("Sector activado con éxito.", "success")
+    else:
+        flash("Sector desactivado con éxito.", "warning")
+
+    return redirect(request.referrer or url_for("sectors.index"))
