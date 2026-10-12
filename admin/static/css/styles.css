@@ -67,16 +67,13 @@
     --accent-muted: color-mix(in srgb, #37003c 12%, white);
     --on-accent: #ffffff;
     --danger: #b42318;
-    --success: #198754;
-    --success-hover: #157347;
-    --success-subtle: rgba(25, 135, 84, 0.12);
 
     --bs-primary: #37003c;
     --bs-primary-rgb: 55, 0, 60;
     --bs-secondary: #5c5663;
     --bs-secondary-rgb: 92, 86, 99;
-    --bs-success: #198754;
-    --bs-success-rgb: 25, 135, 84;
+    --bs-success: #37003c;
+    --bs-success-rgb: 55, 0, 60;
     --bs-info: #4d1a55;
     --bs-info-rgb: 77, 26, 85;
     --bs-warning: #5c5663;
@@ -104,16 +101,13 @@
     --accent-muted: color-mix(in srgb, #c4a0d8 15%, transparent);
     --on-accent: #0f0b12;
     --danger: #f04438;
-    --success: #38c172;
-    --success-hover: #48d684;
-    --success-subtle: rgba(56, 193, 114, 0.16);
 
     --bs-primary: #c4a0d8;
     --bs-primary-rgb: 196, 160, 216;
     --bs-secondary: #a39baa;
     --bs-secondary-rgb: 163, 155, 170;
-    --bs-success: #38c172;
-    --bs-success-rgb: 56, 193, 114;
+    --bs-success: #c4a0d8;
+    --bs-success-rgb: 196, 160, 216;
     --bs-info: #d4b8e4;
     --bs-info-rgb: 212, 184, 228;
     --bs-warning: #a39baa;
@@ -500,6 +494,20 @@ h3,
     --bs-btn-disabled-border-color: var(--danger);
 }
 
+/* En oscuro, el coral #f04438 queda demasiado neón: profundizar y hover suave */
+[data-theme="dark"] .btn-outline-danger {
+    --bs-btn-color: color-mix(in srgb, var(--danger) 78%, var(--fg));
+    --bs-btn-border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+    --bs-btn-hover-color: #ffffff;
+    --bs-btn-hover-bg: color-mix(in srgb, var(--danger) 72%, black);
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--danger) 72%, black);
+    --bs-btn-active-color: #ffffff;
+    --bs-btn-active-bg: color-mix(in srgb, var(--danger) 65%, black);
+    --bs-btn-active-border-color: color-mix(in srgb, var(--danger) 65%, black);
+    --bs-btn-disabled-color: color-mix(in srgb, var(--danger) 45%, var(--fg-muted));
+    --bs-btn-disabled-border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+}
+
 /* Secundario / peligro rellenos: mismos tokens (Bootstrap trae gris/rojo compilado) */
 .btn-secondary {
     --bs-btn-color: var(--fg);
@@ -538,22 +546,7 @@ h3,
   paleta. Si algún template todavía los usa, se ven como primary/neutro.
   Preferir btn-primary / badge-status-* / badge-meal en código nuevo.
 */
-.btn-success {
-    --bs-btn-color: #ffffff;
-    --bs-btn-bg: var(--success);
-    --bs-btn-border-color: var(--success);
-    --bs-btn-hover-color: #ffffff;
-    --bs-btn-hover-bg: var(--success-hover);
-    --bs-btn-hover-border-color: var(--success-hover);
-    --bs-btn-focus-shadow-rgb: var(--bs-success-rgb);
-    --bs-btn-active-color: #ffffff;
-    --bs-btn-active-bg: var(--success-hover);
-    --bs-btn-active-border-color: var(--success-hover);
-    --bs-btn-disabled-color: #ffffff;
-    --bs-btn-disabled-bg: var(--success);
-    --bs-btn-disabled-border-color: var(--success);
-}
-
+.btn-success,
 .btn-info {
     --bs-btn-color: var(--on-accent);
     --bs-btn-bg: var(--accent);
@@ -586,21 +579,7 @@ h3,
     --bs-btn-disabled-border-color: var(--border);
 }
 
-.btn-outline-success {
-    --bs-btn-color: var(--success);
-    --bs-btn-border-color: var(--success);
-    --bs-btn-hover-color: #ffffff;
-    --bs-btn-hover-bg: var(--success);
-    --bs-btn-hover-border-color: var(--success);
-    --bs-btn-focus-shadow-rgb: var(--bs-success-rgb);
-    --bs-btn-active-color: #ffffff;
-    --bs-btn-active-bg: var(--success-hover);
-    --bs-btn-active-border-color: var(--success-hover);
-    --bs-btn-disabled-color: var(--success);
-    --bs-btn-disabled-bg: transparent;
-    --bs-btn-disabled-border-color: var(--success);
-}
-
+.btn-outline-success,
 .btn-outline-info {
     --bs-btn-color: var(--accent);
     --bs-btn-border-color: var(--accent);
@@ -747,10 +726,10 @@ h3,
 }
 
 .alert-success {
-    --bs-alert-color: var(--success);
-    --bs-alert-bg: var(--success-subtle);
-    --bs-alert-border-color: color-mix(in srgb, var(--success) 35%, var(--border));
-    --bs-alert-link-color: var(--success-hover);
+    --bs-alert-color: var(--accent);
+    --bs-alert-bg: var(--accent-muted);
+    --bs-alert-border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+    --bs-alert-link-color: var(--accent-hover);
 }
 
 .alert-info {
@@ -776,8 +755,8 @@ h3,
 
 /* Badges de estado / catálogo: sin verde/cyan/amarillo de Bootstrap */
 .badge-status-active {
-    background-color: var(--success-subtle);
-    color: var(--success);
+    background-color: var(--accent-muted);
+    color: var(--accent);
 }
 
 .badge-status-blocked {

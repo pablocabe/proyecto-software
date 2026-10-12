@@ -17,7 +17,7 @@
                 {% if person.is_active %}
                     <button type="submit" class="btn btn-outline-danger">Desactivar</button>
                 {% else %}
-                    <button type="submit" class="btn btn-outline-success">Activar</button>
+                    <button type="submit" class="btn btn-outline-primary">Activar</button>
                 {% endif %}
             </form>
             <a class="btn btn-outline-secondary" href="{{ url_for('personnel.index') }}">Volver al listado</a>
