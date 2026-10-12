@@ -67,6 +67,9 @@
     --accent-muted: color-mix(in srgb, #37003c 12%, white);
     --on-accent: #ffffff;
     --danger: #b42318;
+    --positive: #0f766e;
+    --positive-hover: #0d5f59;
+    --positive-rgb: 15, 118, 110;
 
     --bs-primary: #37003c;
     --bs-primary-rgb: 55, 0, 60;
@@ -101,6 +104,9 @@
     --accent-muted: color-mix(in srgb, #c4a0d8 15%, transparent);
     --on-accent: #0f0b12;
     --danger: #f04438;
+    --positive: #5eb3a8;
+    --positive-hover: #7bc4b8;
+    --positive-rgb: 94, 179, 168;
 
     --bs-primary: #c4a0d8;
     --bs-primary-rgb: 196, 160, 216;
@@ -494,6 +500,22 @@ h3,
     --bs-btn-disabled-border-color: var(--danger);
 }
 
+/* Activar / restaurar: teal propio (no success de Bootstrap) */
+.btn-outline-positive {
+    --bs-btn-color: var(--positive);
+    --bs-btn-border-color: var(--positive);
+    --bs-btn-hover-color: #ffffff;
+    --bs-btn-hover-bg: var(--positive);
+    --bs-btn-hover-border-color: var(--positive);
+    --bs-btn-focus-shadow-rgb: var(--positive-rgb);
+    --bs-btn-active-color: #ffffff;
+    --bs-btn-active-bg: var(--positive-hover);
+    --bs-btn-active-border-color: var(--positive-hover);
+    --bs-btn-disabled-color: var(--positive);
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--positive);
+}
+
 /* En oscuro, el coral #f04438 queda demasiado neón: profundizar y hover suave */
 [data-theme="dark"] .btn-outline-danger {
     --bs-btn-color: color-mix(in srgb, var(--danger) 78%, var(--fg));
@@ -506,6 +528,19 @@ h3,
     --bs-btn-active-border-color: color-mix(in srgb, var(--danger) 65%, black);
     --bs-btn-disabled-color: color-mix(in srgb, var(--danger) 45%, var(--fg-muted));
     --bs-btn-disabled-border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+}
+
+[data-theme="dark"] .btn-outline-positive {
+    --bs-btn-color: color-mix(in srgb, var(--positive) 82%, var(--fg));
+    --bs-btn-border-color: color-mix(in srgb, var(--positive) 55%, var(--border));
+    --bs-btn-hover-color: var(--on-accent);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--positive) 72%, black);
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--positive) 72%, black);
+    --bs-btn-active-color: var(--on-accent);
+    --bs-btn-active-bg: color-mix(in srgb, var(--positive) 65%, black);
+    --bs-btn-active-border-color: color-mix(in srgb, var(--positive) 65%, black);
+    --bs-btn-disabled-color: color-mix(in srgb, var(--positive) 45%, var(--fg-muted));
+    --bs-btn-disabled-border-color: color-mix(in srgb, var(--positive) 35%, var(--border));
 }
 
 /* Secundario / peligro rellenos: mismos tokens (Bootstrap trae gris/rojo compilado) */
