@@ -13,26 +13,15 @@ def parse_optional_date(date_string: str | None, default: date | None = None) ->
     Convierte un string opcional en date. Si es None o vacío, retorna el default.
     Lanza ValueError si el formato no es 'YYYY-MM-DD'.
     """
-    if not date_string or not date_string.strip():
+    if not date_string or not str(date_string).strip():
         return default
-    return datetime.strptime(date_string.strip(), "%Y-%m-%d").date()
-def parse_optional_date(date_string: str | None) -> date | None:
-    """
-    Parsea de forma segura un string de fecha opcional. Retorna None si está vacío o es inválido.
-    """
-    if not date_string:
-        return None
-    try:
-        return datetime.strptime(date_string, "%Y-%m-%d").date()
-    except (ValueError, TypeError):
-        return None
+    return datetime.strptime(str(date_string).strip(), "%Y-%m-%d").date()
 
 
 def format_api_date(date_obj: date | None) -> str | None:
     """
     Convierte un objeto date de Python en un string formato 'YYYY-MM-DD' para enviar en el JSON.
     """
-    if date_obj is None:
     if not date_obj:
         return None
     return date_obj.strftime("%Y-%m-%d")

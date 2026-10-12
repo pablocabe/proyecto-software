@@ -322,38 +322,6 @@ def seed_authorization_role_permissions(
     for permission in permissions:
         _ensure_role_permission(alimentacion_role, permission)
 
-def seed_quota_role_permissions(
-    roles: dict[str, Role],
-    permissions: list[Permission],
-) -> None:
-    """Asigna los permisos del módulo cupos según el rol."""
-    print("Permisos de cupos por rol...")
-
-    alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
-    jefe_role = roles[ROLE_JEFE_DE_SERVICIO]
-    comedor_role = roles[ROLE_SECTOR_COMEDOR]
-
-    for permission in permissions:
-        # Alimentación puede gestionar todos los cupos
-        _ensure_role_permission(alimentacion_role, permission)
-
-        # Jefe de Servicio solo puede consultar
-        if permission.name in ("quota_index", "quota_show"):
-            _ensure_role_permission(jefe_role, permission)
-
-        # Sector Comedor solo puede consultar
-        if permission.name in ("quota_index", "quota_show"):
-            _ensure_role_permission(comedor_role, permission)
-
-def seed_authorization_role_permissions(
-    roles: dict[str, Role],
-    permissions: list[Permission],
-) -> None:
-    """Asigna permisos de autorizaciones al Servicio de Alimentación."""
-    print("Permisos de autorizaciones por rol...")
-    alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
-    for permission in permissions:
-        _ensure_role_permission(alimentacion_role, permission)
 
 def seed_quota_role_permissions(
     roles: dict[str, Role],
@@ -612,26 +580,7 @@ def seed_test_data(roles: dict[str, Role]) -> None:
             db.session.flush()
             print(f"  + personal: {first_name} {last_name}")
 
-    # 5. Crear usuario de Servicio de Alimentación (para operar autorizaciones y cupos)
-    alim_email = "alimentacion@hospital.local"
-    existing_alim = db.session.scalar(select(User).filter_by(email=alim_email))
-    if existing_alim is None:
-        alim_user = User(
-            first_name="Responsable",
-            last_name="Alimentación",
-            email=alim_email,
-            dni="30000003",
-            password_hash=hash_password("password"),
-            is_active=True,
-            is_system_admin=False,
-            role_id=roles[ROLE_SERVICIO_ALIMENTACION].id,
-            sector_id=None,
-        )
-        db.session.add(alim_user)
-        db.session.flush()
-        print(f"  + alimentación: {alim_email}")
-
-    # 6. Crear un pedido de prueba pendiente para que esté disponible para autorizar
+    # 5. Crear un pedido de prueba pendiente para que esté disponible para autorizar
     jefe_user = db.session.scalar(select(User).filter_by(email=jefe_email))
     if jefe_user:
         from datetime import date
@@ -682,8 +631,18 @@ def run(
     order_permissions = seed_order_permissions()
     setting_permissions = seed_setting_permissions()
     quota_permissions = seed_quota_permissions()
+    authorization_permissions = seed_authorization_permissions()
 
-    seed_admin_permissions(roles, user_permissions + sector_permissions + personnel_permissions + order_permissions + quota_permissions + setting_permissions,)
+    seed_admin_permissions(
+        roles,
+        user_permissions
+        + sector_permissions
+        + personnel_permissions
+        + order_permissions
+        + quota_permissions
+        + setting_permissions
+        + authorization_permissions,
+    )
 
     seed_personnel_role_permissions(roles, personnel_permissions)
     seed_sector_role_permissions(roles, sector_permissions)
