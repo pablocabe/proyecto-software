@@ -36,12 +36,17 @@ class PersonnelRepository:
         sector_id: int | None = None,
         personnel_type_id: int | None = None,
         is_active: bool | None = None,
+        sector_or_resident_type: tuple[int, int] | None = None,
         sort_by: str = "created_at",
         sort_dir: str = "desc",
         page: int = 1,
         per_page: int = 25,
     ) -> tuple[list[Personnel], int]:
         """Lista personal con filtros combinables, orden y paginación.
+
+        `sector_or_resident_type` = (sector_id, residente_type_id): alcance del
+        Jefe — personal del sector o de tipo Residente. Si se usa, ignora
+        `sector_id` suelto.
 
         Devuelve (filas de la página actual, total de filas que cumplen los filtros).
         """
@@ -53,6 +58,7 @@ class PersonnelRepository:
             sector_id=sector_id,
             personnel_type_id=personnel_type_id,
             is_active=is_active,
+            sector_or_resident_type=sector_or_resident_type,
         )
 
         total = (
@@ -106,6 +112,7 @@ class PersonnelRepository:
         sector_id: int | None,
         personnel_type_id: int | None,
         is_active: bool | None,
+        sector_or_resident_type: tuple[int, int] | None = None,
     ) -> Select[tuple[Personnel]]:
         if dni:
             stmt = stmt.where(Personnel.dni.ilike(f"%{dni.strip()}%"))
@@ -117,7 +124,15 @@ class PersonnelRepository:
                     Personnel.last_name.ilike(term),
                 )
             )
-        if sector_id is not None:
+        if sector_or_resident_type is not None:
+            scope_sector_id, resident_type_id = sector_or_resident_type
+            stmt = stmt.where(
+                or_(
+                    Personnel.sector_id == scope_sector_id,
+                    Personnel.personnel_type_id == resident_type_id,
+                )
+            )
+        elif sector_id is not None:
             stmt = stmt.where(Personnel.sector_id == sector_id)
         if personnel_type_id is not None:
             stmt = stmt.where(Personnel.personnel_type_id == personnel_type_id)
