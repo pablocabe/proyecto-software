@@ -11,6 +11,7 @@ from flask import (
     Response,
     abort,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -153,28 +154,38 @@ def show(person_id: int):
 @permission_required("personnel_new")
 def new():
     """Alta de personal."""
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json
     if request.method == "POST":
         form_data = request.form.to_dict()
+        form_data["is_active"] = True
         try:
             dto = PersonnelFormDTO(**form_data)
         except ValidationError as error:
+            errores = mensajes_en_espanol(error)
+            if is_ajax:
+                return jsonify({"success": False, "errors": errores}), 422
             return render_template(
                 "personnel/new.html",
-                **_form_context(form=form_data, errores=mensajes_en_espanol(error)),
+                **_form_context(form=form_data, errores=errores),
             )
 
         try:
             PersonnelService.create(dto)
         except PersonnelValidationError as error:
+            errores = codigos_en_espanol(error.errors)
+            if is_ajax:
+                return jsonify({"success": False, "errors": errores}), 422
             return render_template(
                 "personnel/new.html",
                 **_form_context(
                     form=form_data,
-                    errores=codigos_en_espanol(error.errors),
+                    errores=errores,
                 ),
             )
 
         flash("Persona creada con éxito.", "success")
+        if is_ajax:
+            return jsonify({"success": True, "redirect": url_for("personnel.index")})
         return redirect(url_for("personnel.index"))
 
     return render_template("personnel/new.html", **_form_context())
@@ -189,15 +200,21 @@ def edit(person_id: int):
     except PersonnelNotFoundError:
         abort(404)
 
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json
+
     if request.method == "POST":
         form_data = request.form.to_dict()
+        form_data["is_active"] = person.is_active
         try:
             dto = PersonnelFormDTO(**form_data)
         except ValidationError as error:
+            errores = mensajes_en_espanol(error)
+            if is_ajax:
+                return jsonify({"success": False, "errors": errores}), 422
             return render_template(
                 "personnel/edit.html",
                 person=person,
-                **_form_context(form=form_data, errores=mensajes_en_espanol(error)),
+                **_form_context(form=form_data, errores=errores),
             )
 
         try:
@@ -205,16 +222,21 @@ def edit(person_id: int):
         except PersonnelNotFoundError:
             abort(404)
         except PersonnelValidationError as error:
+            errores = codigos_en_espanol(error.errors)
+            if is_ajax:
+                return jsonify({"success": False, "errors": errores}), 422
             return render_template(
                 "personnel/edit.html",
                 person=person,
                 **_form_context(
                     form=form_data,
-                    errores=codigos_en_espanol(error.errors),
+                    errores=errores,
                 ),
             )
 
         flash("Persona actualizada con éxito.", "success")
+        if is_ajax:
+            return jsonify({"success": True, "redirect": url_for("personnel.index")})
         return redirect(url_for("personnel.index"))
 
     return render_template(
@@ -225,20 +247,21 @@ def edit(person_id: int):
 
 
 @personnel_bp.route("/<int:person_id>/delete", methods=["POST"])
+@personnel_bp.route("/<int:person_id>/toggle-active", methods=["POST"])
 @permission_required("personnel_destroy")
 def delete(person_id: int):
-    """Eliminación física o desactivación si tiene historial."""
+    """Cambia el estado de la persona (Activar / Desactivar). No se permite borrado físico."""
     try:
-        result = PersonnelService.destroy(person_id)
+        new_state = PersonnelService.toggle_active(person_id)
     except PersonnelNotFoundError:
         abort(404)
 
-    if result == "deactivated":
-        flash("La persona tiene operaciones registradas; fue desactivada.", "info")
+    if new_state:
+        flash("Persona activada con éxito.", "success")
     else:
-        flash("Persona eliminada con éxito.", "success")
+        flash("Persona desactivada con éxito.", "warning")
 
-    return redirect(url_for("personnel.index"))
+    return redirect(request.referrer or url_for("personnel.index"))
 
 
 @personnel_bp.route("/import-csv", methods=["POST"])

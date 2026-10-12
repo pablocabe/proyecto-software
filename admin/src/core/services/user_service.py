@@ -122,8 +122,22 @@ class UserService:
         return user
 
     @staticmethod
+    def toggle_active(user_id: int) -> bool:
+        """Activa o desactiva a un usuario. Devuelve el nuevo estado is_active."""
+        user = UserRepository.get_by_id(user_id)
+        if user is None:
+            raise UserNotFoundError()
+
+        if user.is_active and UserService._is_protected_admin(user):
+            raise UserValidationError({"form": "admin_not_destroyable"})
+
+        user.is_active = not user.is_active
+        UserRepository.save(user)
+        return user.is_active
+
+    @staticmethod
     def destroy(user_id: int) -> str:
-        """Desactiva al usuario (bloqueo). Devuelve 'deactivated'.
+        """Desactiva al usuario. Devuelve 'deactivated'.
 
         Por ahora solo desactivamos: no consultamos pedidos/autorizaciones/
         entregas desde este módulo (eso sería acoplar repos ajenos).

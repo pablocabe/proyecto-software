@@ -41,7 +41,7 @@
                         {% if user.is_active %}
                             <span class="badge badge-status-active">Activo</span>
                         {% else %}
-                            <span class="badge badge-status-blocked">Bloqueado</span>
+                            <span class="badge badge-status-blocked">Inactivo</span>
                         {% endif %}
                         {% if user.is_system_admin %}
                             <span class="badge badge-status-admin">Admin de sistema</span>
@@ -65,14 +65,18 @@
 
         {% if protected %}
             <p class="text-body-secondary mb-0">
-                Este usuario es administrador y no se puede eliminar ni bloquear desde acá.
+                Este usuario es administrador y no se puede desactivar desde acá.
             </p>
         {% else %}
             <form method="post" action="{{ url_for('users.delete', user_id=user.id) }}"
-                  data-confirm="¿Desactivar este usuario?"
-                  data-confirm-title="Desactivar usuario"
-                  data-confirm-btn="Desactivar">
-                <button type="submit" class="btn btn-outline-danger">Desactivar usuario</button>
+                  data-confirm="¿Seguro que querés {% if user.is_active %}desactivar{% else %}activar{% endif %} a este usuario?"
+                  data-confirm-title="{% if user.is_active %}Desactivar usuario{% else %}Activar usuario{% endif %}"
+                  data-confirm-btn="{% if user.is_active %}Desactivar{% else %}Activar{% endif %}">
+                {% if user.is_active %}
+                    <button type="submit" class="btn btn-outline-danger">Desactivar</button>
+                {% else %}
+                    <button type="submit" class="btn btn-outline-positive">Activar</button>
+                {% endif %}
             </form>
         {% endif %}
     </div>

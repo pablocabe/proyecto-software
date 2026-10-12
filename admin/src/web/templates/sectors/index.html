@@ -6,8 +6,8 @@
 
 {% block content %}
 <div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>Gestión de Sectores</h2>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h3 mb-0">Gestión de Sectores</h2>
         {% if 'sector_new' in session.get('permissions', []) %}
             <a href="{{ url_for('sectors.new') }}" class="btn btn-primary">Nuevo Sector</a>
         {% endif %}
@@ -63,60 +63,105 @@
     {% endif %}
 
     <!-- Tabla de resultados -->
-    <table class="table table-striped table-hover">
-        <thead>
-            <tr>
-                <th>Nombre</th>
-                <th>Descripción</th>
-                <th>Jefes</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for sector in sectores %}
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+            <thead>
                 <tr>
-                    <td>{{ sector.name }}</td>
-                    <td>{{ sector.description|truncate(40) }}</td>
-                    <td>{{ sector.chiefs_of_sector|length }}</td>
-                    <td>
-                        {% if sector.is_active %}
-                            <span class="badge badge-status-active">Activo</span>
-                        {% else %}
-                            <span class="badge badge-status-blocked">Inactivo</span>
-                        {% endif %}
-                    </td>
-                    <td class="text-end text-nowrap">
-                        <div class="d-flex align-items-center justify-content-end gap-1 flex-wrap">
-                            {% if 'sector_show' in session.get('permissions', []) %}
-                                <a href="{{ url_for('sectors.show', sector_id=sector.id) }}" class="btn btn-sm btn-outline-secondary">Ver</a>
-                            {% endif %}
-                            {% if 'sector_update' in session.get('permissions', []) %}
-                                <a href="{{ url_for('sectors.edit', sector_id=sector.id) }}" class="btn btn-sm btn-outline-primary">Editar</a>
-                            {% endif %}
-                            {% if 'sector_destroy' in session.get('permissions', []) %}
-                                <form action="{{ url_for('sectors.delete', sector_id=sector.id) }}" method="POST" class="d-inline"
-                                      data-confirm="¿Estás seguro de que deseas eliminar o desactivar este sector?"
-                                      data-confirm-title="Eliminar sector"
-                                      data-confirm-btn="Eliminar">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
-                                </form>
-                            {% endif %}
-                            {% if sector.is_active and 'order_new' in session.get('permissions', []) %}
-                                <a href="{{ url_for('orders.new', sector_id=sector.id) }}" class="btn btn-sm btn-primary shadow-sm" title="Crear Pedido de Viandas">
-                                    <i class="bi bi-cart-plus me-1"></i>Crear Pedido
-                                </a>
-                            {% endif %}
-                        </div>
-                    </td>
+                    <th>Nombre</th>
+                    <th>Descripción</th>
+                    <th>Jefes</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
                 </tr>
-            {% else %}
-                <tr>
-                    <td colspan="5" class="text-center">No se encontraron sectores.</td>
-                </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                {% for sector in sectores %}
+                    <tr>
+                        <td>{{ sector.name }}</td>
+                        <td>{{ sector.description|truncate(40) }}</td>
+                        <td>{{ sector.chiefs_of_sector|length }}</td>
+                        <td>
+                            {% if sector.is_active %}
+                                <span class="badge badge-status-active">Activo</span>
+                            {% else %}
+                                <span class="badge badge-status-blocked">Inactivo</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <div class="d-flex align-items-center justify-content-end gap-1 flex-wrap">
+                                {% if 'sector_show' in session.get('permissions', []) %}
+                                    <a href="{{ url_for('sectors.show', sector_id=sector.id) }}" class="btn btn-sm btn-outline-secondary">Ver</a>
+                                {% endif %}
+                                {% if 'sector_update' in session.get('permissions', []) %}
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalEditSector{{ sector.id }}">Editar</button>
+                                {% endif %}
+                                {% if 'sector_destroy' in session.get('permissions', []) %}
+                                    <form action="{{ url_for('sectors.delete', sector_id=sector.id) }}" method="POST" class="d-inline"
+                                          data-confirm="¿Seguro que querés {% if sector.is_active %}desactivar{% else %}activar{% endif %} este sector?"
+                                          data-confirm-title="{% if sector.is_active %}Desactivar sector{% else %}Activar sector{% endif %}"
+                                          data-confirm-btn="{% if sector.is_active %}Desactivar{% else %}Activar{% endif %}">
+                                        {% if sector.is_active %}
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Desactivar</button>
+                                        {% else %}
+                                            <button type="submit" class="btn btn-sm btn-outline-positive">Activar</button>
+                                        {% endif %}
+                                    </form>
+                                {% endif %}
+                                {% if sector.is_active and 'order_new' in session.get('permissions', []) %}
+                                    <a href="{{ url_for('orders.new', sector_id=sector.id) }}" class="btn btn-sm btn-primary shadow-sm" title="Crear Pedido de Viandas">
+                                        <i class="bi bi-cart-plus me-1"></i>Crear Pedido
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center">No se encontraron sectores.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% for sector in sectores %}
+        {% if 'sector_update' in session.get('permissions', []) %}
+            <div class="modal fade" id="modalEditSector{{ sector.id }}" tabindex="-1" aria-labelledby="modalEditSectorLabel{{ sector.id }}" aria-hidden="true">
+                <div class="modal-dialog modal-lg text-start">
+                    <div class="modal-content">
+                        <form method="post"
+                              action="{{ url_for('sectors.edit', sector_id=sector.id) }}"
+                              class="sector-form"
+                              novalidate>
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="modalEditSectorLabel{{ sector.id }}">Editar sector: {{ sector.name }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                            </div>
+                            <div class="modal-body">
+                                {% set form = {
+                                    "name": sector.name,
+                                    "description": sector.description or "",
+                                    "chief_ids": sector.chiefs_of_sector | map(attribute='id') | list
+                                } %}
+                                {% set jefes = jefes_por_sector.get(sector.id, []) %}
+                                {% set mode = 'edit' %}
+                                {% set prefix = 'edit_' ~ sector.id %}
+                                {% set errores = {} %}
+                                {% include "sectors/_form_fields.html" %}
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    {% endfor %}
 
     <!-- Paginación -->
     {% if total > 0 %}

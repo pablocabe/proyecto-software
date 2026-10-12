@@ -105,6 +105,20 @@ class SectorService:
         return sector
 
     @staticmethod
+    def toggle_active(sector_id: int) -> bool:
+        """Activa o desactiva un sector. Devuelve el nuevo estado is_active."""
+        sector = SectorRepository.get_by_id(sector_id)
+        if sector is None:
+            raise SectorNotFoundError()
+
+        if sector.is_active and SectorService._has_active_users(sector_id):
+            raise SectorValidationError({"is_active": "sector_has_active_users"})
+
+        sector.is_active = not sector.is_active
+        SectorRepository.save(sector)
+        return sector.is_active
+
+    @staticmethod
     def destroy(sector_id: int) -> str:
         sector = SectorRepository.get_by_id(sector_id)
         if sector is None:

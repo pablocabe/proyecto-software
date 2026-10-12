@@ -30,7 +30,7 @@
             <select class="form-select" id="filter-active" name="is_active">
                 <option value="">Todos</option>
                 <option value="1" {% if filters.is_active == '1' %}selected{% endif %}>Activos</option>
-                <option value="0" {% if filters.is_active == '0' %}selected{% endif %}>Bloqueados</option>
+                <option value="0" {% if filters.is_active == '0' %}selected{% endif %}>Inactivos</option>
             </select>
         </div>
         <div class="col-md-2">
@@ -88,7 +88,7 @@
         {% set ns.chips = ns.chips + [{"label": "DNI", "value": filters.dni, "target": "filter-dni"}] %}
     {% endif %}
     {% if filters.is_active != '' %}
-        {% set ns.chips = ns.chips + [{"label": "Estado", "value": "Activos" if filters.is_active == "1" else "Bloqueados", "target": "filter-active"}] %}
+        {% set ns.chips = ns.chips + [{"label": "Estado", "value": "Activos" if filters.is_active == "1" else "Inactivos", "target": "filter-active"}] %}
     {% endif %}
     {% if filters.role_id %}
         {% for role in roles %}
@@ -137,23 +137,29 @@
                                 {% if user.is_active %}
                                     <span class="badge badge-status-active">Activo</span>
                                 {% else %}
-                                    <span class="badge badge-status-blocked">Bloqueado</span>
+                                    <span class="badge badge-status-blocked">Inactivo</span>
                                 {% endif %}
                             </td>
                             <td>{{ user.created_at | hora_ar }}</td>
                             <td class="text-end text-nowrap">
                                 <a class="btn btn-sm btn-outline-secondary"
                                    href="{{ url_for('users.show', user_id=user.id) }}">Ver</a>
-                                <a class="btn btn-sm btn-outline-primary"
-                                   href="{{ url_for('users.edit', user_id=user.id) }}">Editar</a>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-primary"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalEditUser{{ user.id }}">Editar</button>
                                 {% if not user.is_system_admin %}
                                     <form method="post"
                                           action="{{ url_for('users.delete', user_id=user.id) }}"
                                           class="d-inline"
-                                          data-confirm="¿Seguro que querés eliminar o desactivar a este usuario?"
-                                          data-confirm-title="Eliminar usuario"
-                                          data-confirm-btn="Eliminar">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                                          data-confirm="¿Seguro que querés {% if user.is_active %}desactivar{% else %}activar{% endif %} a este usuario?"
+                                          data-confirm-title="{% if user.is_active %}Desactivar usuario{% else %}Activar usuario{% endif %}"
+                                          data-confirm-btn="{% if user.is_active %}Desactivar{% else %}Activar{% endif %}">
+                                        {% if user.is_active %}
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Desactivar</button>
+                                        {% else %}
+                                            <button type="submit" class="btn btn-sm btn-outline-positive">Activar</button>
+                                        {% endif %}
                                     </form>
                                 {% endif %}
                             </td>
@@ -162,6 +168,45 @@
                 </tbody>
             </table>
         </div>
+
+        {% for user in users %}
+            <div class="modal fade" id="modalEditUser{{ user.id }}" tabindex="-1" aria-labelledby="modalEditUserLabel{{ user.id }}" aria-hidden="true">
+                <div class="modal-dialog modal-lg text-start">
+                    <div class="modal-content">
+                        <form method="post"
+                              action="{{ url_for('users.edit', user_id=user.id) }}"
+                              class="user-form"
+                              data-jefe-role-id="{{ jefe_role_id | default('') }}"
+                              novalidate>
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="modalEditUserLabel{{ user.id }}">Editar a {{ user.first_name }} {{ user.last_name }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                            </div>
+                            <div class="modal-body">
+                                {% set form = {
+                                    "first_name": user.first_name,
+                                    "last_name": user.last_name,
+                                    "email": user.email,
+                                    "dni": user.dni,
+                                    "role_id": user.role_id|string,
+                                    "sector_id": user.sector_id|string if user.sector_id else "",
+                                    "password": "",
+                                    "confirm_password": ""
+                                } %}
+                                {% set mode = 'edit' %}
+                                {% set prefix = 'edit_' ~ user.id %}
+                                {% set errores = {} %}
+                                {% include "users/_form_fields.html" %}
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
 
         {% if total_pages > 1 %}
             <nav aria-label="Paginación de usuarios">
