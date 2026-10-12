@@ -148,28 +148,35 @@ No adoptamos Clean Architecture formal. Como chequeo rápido al ubicar una regla
 
 Si la respuesta es sí, la regla está bien separada del framework. Lectura opcional: [Clean Architecture — Santiago Roldán](https://medium.com/@_sroldan/clean-architecture-la-forma-de-crear-c%C3%B3digo-limpio-testable-y-escalable-9af26ccf2028).
 
-Estructura de referencia (clase MVC):
+Estructura de referencia del proyecto:
 
 ```text
-proyecto/
+admin/
 ├── src/
 │   ├── __init__.py
-│   ├── core/                 # modelo / reglas / operaciones
-│   │   ├── models/
-│   │   ├── validators/       # DTOs Pydantic (capa 1)
-│   │   ├── services/         # negocio + capa 2
-│   │   ├── repositories/
-│   │   └── ...
-│   └── web/
-│       ├── __init__.py       # Application Factory: create_app()
-│       ├── controllers/      # Blueprints = controladores
-│       ├── helpers/          # form_errors, jinja_filters (hora_ar)
-│       ├── templates/
-│       └── static/
+│   ├── core/                      # Dominio, reglas y persistencia
+│   │   ├── exceptions/            # Excepciones de dominio tipadas por módulo
+│   │   ├── models/                # Tablas SQLAlchemy (sin lógica de consulta)
+│   │   ├── validators/            # DTOs Pydantic (capa 1)
+│   │   ├── services/              # Negocio y orquestación (capa 2)
+│   │   ├── repositories/          # Acceso a datos y consultas SQL
+│   │   ├── database.py            # Instancia db de SQLAlchemy
+│   │   └── security.py            # Hash y verificación Argon2id
+│   └── web/                       # Capa web y controladores
+│       ├── __init__.py            # Application Factory: create_app()
+│       ├── api/                   # Controladores REST API (JSON + JWT)
+│       ├── controllers/           # Controladores Web (HTML Jinja + Session)
+│       ├── handlers/              # Manejo centralizado de errores (register_error_handlers)
+│       ├── helpers/               # form_errors, jinja_filters (hora_ar), paginación
+│       ├── templates/             # Plantillas Jinja2
+│       └── static/                # CSS, JS, imágenes
 └── pyproject.toml
 ```
 
-- Usar **Application Factory** (`create_app`) y **Blueprints** por módulo.
+- Usar **Application Factory** (`create_app`) y **Blueprints** por módulo (tanto para web como para `/api`).
+- **Manejo de errores centralizado:** Los servicios lanzan excepciones de dominio (`src/core/exceptions/`). Los controladores no atrapan excepciones genéricas; `src/web/handlers/error.py` captura los errores de dominio y responde según el canal (JSON en `/api/*` y HTML con flashes en la web privada). Ver detalle completo en `[EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md)`.
+- **Cruce entre dominios:** Cada servicio habla únicamente con **su** repositorio. Si se requiere acceder a datos o lógica de otro dominio, se inyecta/utiliza el **Servicio** correspondiente, **nunca su repositorio**.
+- **Imports:** Siempre al inicio del archivo (PEP 8). Prohibido importar módulos dentro de funciones o usar imports diferidos.
 - Templates heredan de un `layout.html` con `{% extends %}` / `{% block %}`.
 - Decisiones de la cáscara (nav, flashes, bloques): `[LAYOUT.md](./LAYOUT.md)`.
 - Enlaces con `url_for('blueprint.endpoint')`, no rutas hardcodeadas al disco.
@@ -205,7 +212,7 @@ Seguimos **PEP 8** como base. Podemos aplicar docstrings en el código.
 | Constantes            | `UPPER_SNAKE_CASE`                                                                  |
 | Privado “interno”     | prefijo `_nombre`                                                                   |
 | Strings               | comillas consistentes en el archivo; preferir `"` salvo que sea más legible `'`     |
-| Imports               | estándar → terceros → locales; ordenados; evitar `*`                                |
+| Imports               | Siempre arriba de todo (PEP 8). Orden: estándar → terceros → locales; ordenados; evitar `*`. Nunca importar adentro de funciones. |
 | Type hints            | Recomendados en funciones públicas de `core` y firmas de API                        |
 
 
