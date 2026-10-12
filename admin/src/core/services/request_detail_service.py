@@ -20,6 +20,34 @@ class RequestDetailService:
     """
 
     @staticmethod
+    def get_by_id(request_id: int) -> RequestDetail | None:
+        """Obtiene una vianda por su ID a través de su repositorio."""
+        return RequestDetailRepository.get_by_id(request_id)
+
+    @staticmethod
+    def find_by_person_date_meal(personnel_id: int, meal_date: date, meal_type_id: int) -> RequestDetail | None:
+        """Busca una vianda por persona, fecha y comida a través de su repositorio."""
+        return RequestDetailRepository.find_by_person_date_meal(personnel_id, meal_date, meal_type_id)
+
+    @staticmethod
+    def list_for_summary(
+        *,
+        sector_id: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        meal_type_id: int | None = None,
+        menu_type_id: int | None = None,
+    ) -> list[RequestDetail]:
+        """Obtiene viandas cargando sus relaciones para cálculo de resúmenes."""
+        return RequestDetailRepository.query_requests_for_summary(
+            sector_id=sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            meal_type_id=meal_type_id,
+            menu_type_id=menu_type_id,
+        )
+
+    @staticmethod
     def create_request(order_id: int, personnel_id: int, meal_date: date, meal_type_id: int, menu_type_id: int, is_resident: bool = False) -> RequestDetail:
         """
         Valida las reglas de negocio y persiste una solicitud de vianda individual.

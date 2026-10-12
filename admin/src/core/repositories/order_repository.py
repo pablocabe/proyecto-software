@@ -80,7 +80,12 @@ class OrderRepository:
         Carga las solicitudes y autorizaciones asociadas (selectinload) para evitar N+1 queries al calcular estados.
         """
         query = select(Order).options(
-            selectinload(Order.requests).selectinload(RequestDetail.authorization)
+            selectinload(Order.sector),
+            selectinload(Order.service_chief),
+            selectinload(Order.requests).selectinload(RequestDetail.personnel),
+            selectinload(Order.requests).selectinload(RequestDetail.meal_type),
+            selectinload(Order.requests).selectinload(RequestDetail.menu_type),
+            selectinload(Order.requests).selectinload(RequestDetail.authorization).selectinload(Authorization.delivery),
         ).order_by(Order.load_date.desc())
         
         if sector_id is not None:

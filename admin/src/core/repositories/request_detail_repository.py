@@ -6,6 +6,7 @@ from core.database import db
 from core.models.request_detail import RequestDetail
 from core.models.order import Order
 from core.models.personnel import Personnel
+from core.models.authorization import Authorization
 
 
 class RequestDetailRepository:
@@ -57,6 +58,21 @@ class RequestDetailRepository:
         return db.session.scalar(query) is not None
 
     @staticmethod
+    def get_by_id(request_id: int) -> RequestDetail | None:
+        """Obtiene una vianda individual por su ID primario."""
+        return db.session.get(RequestDetail, request_id)
+
+    @staticmethod
+    def find_by_person_date_meal(personnel_id: int, meal_date: date, meal_type_id: int) -> RequestDetail | None:
+        """Busca una vianda por persona, fecha y tipo de comida."""
+        stmt = select(RequestDetail).where(
+            RequestDetail.personnel_id == personnel_id,
+            RequestDetail.meal_date == meal_date,
+            RequestDetail.meal_type_id == meal_type_id,
+        )
+        return db.session.scalar(stmt)
+
+    @staticmethod
     def get_meals_by_sector(
         sector_id: int,
         date_from: date | None = None,
@@ -103,6 +119,44 @@ class RequestDetailRepository:
             Personnel.last_name.asc(),
             RequestDetail.meal_type_id.asc()
         )
+
+        return list(db.session.scalars(stmt).all())
+
+    @staticmethod
+    def query_requests_for_summary(
+        *,
+        sector_id: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        meal_type_id: int | None = None,
+        menu_type_id: int | None = None,
+    ) -> list[RequestDetail]:
+        """Consulta viandas cargando relaciones para generación de resúmenes."""
+        stmt = (
+            select(RequestDetail)
+            .join(RequestDetail.order)
+            .options(
+                selectinload(RequestDetail.meal_type),
+                selectinload(RequestDetail.menu_type),
+                selectinload(RequestDetail.order).selectinload(Order.sector),
+                selectinload(RequestDetail.authorization).selectinload(Authorization.delivery),
+            )
+        )
+
+        if sector_id is not None:
+            stmt = stmt.where(Order.sector_id == sector_id)
+
+        if start_date is not None:
+            stmt = stmt.where(RequestDetail.meal_date >= start_date)
+
+        if end_date is not None:
+            stmt = stmt.where(RequestDetail.meal_date <= end_date)
+
+        if meal_type_id is not None:
+            stmt = stmt.where(RequestDetail.meal_type_id == meal_type_id)
+
+        if menu_type_id is not None:
+            stmt = stmt.where(RequestDetail.menu_type_id == menu_type_id)
 
         return list(db.session.scalars(stmt).all())
 

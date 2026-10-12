@@ -14,9 +14,8 @@ from flask import Blueprint, g, jsonify, request
 from pydantic import ValidationError
 
 from core.constants.roles import (
-    ROLE_ADMINISTRADOR,
-    ROLE_SERVICIO_ALIMENTACION,
     ROLE_SECTOR_COMEDOR,
+    ROLE_SERVICIO_ALIMENTACION,
 )
 from core.exceptions.authorization import (
     AuthorizationConflictError,
@@ -34,8 +33,8 @@ from web.helpers.jwt_auth import api_roles_required
 
 authorizations_api_bp = Blueprint("api_authorizations", __name__, url_prefix="/api")
 
-_AUTH_MANAGEMENT_ROLES = (ROLE_SERVICIO_ALIMENTACION, ROLE_ADMINISTRADOR)
-_AUTH_MEALS_ROLES = (ROLE_SECTOR_COMEDOR, ROLE_SERVICIO_ALIMENTACION, ROLE_ADMINISTRADOR)
+_AUTH_MANAGEMENT_ROLES = (ROLE_SERVICIO_ALIMENTACION,)
+_AUTH_MEALS_ROLES = (ROLE_SECTOR_COMEDOR, ROLE_SERVICIO_ALIMENTACION)
 
 
 def _api_error(code: str, message: str, status: int, fields: dict | None = None):
