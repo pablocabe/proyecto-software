@@ -187,19 +187,30 @@ def edit(user_id: int):
 @users_bp.route("/<int:user_id>/toggle-active", methods=["POST"])
 @permission_required("user_destroy")
 def delete(user_id: int):
-    """Cambia el estado del usuario (Activar / Desactivar)."""
+    """Baja de usuario o reactivación. Si tiene historial se desactiva, si no se borra físicamente."""
     try:
-        new_state = UserService.toggle_active(user_id)
+        user = UserService.get(user_id)
     except UserNotFoundError:
         abort(404)
-    except UserValidationError as error:
-        errores = codigos_en_espanol(error.errors)
-        flash(errores.get("form", "No se pudo cambiar el estado del usuario."), "error")
-        return redirect(request.referrer or url_for("users.index"))
 
-    if new_state:
-        flash("Usuario activado con éxito.", "success")
+    if not user.is_active:
+        # Si estaba inactivo, la acción es Activar
+        try:
+            UserService.toggle_active(user_id)
+            flash("Usuario activado con éxito.", "success")
+        except UserValidationError as error:
+            errores = codigos_en_espanol(error.errors)
+            flash(errores.get("form", "No se pudo activar el usuario."), "error")
     else:
-        flash("Usuario desactivado con éxito.", "warning")
+        # Si estaba activo, la acción es dar de baja (destroy)
+        try:
+            action = UserService.destroy(user_id)
+            if action == "deleted":
+                flash("Usuario eliminado del sistema con éxito.", "success")
+            else:
+                flash("El usuario tiene operaciones asociadas en el historial; fue desactivado.", "warning")
+        except UserValidationError as error:
+            errores = codigos_en_espanol(error.errors)
+            flash(errores.get("form", "No se puede eliminar un administrador."), "error")
 
     return redirect(request.referrer or url_for("users.index"))
