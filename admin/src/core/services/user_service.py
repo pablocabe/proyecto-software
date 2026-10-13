@@ -126,6 +126,11 @@ class UserService:
     @staticmethod
     def destroy(user_id: int) -> str:
         """Elimina físicamente al usuario si no tiene historial; si tiene historial, lo desactiva."""
+        # Import local: esos servicios importan UserService en cabecera (ciclo).
+        from core.services.order_service import OrderService
+        from core.services.authorization_service import AuthorizationService
+        from core.services.delivery_service import DeliveryService
+
         user = UserRepository.get_by_id(user_id)
         if user is None:
             raise UserNotFoundError()
@@ -133,7 +138,12 @@ class UserService:
         if UserService._is_protected_admin(user):
             raise UserValidationError({"form": "admin_not_destroyable"})
 
-        if UserRepository.has_history(user_id):
+        has_history = (
+            OrderService.user_has_orders(user_id)
+            or AuthorizationService.user_has_authorizations(user_id)
+            or DeliveryService.user_has_deliveries(user_id)
+        )
+        if has_history:
             user.is_active = False
             UserRepository.save(user)
             return "deactivated"

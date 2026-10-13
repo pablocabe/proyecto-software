@@ -40,6 +40,11 @@ class AuthorizationService:
     """
 
     @staticmethod
+    def user_has_authorizations(user_id: int) -> bool:
+        """True si el usuario firmó al menos una autorización."""
+        return AuthorizationRepository.exists_for_authorizer(user_id)
+
+    @staticmethod
     def _validate_authorizer(authorizer_id: int) -> None:
         """Valida que el usuario exista, esté activo y posea rol autorizado."""
         user = UserService.find_by_id(authorizer_id)

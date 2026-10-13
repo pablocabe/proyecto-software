@@ -87,6 +87,13 @@ class AuthorizationRepository:
         return list(db.session.scalars(stmt).all())
 
     @staticmethod
+    def exists_for_authorizer(user_id: int) -> bool:
+        """True si el usuario firmó al menos una autorización."""
+        return db.session.scalar(
+            select(Authorization.id).where(Authorization.authorizer_id == user_id).limit(1)
+        ) is not None
+
+    @staticmethod
     def list_by_order_id(order_id: int) -> list[Authorization]:
         """Recupera todas las autorizaciones vinculadas a un pedido determinado."""
         stmt = (

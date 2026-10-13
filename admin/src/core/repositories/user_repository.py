@@ -2,9 +2,6 @@
 from sqlalchemy import Select, asc, desc, func, or_, select
 
 from core.database import db
-from core.models.authorization import Authorization
-from core.models.delivery import Delivery
-from core.models.order import Order
 from core.models.personnel import Personnel
 from core.models.user import User
 
@@ -90,21 +87,6 @@ class UserRepository:
 
         db.session.delete(user)
         db.session.commit()
-
-    @staticmethod
-    def has_history(user_id: int) -> bool:
-        """Verifica si el usuario creó pedidos, firmó autorizaciones o registró entregas."""
-        has_orders = db.session.scalar(
-            select(func.count()).select_from(Order).where(Order.service_chief_id == user_id)
-        ) or 0
-        has_auths = db.session.scalar(
-            select(func.count()).select_from(Authorization).where(Authorization.authorizer_id == user_id)
-        ) or 0
-        has_deliveries = db.session.scalar(
-            select(func.count()).select_from(Delivery).where(Delivery.user_id == user_id)
-        ) or 0
-
-        return (has_orders + has_auths + has_deliveries) > 0
 
     @staticmethod
     def _apply_filters(

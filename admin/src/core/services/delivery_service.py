@@ -29,6 +29,11 @@ class DeliveryService:
     """Lógica de negocio para las entregas del Sector Comedor."""
 
     @staticmethod
+    def user_has_deliveries(user_id: int) -> bool:
+        """True si el usuario registró al menos una entrega."""
+        return DeliveryRepository.exists_for_user(user_id)
+
+    @staticmethod
     def _serialize_delivery(delivery: Delivery) -> dict[str, Any]:
         """Serializa una entrega con sus relaciones."""
         auth = delivery.authorization

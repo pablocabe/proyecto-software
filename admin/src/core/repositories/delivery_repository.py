@@ -74,6 +74,13 @@ class DeliveryRepository:
         return db.session.scalar(stmt)
 
     @staticmethod
+    def exists_for_user(user_id: int) -> bool:
+        """True si el usuario registró al menos una entrega."""
+        return db.session.scalar(
+            select(Delivery.id).where(Delivery.user_id == user_id).limit(1)
+        ) is not None
+
+    @staticmethod
     def list_deliveries(
         *,
         delivery_date: date | None = None,

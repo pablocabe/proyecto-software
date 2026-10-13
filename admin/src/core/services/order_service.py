@@ -19,6 +19,11 @@ class OrderService:
     """
 
     @staticmethod
+    def user_has_orders(user_id: int) -> bool:
+        """True si el usuario creó al menos un pedido como jefe de servicio."""
+        return OrderRepository.exists_for_service_chief(user_id)
+
+    @staticmethod
     def create_order(dto: OrderCreateDTO) -> Order:
         """
         Aplica las reglas de negocio y persiste el encabezado del Pedido con flush.

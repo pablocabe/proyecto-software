@@ -74,6 +74,13 @@ class OrderRepository:
         return db.session.scalar(query) is not None
 
     @staticmethod
+    def exists_for_service_chief(user_id: int) -> bool:
+        """True si el usuario figura como jefe de servicio en algún pedido."""
+        return db.session.scalar(
+            select(Order.id).where(Order.service_chief_id == user_id).limit(1)
+        ) is not None
+
+    @staticmethod
     def list_orders(sector_id: int | None = None) -> list[Order]:
         """
         Obtiene la lista de pedidos, opcionalmente filtrada por sector.
