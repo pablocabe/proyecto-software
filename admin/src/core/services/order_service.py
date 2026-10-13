@@ -24,6 +24,11 @@ class OrderService:
         return OrderRepository.exists_for_service_chief(user_id)
 
     @staticmethod
+    def sector_has_orders(sector_id: int) -> bool:
+        """True si el sector tiene al menos un pedido asociado."""
+        return OrderRepository.exists_for_sector(sector_id)
+
+    @staticmethod
     def create_order(dto: OrderCreateDTO) -> Order:
         """
         Aplica las reglas de negocio y persiste el encabezado del Pedido con flush.

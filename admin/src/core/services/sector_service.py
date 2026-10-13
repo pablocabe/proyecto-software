@@ -115,21 +115,28 @@ class SectorService:
 
     @staticmethod
     def destroy(sector_id: int) -> str:
-        """Elimina físicamente al sector si no tiene historial ni operaciones asociadas; si tiene, lo desactiva."""
+        """Elimina físicamente si no tiene asociaciones; si tiene personal, usuarios, pedidos o cupos, desactiva."""
+        # Import local: Order/Quota/PersonnelService importan SectorService en cabecera (ciclo).
+        from core.services.order_service import OrderService
+        from core.services.quota_service import QuotaService
+        from core.services.personnel_service import PersonnelService
+
         sector = SectorRepository.get_by_id(sector_id)
         if sector is None:
             raise SectorNotFoundError()
 
-        if SectorRepository.has_history(sector_id):
+        has_associations = (
+            OrderService.sector_has_orders(sector_id)
+            or PersonnelService.sector_has_personnel(sector_id)
+            or QuotaService.sector_has_quotas(sector_id)
+            or SectorService._has_any_users(sector_id)
+        )
+        if has_associations:
             if SectorService._has_active_users(sector_id):
                 raise SectorValidationError({"is_active": "sector_has_active_users"})
             sector.is_active = False
             SectorRepository.save(sector)
             return "deactivated"
-
-        # Si no tiene historial pero tiene usuarios vinculados (inactivos), no se puede borrar físicamente sin desvincular
-        if SectorService._has_active_users(sector_id):
-            raise SectorValidationError({"is_active": "sector_has_active_users"})
 
         SectorRepository.delete(sector)
         return "deleted"

@@ -24,6 +24,13 @@ class QuotaRepository:
         return db.session.scalar(stmt)
 
     @staticmethod
+    def exists_for_sector(sector_id: int) -> bool:
+        """True si el sector tiene al menos un cupo."""
+        return db.session.scalar(
+            select(Quota.id).where(Quota.sector_id == sector_id).limit(1)
+        ) is not None
+
+    @staticmethod
     def list_paginated(
         *,
         sector_id: int | None = None,

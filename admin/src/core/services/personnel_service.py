@@ -279,6 +279,11 @@ class PersonnelService:
         return person.is_active
 
     @staticmethod
+    def sector_has_personnel(sector_id: int) -> bool:
+        """True si hay personal asignado a ese sector."""
+        return PersonnelRepository.exists_for_sector(sector_id)
+
+    @staticmethod
     def destroy(person_id: int) -> str:
         """Elimina físicamente si no tiene operaciones asociadas; si tiene historial, desactiva."""
         person = PersonnelRepository.get_by_id(person_id)

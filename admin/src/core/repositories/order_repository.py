@@ -81,6 +81,13 @@ class OrderRepository:
         ) is not None
 
     @staticmethod
+    def exists_for_sector(sector_id: int) -> bool:
+        """True si el sector tiene al menos un pedido."""
+        return db.session.scalar(
+            select(Order.id).where(Order.sector_id == sector_id).limit(1)
+        ) is not None
+
+    @staticmethod
     def list_orders(sector_id: int | None = None) -> list[Order]:
         """
         Obtiene la lista de pedidos, opcionalmente filtrada por sector.

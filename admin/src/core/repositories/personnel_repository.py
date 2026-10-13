@@ -104,6 +104,13 @@ class PersonnelRepository:
         return count > 0
 
     @staticmethod
+    def exists_for_sector(sector_id: int) -> bool:
+        """True si hay personal fijo asignado a ese sector."""
+        return db.session.scalar(
+            select(Personnel.id).where(Personnel.sector_id == sector_id).limit(1)
+        ) is not None
+
+    @staticmethod
     def _apply_filters(
         stmt: Select[tuple[Personnel]],
         *,

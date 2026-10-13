@@ -15,6 +15,11 @@ class QuotaService:
     """Lógica de negocio de cupos. Sin Flask."""
 
     @staticmethod
+    def sector_has_quotas(sector_id: int) -> bool:
+        """True si el sector tiene al menos un cupo asociado."""
+        return QuotaRepository.exists_for_sector(sector_id)
+
+    @staticmethod
     def get(
         quota_id: int,
         *,
