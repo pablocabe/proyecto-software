@@ -4,9 +4,11 @@ from functools import wraps
 from typing import Callable
 from urllib.parse import urlparse
 
-from flask import abort, flash, redirect, request, session, url_for
+from flask import abort, flash, jsonify, redirect, request, session, url_for
 
 from core.services.auth_service import AuthService
+
+from .http import wants_json
 
 # Claves guardadas en la sesión server-side tras un login exitoso.
 SESSION_USER_ID = "user_id"
@@ -80,12 +82,31 @@ def refresh_session_if_stale() -> bool:
     return True
 
 
+def _json_gate_error(message: str, status: int, *, redirect_to: str | None = None):
+    """Error de sesión o permiso para un modal. El front lee ``errors.form``."""
+    payload: dict = {"success": False, "errors": {"form": message}}
+    if redirect_to:
+        payload["redirect"] = redirect_to
+    return jsonify(payload), status
+
+
 def login_required(view: Callable):
-    """Exige sesión activa. Si no, redirige al login."""
+    """Exige sesión activa.
+
+    Navegación HTML: redirige al login. Pedido con ``Accept: application/json``
+    (modal): responde 401 JSON. Si no, ``response.json()`` del front recibe
+    el HTML del login y falla.
+    """
 
     @wraps(view)
     def wrapped(*args, **kwargs):
         if not refresh_session_if_stale():
+            if wants_json():
+                return _json_gate_error(
+                    "Debés iniciar sesión para continuar.",
+                    401,
+                    redirect_to=login_url_with_next(),
+                )
             flash("Debés iniciar sesión para continuar.", "warning")
             return redirect(login_url_with_next())
         return view(*args, **kwargs)
@@ -94,13 +115,23 @@ def login_required(view: Callable):
 
 
 def permission_required(permission: str):
-    """Exige sesión + un permiso concreto (p. ej. user_index)."""
+    """Exige sesión + un permiso concreto (p. ej. user_index).
+
+    Sin permiso, la navegación HTML responde 403 con la página de error.
+    Un modal (``wants_json``) recibe 403 JSON con el mismo mensaje en
+    ``errors.form``.
+    """
 
     def decorator(view: Callable):
         @wraps(view)
         @login_required
         def wrapped(*args, **kwargs):
             if not has_permission(permission):
+                if wants_json():
+                    return _json_gate_error(
+                        "No tenés permiso para realizar esta acción.",
+                        403,
+                    )
                 abort(403)
             return view(*args, **kwargs)
 

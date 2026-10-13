@@ -32,6 +32,7 @@ from core.validators.personnel_validator import PersonnelFormDTO
 
 from ..helpers.auth import permission_required
 from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
+from ..helpers.http import wants_json
 
 from core.services.system_setting_service import SystemSettingService
 
@@ -154,7 +155,7 @@ def show(person_id: int):
 @permission_required("personnel_new")
 def new():
     """Alta de personal."""
-    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json
+    quiere_json = wants_json()
     if request.method == "POST":
         form_data = request.form.to_dict()
         form_data["is_active"] = True
@@ -162,7 +163,7 @@ def new():
             dto = PersonnelFormDTO(**form_data)
         except ValidationError as error:
             errores = mensajes_en_espanol(error)
-            if is_ajax:
+            if quiere_json:
                 return jsonify({"success": False, "errors": errores}), 422
             return render_template(
                 "personnel/new.html",
@@ -173,7 +174,7 @@ def new():
             PersonnelService.create(dto)
         except PersonnelValidationError as error:
             errores = codigos_en_espanol(error.errors)
-            if is_ajax:
+            if quiere_json:
                 return jsonify({"success": False, "errors": errores}), 422
             return render_template(
                 "personnel/new.html",
@@ -184,7 +185,7 @@ def new():
             )
 
         flash("Persona creada con éxito.", "success")
-        if is_ajax:
+        if quiere_json:
             return jsonify({"success": True, "redirect": url_for("personnel.index")})
         return redirect(url_for("personnel.index"))
 
@@ -200,7 +201,7 @@ def edit(person_id: int):
     except PersonnelNotFoundError:
         abort(404)
 
-    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json
+    quiere_json = wants_json()
 
     if request.method == "POST":
         form_data = request.form.to_dict()
@@ -209,7 +210,7 @@ def edit(person_id: int):
             dto = PersonnelFormDTO(**form_data)
         except ValidationError as error:
             errores = mensajes_en_espanol(error)
-            if is_ajax:
+            if quiere_json:
                 return jsonify({"success": False, "errors": errores}), 422
             return render_template(
                 "personnel/edit.html",
@@ -223,7 +224,7 @@ def edit(person_id: int):
             abort(404)
         except PersonnelValidationError as error:
             errores = codigos_en_espanol(error.errors)
-            if is_ajax:
+            if quiere_json:
                 return jsonify({"success": False, "errors": errores}), 422
             return render_template(
                 "personnel/edit.html",
@@ -235,7 +236,7 @@ def edit(person_id: int):
             )
 
         flash("Persona actualizada con éxito.", "success")
-        if is_ajax:
+        if quiere_json:
             return jsonify({"success": True, "redirect": url_for("personnel.index")})
         return redirect(url_for("personnel.index"))
 

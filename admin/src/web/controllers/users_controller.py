@@ -21,6 +21,7 @@ from core.validators.user_validators import UserCreateDTO, UserUpdateDTO
 
 from ..helpers.auth import permission_required
 from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
+from ..helpers.http import wants_json
 
 from core.services.system_setting_service import SystemSettingService
 
@@ -191,7 +192,7 @@ def edit(user_id: int):
     except UserNotFoundError:
         abort(404)
 
-    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json
+    quiere_json = wants_json()
 
     if request.method == "POST":
         form_data = request.form.to_dict()
@@ -201,7 +202,7 @@ def edit(user_id: int):
             data = UserUpdateDTO(**form_data)
         except ValidationError as error:
             errores = mensajes_en_espanol(error)
-            if is_ajax:
+            if quiere_json:
                 return jsonify({"success": False, "errors": errores}), 422
             return render_template(
                 "users/edit.html",
@@ -215,7 +216,7 @@ def edit(user_id: int):
             abort(404)
         except UserValidationError as error:
             errores = codigos_en_espanol(error.errors)
-            if is_ajax:
+            if quiere_json:
                 return jsonify({"success": False, "errors": errores}), 422
             return render_template(
                 "users/edit.html",
@@ -227,7 +228,7 @@ def edit(user_id: int):
             )
 
         flash("Usuario actualizado con éxito.", "success")
-        if is_ajax:
+        if quiere_json:
             return jsonify({"success": True, "redirect": url_for("users.index")})
         return redirect(url_for("users.index"))
 

@@ -20,6 +20,7 @@ from core.validators.sector_validator import SectorFormDTO
 
 from ..helpers.auth import permission_required
 from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
+from ..helpers.http import wants_json
 
 sectors_bp = Blueprint("sectors", __name__, url_prefix="/sectors")
 
@@ -160,7 +161,7 @@ def edit(sector_id: int):
     except SectorNotFoundError:
         abort(404)
 
-    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json
+    quiere_json = wants_json()
 
     if request.method == "GET":
         form_data = _sector_to_form(sector)
@@ -180,7 +181,7 @@ def edit(sector_id: int):
         data = SectorFormDTO(**form_data)
     except ValidationError as error:
         errores = mensajes_en_espanol(error)
-        if is_ajax:
+        if quiere_json:
             return jsonify({"success": False, "errors": errores}), 422
         return render_template(
             "sectors/edit.html",
@@ -192,7 +193,7 @@ def edit(sector_id: int):
         SectorService.update(sector_id, data)
     except SectorValidationError as error:
         errores = codigos_en_espanol(error.errors)
-        if is_ajax:
+        if quiere_json:
             return jsonify({"success": False, "errors": errores}), 422
         return render_template(
             "sectors/edit.html",
@@ -201,7 +202,7 @@ def edit(sector_id: int):
         )
 
     flash("Sector actualizado con éxito.", "success")
-    if is_ajax:
+    if quiere_json:
         return jsonify({"success": True, "redirect": url_for("sectors.index")})
     return redirect(url_for("sectors.index"))
 

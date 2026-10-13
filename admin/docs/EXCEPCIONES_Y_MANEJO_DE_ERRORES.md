@@ -106,19 +106,26 @@ El manejador centralizado traduce automáticamente cada tipo de excepción a su 
 
 ---
 
-## 4. Detección Inteligente de Canal (API vs. Web)
+## 4. Detección de canal (HTML, JSON de la interfaz, API)
 
-En [`src/web/handlers/error.py`], la función `_is_api_request()` evalúa dinámicamente el origen de la solicitud:
+El criterio vive en un solo lugar: [`src/web/helpers/http.py`](../src/web/helpers/http.py), función `wants_json()`.
 
 ```python
-def _is_api_request() -> bool:
-    return request.path.startswith("/api/") or request.accept_mimetypes.best == "application/json"
+def wants_json() -> bool:
+    """True si Accept prefiere application/json por encima de text/html."""
 ```
 
-- **Si la petición es hacia `/api/*`**:
-  Siempre responde en formato `JSON` con `Content-Type: application/json` y la estructura estándar exigida por el Enunciado. Nunca devuelve HTML ante errores de la API.
-- **Si la petición es hacia la aplicación privada Web (Flask + Jinja)**:
-  Renderiza la plantilla visual amigable `render_template("error.html", error=error)`.
+Mira el header `Accept`, no `X-Requested-With` ni `request.is_json`. Ese último describe el cuerpo (`Content-Type`): los modales envían `FormData`, no JSON. Si no hay `Accept`, o si `application/json` y `text/html` empatan en calidad, gana HTML (navegación normal y `*/*`).
+
+| Quién lo usa | Cuándo responde JSON | Cuerpo |
+|---|---|---|
+| Controladores de la app privada (`users`, `personnel`, `sectors`) | El modal manda `Accept: application/json` al mismo endpoint del formulario | `{"success": false, "errors": {...}}` con **422** si falla la validación. `{"success": true, "redirect": "..."}` con **200** si guarda. Si no pide JSON, `render_template` / `redirect`. |
+| `login_required` / `permission_required` ([`src/web/helpers/auth.py`](../src/web/helpers/auth.py)) | El mismo `Accept` | **401** sin sesión (`errors.form` + `redirect` al login). **403** sin permiso (`errors.form`). La navegación HTML sigue redirigiendo al login o a la página 403. |
+| `_is_api_request()` en [`src/web/handlers/error.py`](../src/web/handlers/error.py) | Ruta `/api/*`, o `wants_json()` cuando el error no lo respondió el controlador (404, 500, excepción de dominio) | Sobre de la API: `{"error": {"code": "...", "message": "..."}}`. |
+
+Ese JSON de los modales es interno de la interfaz de administración. No es la API: la API vive en `web/api/`, se autentica con JWT y no debe llamarse desde la app privada (sesión).
+
+No hay token CSRF. La cookie de sesión usa `SameSite=Lax`; el `fetch` del mismo origen la envía sola y no tiene que adjuntar un token.
 
 ---
 
@@ -150,5 +157,5 @@ def _is_api_request() -> bool:
    ```
 
 4. **Dejar que el error handler haga su trabajo**:
-   Los endpoints de la API no necesitan atrapar excepciones solo para convertirlas en JSON: el manejador global lo hace automáticamente por vos.
+   Los endpoints de la API no necesitan atrapar excepciones solo para convertirlas en JSON: el manejador global lo hace automáticamente.
 

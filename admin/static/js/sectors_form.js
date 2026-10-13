@@ -71,11 +71,15 @@
                 method: "POST",
                 body: new FormData(form),
                 headers: {
-                    "X-Requested-With": "XMLHttpRequest",
                     "Accept": "application/json",
                 },
             });
             const data = await response.json().catch(function () { return null; });
+
+            if (response.status === 401 && data && data.redirect) {
+                window.location.href = data.redirect;
+                return;
+            }
 
             if (response.ok && data && data.success) {
                 window.location.href = data.redirect || window.location.href;

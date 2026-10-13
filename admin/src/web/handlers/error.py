@@ -4,11 +4,12 @@ Responsabilidades:
 - Capturar excepciones de dominio (core.exceptions) y mapearlas a códigos HTTP (400, 403, 404, 409).
 - Capturar errores de validación de esquemas (Pydantic ValidationError) y formatear campos.
 - Discriminar el canal de la solicitud:
-    * Si es una petición API (/api/* o Accept: application/json), responde con JSON estándar (Enunciado §9).
+    * Si es una petición API (/api/*) o el cliente pide JSON (``wants_json``), responde con JSON estándar (Enunciado §9).
     * Si es una petición Web tradicional, renderiza la plantilla HTML de error correspondiente.
 """
 
 from dataclasses import dataclass
+
 from flask import Flask, jsonify, render_template, request
 from pydantic import ValidationError as PydanticValidationError
 from werkzeug.exceptions import HTTPException
@@ -21,6 +22,8 @@ from core.exceptions.base import (
     ValidationError as DomainValidationError,
 )
 
+from ..helpers.http import wants_json
+
 
 @dataclass
 class ErrorHandler:
@@ -30,8 +33,14 @@ class ErrorHandler:
 
 
 def _is_api_request() -> bool:
-    """Determina si la petición actual proviene de la API o espera JSON."""
-    return request.path.startswith("/api/") or request.accept_mimetypes.best == "application/json"
+    """True si el error debe salir en el sobre JSON de la API (Enunciado §9).
+
+    Cubre ``/api/*`` y también un modal de la app privada que pidió JSON.
+    El cuerpo de los formularios (``success`` / ``errors``) lo arman los
+    controladores; este manejador solo entra cuando nadie respondió antes
+    (404, 500, excepciones de dominio).
+    """
+    return request.path.startswith("/api/") or wants_json()
 
 
 def _api_error(code: str, message: str, status: int, fields: dict | None = None):

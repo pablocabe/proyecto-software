@@ -167,7 +167,7 @@ admin/
 │       ├── api/                   # Controladores REST API (JSON + JWT)
 │       ├── controllers/           # Controladores Web (HTML Jinja + Session)
 │       ├── handlers/              # Manejo centralizado de errores (register_error_handlers)
-│       ├── helpers/               # form_errors, jinja_filters (hora_ar), paginación
+│       ├── helpers/               # form_errors, http (wants_json), jinja_filters (hora_ar)
 │       ├── templates/             # Plantillas Jinja2
 │       └── static/                # CSS, JS, imágenes
 └── pyproject.toml
