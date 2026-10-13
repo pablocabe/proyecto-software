@@ -165,22 +165,36 @@ def edit(sector_id: int):
 @sectors_bp.route("/<int:sector_id>/toggle-active", methods=["POST"])
 @permission_required("sector_destroy")
 def delete(sector_id: int):
-    """Cambia el estado del sector (Activar / Desactivar)."""
+    """Baja de sector o reactivación. Si tiene historial se desactiva, si no se borra físicamente."""
     try:
-        new_state = SectorService.toggle_active(sector_id)
+        sector = SectorService.get(sector_id)
     except SectorNotFoundError:
         abort(404)
-    except SectorValidationError as error:
-        mensaje = codigos_en_espanol(error.errors).get(
-            "is_active",
-            "No se pudo cambiar el estado del sector.",
-        )
-        flash(mensaje, "error")
-        return redirect(request.referrer or url_for("sectors.index"))
 
-    if new_state:
-        flash("Sector activado con éxito.", "success")
+    if not sector.is_active:
+        # Si estaba inactivo, la acción es Activar
+        try:
+            SectorService.toggle_active(sector_id)
+            flash("Sector activado con éxito.", "success")
+        except SectorValidationError as error:
+            mensaje = codigos_en_espanol(error.errors).get(
+                "is_active",
+                "No se pudo activar el sector.",
+            )
+            flash(mensaje, "error")
     else:
-        flash("Sector desactivado con éxito.", "warning")
+        # Si estaba activo, la acción es dar de baja (destroy)
+        try:
+            action = SectorService.destroy(sector_id)
+            if action == "deleted":
+                flash("Sector eliminado del sistema con éxito.", "success")
+            else:
+                flash("El sector tiene operaciones asociadas en el historial; fue desactivado.", "warning")
+        except SectorValidationError as error:
+            mensaje = codigos_en_espanol(error.errors).get(
+                "is_active",
+                "No se pudo eliminar el sector.",
+            )
+            flash(mensaje, "error")
 
     return redirect(request.referrer or url_for("sectors.index"))

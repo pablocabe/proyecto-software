@@ -105,11 +105,11 @@
                                 {% endif %}
                                 {% if 'sector_destroy' in session.get('permissions', []) %}
                                     <form action="{{ url_for('sectors.delete', sector_id=sector.id) }}" method="POST" class="d-inline"
-                                          data-confirm="¿Seguro que querés {% if sector.is_active %}desactivar{% else %}activar{% endif %} este sector?"
-                                          data-confirm-title="{% if sector.is_active %}Desactivar sector{% else %}Activar sector{% endif %}"
-                                          data-confirm-btn="{% if sector.is_active %}Desactivar{% else %}Activar{% endif %}">
+                                          data-confirm="¿Seguro que querés {% if sector.is_active %}eliminar este sector? Si no posee operaciones asociadas se eliminará del sistema; si posee historial, pasará a estar inactivo.{% else %}activar este sector?{% endif %}"
+                                          data-confirm-title="{% if sector.is_active %}Eliminar sector{% else %}Activar sector{% endif %}"
+                                          data-confirm-btn="{% if sector.is_active %}Eliminar{% else %}Activar{% endif %}">
                                         {% if sector.is_active %}
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">Desactivar</button>
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
                                         {% else %}
                                             <button type="submit" class="btn btn-sm btn-outline-positive">Activar</button>
                                         {% endif %}

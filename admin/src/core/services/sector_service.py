@@ -115,15 +115,24 @@ class SectorService:
 
     @staticmethod
     def destroy(sector_id: int) -> str:
+        """Elimina físicamente al sector si no tiene historial ni operaciones asociadas; si tiene, lo desactiva."""
         sector = SectorRepository.get_by_id(sector_id)
         if sector is None:
             raise SectorNotFoundError()
 
-        # Baja lógica
-        sector.is_active = False
-        SectorRepository.save(sector)
+        if SectorRepository.has_history(sector_id):
+            if SectorService._has_active_users(sector_id):
+                raise SectorValidationError({"is_active": "sector_has_active_users"})
+            sector.is_active = False
+            SectorRepository.save(sector)
+            return "deactivated"
 
-        return "deactivated"
+        # Si no tiene historial pero tiene usuarios vinculados (inactivos), no se puede borrar físicamente sin desvincular
+        if SectorService._has_active_users(sector_id):
+            raise SectorValidationError({"is_active": "sector_has_active_users"})
+
+        SectorRepository.delete(sector)
+        return "deleted"
 
     @staticmethod
     def _validate_references(

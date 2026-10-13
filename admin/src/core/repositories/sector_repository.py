@@ -3,6 +3,8 @@ from sqlalchemy import select, func, exists
 
 from core.database import db
 from core.models import Sector, Personnel
+from core.models.order import Order
+from core.models.quota import Quota
 
 
 class SectorRepository:
@@ -86,3 +88,18 @@ class SectorRepository:
     def has_personnel(sector_id: int) -> bool:
         stmt = select(exists().where(Personnel.sector_id == sector_id))
         return db.session.scalar(stmt) or False
+
+    @staticmethod
+    def has_history(sector_id: int) -> bool:
+        """Verifica si el sector tiene pedidos de viandas, cupos asignados o personal vinculado."""
+        has_orders = db.session.scalar(
+            select(func.count()).select_from(Order).where(Order.sector_id == sector_id)
+        ) or 0
+        has_quotas = db.session.scalar(
+            select(func.count()).select_from(Quota).where(Quota.sector_id == sector_id)
+        ) or 0
+        has_pers = db.session.scalar(
+            select(func.count()).select_from(Personnel).where(Personnel.sector_id == sector_id)
+        ) or 0
+
+        return (has_orders + has_quotas + has_pers) > 0
