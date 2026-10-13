@@ -156,11 +156,11 @@
                                     <form method="post"
                                           action="{{ url_for('users.delete', user_id=user.id) }}"
                                           class="d-inline"
-                                          data-confirm="¿Seguro que querés {% if user.is_active %}desactivar{% else %}activar{% endif %} a este usuario?"
-                                          data-confirm-title="{% if user.is_active %}Desactivar usuario{% else %}Activar usuario{% endif %}"
-                                          data-confirm-btn="{% if user.is_active %}Desactivar{% else %}Activar{% endif %}">
+                                          data-confirm="¿Seguro que querés {% if user.is_active %}eliminar a este usuario? Si no posee operaciones asociadas se eliminará del sistema; si posee historial, pasará a estar inactivo.{% else %}activar a este usuario?{% endif %}"
+                                          data-confirm-title="{% if user.is_active %}Eliminar usuario{% else %}Activar usuario{% endif %}"
+                                          data-confirm-btn="{% if user.is_active %}Eliminar{% else %}Activar{% endif %}">
                                         {% if user.is_active %}
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">Desactivar</button>
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
                                         {% else %}
                                             <button type="submit" class="btn btn-sm btn-outline-positive">Activar</button>
                                         {% endif %}

@@ -125,22 +125,7 @@ class UserService:
 
     @staticmethod
     def destroy(user_id: int) -> str:
-        """Desactiva al usuario. Devuelve 'deactivated'.
-
-        Por ahora solo desactivamos: no consultamos pedidos/autorizaciones/
-        entregas desde este módulo (eso sería acoplar repos ajenos).
-
-        TODO(cuando existan los servicios de esos dominios):
-            has_history = (
-                OrderService.user_has_orders(user_id)
-                or AuthorizationService.user_has_authorizations(user_id)
-                or DeliveryService.user_has_deliveries(user_id)
-            )
-            if not has_history:
-                UserRepository.delete(user)
-                return "deleted"
-            # si hay historial, seguir desactivando como abajo
-        """
+        """Elimina físicamente al usuario si no tiene historial; si tiene historial, lo desactiva."""
         user = UserRepository.get_by_id(user_id)
         if user is None:
             raise UserNotFoundError()
@@ -148,9 +133,13 @@ class UserService:
         if UserService._is_protected_admin(user):
             raise UserValidationError({"form": "admin_not_destroyable"})
 
-        user.is_active = False
-        UserRepository.save(user)
-        return "deactivated"
+        if UserRepository.has_history(user_id):
+            user.is_active = False
+            UserRepository.save(user)
+            return "deactivated"
+
+        UserRepository.delete(user)
+        return "deleted"
 
     @staticmethod
     def _validate_references(
