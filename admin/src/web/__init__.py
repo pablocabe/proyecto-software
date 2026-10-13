@@ -7,8 +7,10 @@ from flask_session import Session
 from .handlers import register_error_handlers
 from .helpers.jinja_filters import register_filters
 from .config import config
+from .logging_config import configure_logging, register_request_logging
 from core import database
 from web.api import register_api
+
 
 # env es para definir si el entorno es de desarrollo, testing o producción
 # static_folder es para definir la carpeta de archivos estáticos
@@ -16,11 +18,12 @@ def create_app(env="development", static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
 
     app.config.from_object(config[env])
-    print(f"Configuración cargada: {env}")
+    configure_logging(app)
+    register_request_logging(app)
+    app.logger.info("Configuración cargada: %s", env)
 
-    # Más adelante podemos sacar el print de la configuración
-    engines = app.config.get('SQLALCHEMY_ENGINES') or {}
-    if not engines.get('default'):
+    engines = app.config.get("SQLALCHEMY_ENGINES") or {}
+    if not engines.get("default"):
         raise RuntimeError(
             f"Falta la URL de la base de datos para el entorno '{env}'. "
             "En producción definí la variable de entorno DATABASE_URL."
@@ -35,12 +38,14 @@ def create_app(env="development", static_folder="../../static"):
         if os.environ.get("DBUTILS_RESETDB"):
             database.reset_db()
             from core.seeds import run as run_seeds
+
             run_seeds()
         else:
             database.create_tables()
 
         if env == "production":
             from core.seeds import run as run_seeds
+
             run_seeds()
 
     # Filtros de Jinja (p. ej. hora_ar para mostrar fechas en hora de Argentina)
@@ -52,6 +57,7 @@ def create_app(env="development", static_folder="../../static"):
     from .controllers.sectors_controller import sectors_bp
     from .controllers.settings_controller import settings_bp
     from .helpers.auth import login_required
+
     app.register_blueprint(auth_bp)
     app.register_blueprint(users_bp)
     app.register_blueprint(personnel_bp)
@@ -106,16 +112,16 @@ def create_app(env="development", static_folder="../../static"):
 
     register_error_handlers(app)
 
-    @app.cli.command('reset-db')
+    @app.cli.command("reset-db")
     def reset_db():
         """Borra y recrea las tablas, y vuelve a cargar los seeds."""
         database.reset_db()
         from core.seeds import run as run_seeds
 
         run_seeds()
-        print('Base de datos reiniciada.')
+        print("Base de datos reiniciada.")
 
-    @app.cli.command('seed')
+    @app.cli.command("seed")
     def seed():
         """Carga datos iniciales (roles, permisos, admin). Idempotente."""
         from core.seeds import run as run_seeds
@@ -123,5 +129,3 @@ def create_app(env="development", static_folder="../../static"):
         run_seeds()
 
     return app
-
-

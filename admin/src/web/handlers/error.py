@@ -6,11 +6,15 @@ Responsabilidades:
 - Discriminar el canal de la solicitud:
     * Si es una petición API (/api/*) o el cliente pide JSON (``wants_json``), responde con JSON estándar (Enunciado §9).
     * Si es una petición Web tradicional, renderiza la plantilla HTML de error correspondiente.
+- Registrar la traza de las excepciones que nadie atrapó, y los nombres de
+  campo cuando una validación llega hasta acá. El status HTTP de los
+  rechazos lo anota el ``after_request`` de ``create_app`` (ver docs/LOGS.md).
 """
 
+import logging
 from dataclasses import dataclass
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, current_app, jsonify, render_template, request
 from pydantic import ValidationError as PydanticValidationError
 from werkzeug.exceptions import HTTPException
 
@@ -23,6 +27,8 @@ from core.exceptions.base import (
 )
 
 from ..helpers.http import wants_json
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -55,10 +61,29 @@ def _api_error(code: str, message: str, status: int, fields: dict | None = None)
 # Handlers para Excepciones de Dominio (core.exceptions)
 # ---------------------------------------------------------------------------
 
+
+def _log_validation(fields: dict | None) -> None:
+    """Anota la validación que llegó al manejador, sin valores de los campos.
+
+    El ``after_request`` ya registra status, método, ruta y usuario. Acá
+    solo suman los nombres de campo. Los valores pueden ser una contraseña.
+    """
+    nombres = ",".join(fields) if fields else "-"
+    logger.warning(
+        "Validación rechazada %s %s campos=%s",
+        request.method,
+        request.path,
+        nombres,
+    )
+
+
 def handle_domain_validation_error(e: DomainValidationError):
     """Maneja errores de validación de reglas de negocio (HTTP 400)."""
     fields = e.errors if isinstance(getattr(e, "errors", None), dict) else None
-    msg = str(e.errors) if isinstance(getattr(e, "errors", None), (str, dict)) else str(e)
+    msg = (
+        str(e.errors) if isinstance(getattr(e, "errors", None), (str, dict)) else str(e)
+    )
+    _log_validation(fields)
     if _is_api_request():
         return _api_error("validation_error", msg, 400, fields=fields)
     error = ErrorHandler(code=400, message="Error de validación", description=msg)
@@ -71,9 +96,16 @@ def handle_pydantic_validation_error(e: PydanticValidationError):
     for item in e.errors():
         campo = str(item["loc"][0]) if item["loc"] else "body"
         fields.setdefault(campo, []).append(item.get("msg", "Campo inválido"))
+    _log_validation(fields)
     if _is_api_request():
-        return _api_error("validation_error", "Datos de entrada inválidos.", 400, fields=fields)
-    error = ErrorHandler(code=400, message="Datos inválidos", description="Los datos enviados no son válidos.")
+        return _api_error(
+            "validation_error", "Datos de entrada inválidos.", 400, fields=fields
+        )
+    error = ErrorHandler(
+        code=400,
+        message="Datos inválidos",
+        description="Los datos enviados no son válidos.",
+    )
     return render_template("error.html", error=error), 400
 
 
@@ -117,6 +149,7 @@ def handle_generic_app_exception(e: AppException):
 # Handlers para Códigos y Excepciones HTTP (Werkzeug)
 # ---------------------------------------------------------------------------
 
+
 def handle_http_exception(e: HTTPException):
     """Maneja excepciones HTTP estándar (400, 401, 403, 404, 405, 500)."""
     code = e.code or 500
@@ -140,35 +173,92 @@ def handle_http_exception(e: HTTPException):
 # Funciones individuales de compatibilidad con código existente
 # ---------------------------------------------------------------------------
 
+
 def bad_request(e):
-    return handle_http_exception(e) if isinstance(e, HTTPException) else handle_http_exception(HTTPException(description="Solicitud incorrecta.", response=None))
+    return (
+        handle_http_exception(e)
+        if isinstance(e, HTTPException)
+        else handle_http_exception(
+            HTTPException(description="Solicitud incorrecta.", response=None)
+        )
+    )
 
 
 def unauthorized(e):
-    return handle_http_exception(e) if isinstance(e, HTTPException) else handle_http_exception(HTTPException(description="Debes iniciar sesión para acceder.", response=None))
+    return (
+        handle_http_exception(e)
+        if isinstance(e, HTTPException)
+        else handle_http_exception(
+            HTTPException(
+                description="Debes iniciar sesión para acceder.", response=None
+            )
+        )
+    )
 
 
 def forbidden(e):
-    return handle_http_exception(e) if isinstance(e, HTTPException) else handle_http_exception(HTTPException(description="Acceso denegado.", response=None))
+    return (
+        handle_http_exception(e)
+        if isinstance(e, HTTPException)
+        else handle_http_exception(
+            HTTPException(description="Acceso denegado.", response=None)
+        )
+    )
 
 
 def not_found(e):
-    return handle_http_exception(e) if isinstance(e, HTTPException) else handle_http_exception(HTTPException(description="El recurso solicitado no existe.", response=None))
+    return (
+        handle_http_exception(e)
+        if isinstance(e, HTTPException)
+        else handle_http_exception(
+            HTTPException(description="El recurso solicitado no existe.", response=None)
+        )
+    )
 
 
 def internal_server_error(e):
-    return handle_http_exception(e) if isinstance(e, HTTPException) else handle_http_exception(HTTPException(description="Error interno del servidor.", response=None))
+    return (
+        handle_http_exception(e)
+        if isinstance(e, HTTPException)
+        else handle_http_exception(
+            HTTPException(description="Error interno del servidor.", response=None)
+        )
+    )
+
+
+def handle_unexpected_exception(e: Exception):
+    """Registra la traza de una excepción que ningún controlador atrapó.
+
+    La respuesta al cliente no incluye el mensaje interno. En debug y en
+    testing se relanza después de loguear, para que el debugger y pytest
+    sigan viendo el error original. Flask, con debug activo, no la escribe
+    por su cuenta: por eso el registro está acá.
+    """
+    logger.exception("Excepción no controlada en %s %s", request.method, request.path)
+    if current_app.debug or current_app.testing:
+        raise e
+    if _is_api_request():
+        return _api_error("internal_error", "Error interno del servidor.", 500)
+    error = ErrorHandler(
+        code=500,
+        message="Error interno del servidor",
+        description="Ocurrió un error inesperado.",
+    )
+    return render_template("error.html", error=error), 500
 
 
 # ---------------------------------------------------------------------------
 # Registro unificado en la Application Factory
 # ---------------------------------------------------------------------------
 
+
 def register_error_handlers(app: Flask) -> None:
     """Registra todos los manejadores de errores en la instancia de Flask."""
     # 1. Excepciones de Dominio (core.exceptions)
     app.register_error_handler(DomainValidationError, handle_domain_validation_error)
-    app.register_error_handler(PydanticValidationError, handle_pydantic_validation_error)
+    app.register_error_handler(
+        PydanticValidationError, handle_pydantic_validation_error
+    )
     app.register_error_handler(NotFoundError, handle_not_found_error)
     app.register_error_handler(ConflictError, handle_conflict_error)
     app.register_error_handler(ForbiddenError, handle_forbidden_error)
@@ -182,3 +272,6 @@ def register_error_handlers(app: Flask) -> None:
     app.register_error_handler(404, handle_http_exception)
     app.register_error_handler(405, handle_http_exception)
     app.register_error_handler(500, handle_http_exception)
+
+    # 3. Cualquier otra excepción. Los tipos de arriba ganan por ser más específicos.
+    app.register_error_handler(Exception, handle_unexpected_exception)

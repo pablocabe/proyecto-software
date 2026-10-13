@@ -15,6 +15,7 @@ A continuación se presenta el catálogo completo de documentos disponibles en e
 | **[`RULES.md`](./RULES.md)** | Estándares del Equipo | Desarrolladores | Stack (Python 3.14.4, Poetry 2.4.1), Git/GitLab, Conventional Commits, capas MVC, imports en cabecera y cruce entre dominios. |
 | **[`DOMAIN.md`](./DOMAIN.md)** | Vocabulario de Negocio | Todos | Lenguaje ubicuo: sectores, personal, turnos de comida, cupos, solicitudes, autorizaciones, entregas y trazabilidad. |
 | **[`EXCEPCIONES_Y_MANEJO_DE_ERRORES.md`](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md)** | Arquitectura de Errores | Desarrolladores | Jerarquía de excepciones (`src/core/exceptions/`), SRP, manejadores centralizados (`src/web/handlers/error.py`), discriminación JSON/HTML y mapeo HTTP. |
+| **[`LOGS.md`](./LOGS.md)** | Registro de eventos y errores | Desarrolladores | Logger en `create_app`, login/logout, `after_request` para 4xx/5xx y traza de excepciones no controladas. |
 | **[`ARQUITECTURA_SOLICITUDES.md`](./ARQUITECTURA_SOLICITUDES.md)** | Concurrencia y Lotes | Desarrolladores | Carga masiva de pedidos, transaccionalidad ACID todo-o-nada, bloqueo pesimista (`SELECT FOR UPDATE`) y mitigación de consultas N+1. |
 | **[`LAYOUT.md`](./LAYOUT.md)** | Diseño UI Privada | Desarrolladores Web | Cáscara Jinja (`layout.html`), herencia de bloques (`title`, `content`), navbar responsive, mensajes flash Bootstrap y modo oscuro. |
 | **[`UTILS.md`](./UTILS.md)** | Utilidades Transversales | Desarrolladores | Hash y verificación de credenciales con salt (Argon2id/bcrypt) y adaptador puro de fechas ISO (`YYYY-MM-DD`). |
@@ -42,6 +43,7 @@ A continuación se presenta el catálogo completo de documentos disponibles en e
   - Los servicios lanzan excepciones de dominio (`ValidationError`, `NotFoundError`, `ConflictError`, `ForbiddenError`).
   - Los controladores no tienen bloques `try/except` repetitivos.
   - `src/web/handlers/error.py` captura los fallos y responde con JSON estructurado en `/api/*` y con páginas/flashes en la web privada.
+- **[LOGS.md](./LOGS.md)**: Registro básico de eventos y errores. El logger se configura en `create_app`. Login y logout se anotan en los controladores de auth. Los rechazos HTTP no necesitan un logger en cada `except`: un `after_request` registra método, ruta, status y usuario cuando la respuesta es 4xx o 5xx.
 - **[ARQUITECTURA_SOLICITUDES.md](./ARQUITECTURA_SOLICITUDES.md)**: Resuelve el desafío crítico de consistencia en el lote de solicitudes:
   - Validación temprana con Pydantic DTOs.
   - Bloqueo pesimista con PostgreSQL (`SELECT ... FOR UPDATE`) sobre la fila de cupo para evitar *race conditions*.

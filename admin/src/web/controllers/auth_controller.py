@@ -1,5 +1,7 @@
 """Login y logout de la aplicación privada (manual, sin Flask-Login)."""
 
+import logging
+
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from pydantic import ValidationError
 
@@ -16,6 +18,9 @@ from ..helpers.auth import (
     safe_next,
 )
 from ..helpers.form_errors import mensajes_en_espanol
+from ..logging_config import safe_email
+
+logger = logging.getLogger(__name__)
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
@@ -40,16 +45,27 @@ def login():
         try:
             data = LoginDTO(**form_data)
         except ValidationError as error:
+            errores = mensajes_en_espanol(error)
+            logger.warning(
+                "Login rechazado: validación email=%s campos=%s",
+                safe_email(form_data.get("email")),
+                ",".join(errores) or "-",
+            )
             return render_template(
                 "auth/login.html",
                 form=form_data,
-                errores=mensajes_en_espanol(error),
+                errores=errores,
                 next=next_url or "",
             )
 
         try:
             user = AuthService.authenticate(data.email, data.password)
         except AuthError as error:
+            logger.warning(
+                "Login rechazado: %s email=%s",
+                error.code,
+                safe_email(data.email),
+            )
             flash(_AUTH_MESSAGES.get(error.code, "No se pudo iniciar sesión."), "error")
             return render_template(
                 "auth/login.html",
@@ -60,6 +76,9 @@ def login():
 
         permissions = AuthService.permission_names_for(user)
         establish_session(user, permissions)
+        logger.info(
+            "Login correcto user_id=%s email=%s", user.id, safe_email(user.email)
+        )
         flash("Sesión iniciada.", "success")
         return redirect(next_url or url_for("home"))
 
@@ -91,6 +110,8 @@ def profile():
 
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
+    user_id = current_user_id()
     clear_session()
+    logger.info("Logout user_id=%s", user_id if user_id is not None else "anonimo")
     flash("Sesión cerrada.", "success")
     return redirect(url_for("auth.login"))

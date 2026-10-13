@@ -159,3 +159,6 @@ No hay token CSRF. La cookie de sesión usa `SameSite=Lax`; el `fetch` del mismo
 4. **Dejar que el error handler haga su trabajo**:
    Los endpoints de la API no necesitan atrapar excepciones solo para convertirlas en JSON: el manejador global lo hace automáticamente.
 
+5. **No agregar un logger en cada `except`**:
+   El registro de respuestas 4xx y 5xx vive en un solo `after_request`, registrado en `create_app`. El detalle está en [LOGS.md](./LOGS.md).
+

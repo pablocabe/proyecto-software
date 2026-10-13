@@ -7,6 +7,8 @@ GET  /api/auth/me
 Reutiliza AuthService / LoginDTO. Emite JWT (no sesión Flask).
 """
 
+import logging
+
 from flask import Blueprint, g, jsonify, request
 from pydantic import ValidationError
 
@@ -17,6 +19,9 @@ from web.helpers.jwt_auth import (
     create_access_token,
     user_public_dict,
 )
+from web.logging_config import safe_email
+
+logger = logging.getLogger(__name__)
 
 auth_api_bp = Blueprint("api_auth", __name__, url_prefix="/api/auth")
 
@@ -45,6 +50,7 @@ def login():
     """Inicia sesión operativa y devuelve un access_token Bearer."""
     body = request.get_json(silent=True)
     if body is None:
+        logger.warning("Login API rechazado: cuerpo no es JSON")
         return (
             jsonify(
                 {
@@ -60,11 +66,21 @@ def login():
     try:
         data = LoginDTO(**body)
     except ValidationError as error:
+        email = body.get("email") if isinstance(body, dict) else None
+        logger.warning(
+            "Login API rechazado: validación email=%s",
+            safe_email(email),
+        )
         return jsonify(_validation_error_payload(error)), 400
 
     try:
         user = AuthService.authenticate(data.email, data.password)
     except AuthError as error:
+        logger.warning(
+            "Login API rechazado: %s email=%s",
+            error.code,
+            safe_email(data.email),
+        )
         return (
             jsonify(
                 {
@@ -80,6 +96,11 @@ def login():
         )
 
     token = create_access_token(user)
+    logger.info(
+        "Login API correcto user_id=%s email=%s",
+        user.id,
+        safe_email(user.email),
+    )
     return (
         jsonify(
             {
@@ -100,6 +121,7 @@ def logout():
     Con JWT stateless el servidor no guarda el token: el cliente debe
     descartarlo. Se exige Bearer válido para alinear con el enunciado.
     """
+    logger.info("Logout API user_id=%s", g.api_user.id)
     return jsonify({"message": "Sesión cerrada."}), 200
 
 

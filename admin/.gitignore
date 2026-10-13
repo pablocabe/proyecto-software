@@ -20,6 +20,9 @@ instance/
 flask_session/
 .flask_session/
 
+# Log de la app (admin/logs/app.log). Se crea al arrancar.
+logs/
+
 # Variables de entorno
 .env
 .env.*
