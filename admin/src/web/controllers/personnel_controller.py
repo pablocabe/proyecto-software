@@ -55,18 +55,6 @@ def _form_context(form=None, errores=None):
     }
 
 
-def _person_to_form(person) -> dict:
-    return {
-        "first_name": person.first_name,
-        "last_name": person.last_name,
-        "dni": person.dni,
-        "personnel_type_id": str(person.personnel_type_id),
-        "sector_id": str(person.sector_id) if person.sector_id else "",
-        "menu_type_id": str(person.menu_type_id) if person.menu_type_id else "",
-        "is_active": "1" if person.is_active else "0",
-    }
-
-
 def _optional_str(name: str) -> str | None:
     value = request.args.get(name, "").strip()
     return value or None
@@ -140,111 +128,77 @@ def index():
     )
 
 
-@personnel_bp.route("/<int:person_id>")
-@permission_required("personnel_show")
-def show(person_id: int):
-    """Ficha de detalle de una persona."""
-    try:
-        person = PersonnelService.get(person_id)
-    except PersonnelNotFoundError:
-        abort(404)
-    return render_template("personnel/show.html", person=person)
-
-
-@personnel_bp.route("/new", methods=["GET", "POST"])
+@personnel_bp.route("/new", methods=["POST"])
 @permission_required("personnel_new")
 def new():
-    """Alta de personal."""
+    """Alta desde el modal del listado. No hay pantalla /new."""
     quiere_json = wants_json()
-    if request.method == "POST":
-        form_data = request.form.to_dict()
-        form_data["is_active"] = True
-        try:
-            dto = PersonnelFormDTO(**form_data)
-        except ValidationError as error:
-            errores = mensajes_en_espanol(error)
-            if quiere_json:
-                return jsonify({"success": False, "errors": errores}), 422
-            return render_template(
-                "personnel/new.html",
-                **_form_context(form=form_data, errores=errores),
-            )
-
-        try:
-            PersonnelService.create(dto)
-        except PersonnelValidationError as error:
-            errores = codigos_en_espanol(error.errors)
-            if quiere_json:
-                return jsonify({"success": False, "errors": errores}), 422
-            return render_template(
-                "personnel/new.html",
-                **_form_context(
-                    form=form_data,
-                    errores=errores,
-                ),
-            )
-
-        flash("Persona creada con éxito.", "success")
+    form_data = request.form.to_dict()
+    form_data["is_active"] = True
+    try:
+        dto = PersonnelFormDTO(**form_data)
+    except ValidationError as error:
+        errores = mensajes_en_espanol(error)
         if quiere_json:
-            return jsonify({"success": True, "redirect": url_for("personnel.index")})
+            return jsonify({"success": False, "errors": errores}), 422
+        for mensaje in errores.values():
+            flash(mensaje, "error")
         return redirect(url_for("personnel.index"))
 
-    return render_template("personnel/new.html", **_form_context())
+    try:
+        PersonnelService.create(dto)
+    except PersonnelValidationError as error:
+        errores = codigos_en_espanol(error.errors)
+        if quiere_json:
+            return jsonify({"success": False, "errors": errores}), 422
+        for mensaje in errores.values():
+            flash(mensaje, "error")
+        return redirect(url_for("personnel.index"))
+
+    flash("Persona creada con éxito.", "success")
+    if quiere_json:
+        return jsonify({"success": True, "redirect": url_for("personnel.index")})
+    return redirect(url_for("personnel.index"))
 
 
-@personnel_bp.route("/<int:person_id>/edit", methods=["GET", "POST"])
+@personnel_bp.route("/<int:person_id>/edit", methods=["POST"])
 @permission_required("personnel_update")
 def edit(person_id: int):
-    """Edición de personal."""
+    """Edición desde el modal. No hay pantalla /edit."""
     try:
         person = PersonnelService.get(person_id)
     except PersonnelNotFoundError:
         abort(404)
 
     quiere_json = wants_json()
-
-    if request.method == "POST":
-        form_data = request.form.to_dict()
-        form_data["is_active"] = person.is_active
-        try:
-            dto = PersonnelFormDTO(**form_data)
-        except ValidationError as error:
-            errores = mensajes_en_espanol(error)
-            if quiere_json:
-                return jsonify({"success": False, "errors": errores}), 422
-            return render_template(
-                "personnel/edit.html",
-                person=person,
-                **_form_context(form=form_data, errores=errores),
-            )
-
-        try:
-            person = PersonnelService.update(person_id, dto)
-        except PersonnelNotFoundError:
-            abort(404)
-        except PersonnelValidationError as error:
-            errores = codigos_en_espanol(error.errors)
-            if quiere_json:
-                return jsonify({"success": False, "errors": errores}), 422
-            return render_template(
-                "personnel/edit.html",
-                person=person,
-                **_form_context(
-                    form=form_data,
-                    errores=errores,
-                ),
-            )
-
-        flash("Persona actualizada con éxito.", "success")
+    form_data = request.form.to_dict()
+    form_data["is_active"] = person.is_active
+    try:
+        dto = PersonnelFormDTO(**form_data)
+    except ValidationError as error:
+        errores = mensajes_en_espanol(error)
         if quiere_json:
-            return jsonify({"success": True, "redirect": url_for("personnel.index")})
+            return jsonify({"success": False, "errors": errores}), 422
+        for mensaje in errores.values():
+            flash(mensaje, "error")
         return redirect(url_for("personnel.index"))
 
-    return render_template(
-        "personnel/edit.html",
-        person=person,
-        **_form_context(form=_person_to_form(person)),
-    )
+    try:
+        PersonnelService.update(person_id, dto)
+    except PersonnelNotFoundError:
+        abort(404)
+    except PersonnelValidationError as error:
+        errores = codigos_en_espanol(error.errors)
+        if quiere_json:
+            return jsonify({"success": False, "errors": errores}), 422
+        for mensaje in errores.values():
+            flash(mensaje, "error")
+        return redirect(url_for("personnel.index"))
+
+    flash("Persona actualizada con éxito.", "success")
+    if quiere_json:
+        return jsonify({"success": True, "redirect": url_for("personnel.index")})
+    return redirect(url_for("personnel.index"))
 
 
 @personnel_bp.route("/<int:person_id>/delete", methods=["POST"])

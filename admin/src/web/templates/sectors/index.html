@@ -9,7 +9,9 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 class="h3 mb-0">Gestión de Sectores</h2>
         {% if 'sector_new' in session.get('permissions', []) %}
-            <a href="{{ url_for('sectors.new') }}" class="btn btn-primary">Nuevo Sector</a>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNewSector">
+                Nuevo Sector
+            </button>
         {% endif %}
     </div>
 
@@ -90,7 +92,10 @@
                         <td class="text-end text-nowrap">
                             <div class="d-flex align-items-center justify-content-end gap-1 flex-wrap">
                                 {% if 'sector_show' in session.get('permissions', []) %}
-                                    <a href="{{ url_for('sectors.show', sector_id=sector.id) }}" class="btn btn-sm btn-outline-secondary">Ver</a>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalShowSector{{ sector.id }}">Ver</button>
                                 {% endif %}
                                 {% if 'sector_update' in session.get('permissions', []) %}
                                     <button type="button"
@@ -123,9 +128,52 @@
     </div>
 
     {% for sector in sectores %}
+        {% if 'sector_show' in session.get('permissions', []) %}
+            <div class="modal fade" id="modalShowSector{{ sector.id }}" tabindex="-1" aria-labelledby="modalShowSectorLabel{{ sector.id }}" aria-hidden="true">
+                <div class="modal-dialog modal-detail modal-dialog-centered text-start">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="modalShowSectorLabel{{ sector.id }}">Detalles de {{ sector.name }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        </div>
+                        <div class="modal-body">
+                            <dl class="row mb-0">
+                                <dt class="col-sm-4 text-body-secondary">Descripción</dt>
+                                <dd class="col-sm-8">{{ sector.description or 'Sin descripción' }}</dd>
+                                <dt class="col-sm-4 text-body-secondary">Estado</dt>
+                                <dd class="col-sm-8">
+                                    {% if sector.is_active %}
+                                        <span class="badge badge-status-active">Activo</span>
+                                    {% else %}
+                                        <span class="badge badge-status-blocked">Inactivo</span>
+                                    {% endif %}
+                                </dd>
+                                <dt class="col-sm-4 text-body-secondary">Jefes de servicio</dt>
+                                <dd class="col-sm-8">
+                                    {% if sector.chiefs_of_sector %}
+                                        {% for jefe in sector.chiefs_of_sector %}
+                                            {{ jefe.last_name }}, {{ jefe.first_name }}{% if not loop.last %}<br>{% endif %}
+                                        {% endfor %}
+                                    {% else %}
+                                        Sin jefes asignados
+                                    {% endif %}
+                                </dd>
+                                <dt class="col-sm-4 text-body-secondary">Fecha de alta</dt>
+                                <dd class="col-sm-8">{{ sector.created_at | hora_ar if sector.created_at else '—' }}</dd>
+                                <dt class="col-sm-4 text-body-secondary">Última modificación</dt>
+                                <dd class="col-sm-8">{{ sector.updated_at | hora_ar if sector.updated_at else '—' }}</dd>
+                            </dl>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
         {% if 'sector_update' in session.get('permissions', []) %}
             <div class="modal fade" id="modalEditSector{{ sector.id }}" tabindex="-1" aria-labelledby="modalEditSectorLabel{{ sector.id }}" aria-hidden="true">
-                <div class="modal-dialog modal-lg text-start">
+                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable text-start">
                     <div class="modal-content">
                         <form method="post"
                               action="{{ url_for('sectors.edit', sector_id=sector.id) }}"
@@ -157,6 +205,36 @@
             </div>
         {% endif %}
     {% endfor %}
+
+    {% if 'sector_new' in session.get('permissions', []) %}
+    <div class="modal fade" id="modalNewSector" tabindex="-1" aria-labelledby="modalNewSectorLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form method="post"
+                      action="{{ url_for('sectors.new') }}"
+                      class="sector-form"
+                      novalidate>
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="modalNewSectorLabel">Nuevo sector</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        {% set form = {} %}
+                        {% set errores = {} %}
+                        {% set jefes = jefes_para_filtro %}
+                        {% set mode = 'create' %}
+                        {% set prefix = 'create' %}
+                        {% include "sectors/_form_fields.html" %}
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Crear sector</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <!-- Paginación -->
     {% if total > 0 %}

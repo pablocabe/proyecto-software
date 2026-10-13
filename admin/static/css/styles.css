@@ -861,6 +861,13 @@ h3,
     color: var(--accent);
 }
 
+/* Ficha Ver: un poco más ancha que modal-lg (800px) y centrada en vertical. */
+@media (min-width: 576px) {
+    .modal-dialog.modal-detail {
+        --bs-modal-width: 920px;
+    }
+}
+
 /* Modales, list-group e input-group: respetan claro/oscuro */
 .modal-content {
     background-color: var(--surface);

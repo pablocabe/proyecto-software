@@ -6,7 +6,9 @@
 {% block content %}
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h1 class="h3 mb-0">Usuarios</h1>
-        <a class="btn btn-primary" href="{{ url_for('users.new') }}">Nuevo usuario</a>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNewUser">
+            Nuevo usuario
+        </button>
     </div>
 
     <form method="get" action="{{ url_for('users.index') }}" class="row g-2 align-items-end mb-4">
@@ -142,8 +144,10 @@
                             </td>
                             <td>{{ user.created_at | hora_ar }}</td>
                             <td class="text-end text-nowrap">
-                                <a class="btn btn-sm btn-outline-secondary"
-                                   href="{{ url_for('users.show', user_id=user.id) }}">Ver</a>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalShowUser{{ user.id }}">Ver</button>
                                 <button type="button"
                                         class="btn btn-sm btn-outline-primary"
                                         data-bs-toggle="modal"
@@ -170,8 +174,49 @@
         </div>
 
         {% for user in users %}
+            <div class="modal fade" id="modalShowUser{{ user.id }}" tabindex="-1" aria-labelledby="modalShowUserLabel{{ user.id }}" aria-hidden="true">
+                <div class="modal-dialog modal-detail modal-dialog-centered text-start">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="modalShowUserLabel{{ user.id }}">Detalles de {{ user.first_name }} {{ user.last_name }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        </div>
+                        <div class="modal-body">
+                            <dl class="row mb-0">
+                                <dt class="col-sm-4 text-body-secondary">Email</dt>
+                                <dd class="col-sm-8">{{ user.email }}</dd>
+                                <dt class="col-sm-4 text-body-secondary">DNI</dt>
+                                <dd class="col-sm-8">{{ user.dni }}</dd>
+                                <dt class="col-sm-4 text-body-secondary">Rol</dt>
+                                <dd class="col-sm-8">{{ user.role.name if user.role else '—' }}</dd>
+                                <dt class="col-sm-4 text-body-secondary">Sector</dt>
+                                <dd class="col-sm-8">{{ user.sector.name if user.sector else '—' }}</dd>
+                                <dt class="col-sm-4 text-body-secondary">Estado</dt>
+                                <dd class="col-sm-8">
+                                    {% if user.is_active %}
+                                        <span class="badge badge-status-active">Activo</span>
+                                    {% else %}
+                                        <span class="badge badge-status-blocked">Inactivo</span>
+                                    {% endif %}
+                                    {% if user.is_system_admin %}
+                                        <span class="badge badge-status-admin">Admin de sistema</span>
+                                    {% endif %}
+                                </dd>
+                                <dt class="col-sm-4 text-body-secondary">Fecha de alta</dt>
+                                <dd class="col-sm-8">{{ user.created_at | hora_ar }}</dd>
+                                <dt class="col-sm-4 text-body-secondary">Última modificación</dt>
+                                <dd class="col-sm-8">{{ user.updated_at | hora_ar }}</dd>
+                            </dl>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="modal fade" id="modalEditUser{{ user.id }}" tabindex="-1" aria-labelledby="modalEditUserLabel{{ user.id }}" aria-hidden="true">
-                <div class="modal-dialog modal-lg text-start">
+                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable text-start">
                     <div class="modal-content">
                         <form method="post"
                               action="{{ url_for('users.edit', user_id=user.id) }}"
@@ -235,4 +280,32 @@
     {% else %}
         <p class="mb-0 text-body-secondary">No hay usuarios con esos filtros.</p>
     {% endif %}
+
+    <div class="modal fade" id="modalNewUser" tabindex="-1" aria-labelledby="modalNewUserLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form method="post"
+                      action="{{ url_for('users.new') }}"
+                      class="user-form"
+                      data-jefe-role-id="{{ jefe_role_id | default('') }}"
+                      novalidate>
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="modalNewUserLabel">Nuevo usuario</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        {% set form = {} %}
+                        {% set errores = {} %}
+                        {% set mode = 'create' %}
+                        {% set prefix = 'create' %}
+                        {% include "users/_form_fields.html" %}
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Crear usuario</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 {% endblock %}

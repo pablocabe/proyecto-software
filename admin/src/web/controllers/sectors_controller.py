@@ -36,21 +36,6 @@ def _optional_bool(value: str | None) -> bool | None:
         return None
     return str(value).strip() in ("1", "true", "True")
 
-def _form_context(form=None, errores=None, *, sector_id=None):
-    return {
-        "form": form or {},
-        "errores": errores or {},
-        "jefes": UserService.list_jefes_for_sector_form(sector_id=sector_id),
-    }
-
-def _sector_to_form(sector):
-    return {
-        "name": sector.name,
-        "description": sector.description,
-        "is_active": "1" if sector.is_active else "0",
-        "chief_ids": [str(u.id) for u in sector.chiefs_of_sector],
-    }
-
 @sectors_bp.route("/", methods=["GET"])
 @permission_required("sector_index")
 def index():
@@ -100,81 +85,55 @@ def index():
     )
 
 
-@sectors_bp.route("/<int:sector_id>", methods=["GET"])
-@permission_required("sector_show")
-def show(sector_id: int):
-    """Detalle del sector y jefes de servicio asignados."""
-    try:
-        sector = SectorService.get(sector_id)
-    except SectorNotFoundError:
-        abort(404)
-
-    return render_template(
-        "sectors/show.html",
-        sector=sector,
-    )
-
-
-
-
-@sectors_bp.route("/new", methods=["GET", "POST"])
+@sectors_bp.route("/new", methods=["POST"])
 @permission_required("sector_new")
 def new():
-    """Formulario para crear un nuevo sector."""
-    if request.method == "GET":
-        return render_template("sectors/new.html", **_form_context())
-
-    # Método POST
+    """Alta desde el modal del listado. No hay pantalla /new."""
+    quiere_json = wants_json()
     form_data = request.form.to_dict()
     # Gotcha crucial: si no usamos getlist, perdemos jefes múltiples
     form_data["chief_ids"] = request.form.getlist("chief_ids")
     # El estado no se edita en el formulario: los nuevos nacen activos.
     form_data["is_active"] = "1"
 
-    # Validación Capa 1 (DTO)
     try:
         data = SectorFormDTO(**form_data)
     except ValidationError as error:
-        return render_template(
-            "sectors/new.html",
-            **_form_context(form=form_data, errores=mensajes_en_espanol(error)),
-        )
+        errores = mensajes_en_espanol(error)
+        if quiere_json:
+            return jsonify({"success": False, "errors": errores}), 422
+        for mensaje in errores.values():
+            flash(mensaje, "error")
+        return redirect(url_for("sectors.index"))
 
-    # Validación Capa 2 (Servicio)
     try:
-        sector = SectorService.create(data)
+        SectorService.create(data)
     except SectorValidationError as error:
-        return render_template(
-            "sectors/new.html",
-            **_form_context(form=form_data, errores=codigos_en_espanol(error.errors)),
-        )
+        errores = codigos_en_espanol(error.errors)
+        if quiere_json:
+            return jsonify({"success": False, "errors": errores}), 422
+        for mensaje in errores.values():
+            flash(mensaje, "error")
+        return redirect(url_for("sectors.index"))
 
     flash("Sector creado con éxito.", "success")
-    return redirect(url_for("sectors.show", sector_id=sector.id))
+    if quiere_json:
+        return jsonify({"success": True, "redirect": url_for("sectors.index")})
+    return redirect(url_for("sectors.index"))
 
-@sectors_bp.route("/<int:sector_id>/edit", methods=["GET", "POST"])
+@sectors_bp.route("/<int:sector_id>/edit", methods=["POST"])
 @permission_required("sector_update")
 def edit(sector_id: int):
-    """Formulario para editar un sector existente."""
+    """Edición desde el modal. No hay pantalla /edit."""
     try:
         sector = SectorService.get(sector_id)
     except SectorNotFoundError:
         abort(404)
 
     quiere_json = wants_json()
-
-    if request.method == "GET":
-        form_data = _sector_to_form(sector)
-        return render_template(
-            "sectors/edit.html",
-            sector_id=sector_id,
-            **_form_context(form=form_data, sector_id=sector_id)
-        )
-
-    # Método POST
     form_data = request.form.to_dict()
     form_data["chief_ids"] = request.form.getlist("chief_ids")
-    # El estado solo se cambia con Eliminar/Desactivar, no desde el formulario.
+    # El estado solo se cambia con Activar/Desactivar, no desde el formulario.
     form_data["is_active"] = "1" if sector.is_active else "0"
 
     try:
@@ -183,11 +142,9 @@ def edit(sector_id: int):
         errores = mensajes_en_espanol(error)
         if quiere_json:
             return jsonify({"success": False, "errors": errores}), 422
-        return render_template(
-            "sectors/edit.html",
-            sector_id=sector_id,
-            **_form_context(form=form_data, errores=errores, sector_id=sector_id),
-        )
+        for mensaje in errores.values():
+            flash(mensaje, "error")
+        return redirect(url_for("sectors.index"))
 
     try:
         SectorService.update(sector_id, data)
@@ -195,11 +152,9 @@ def edit(sector_id: int):
         errores = codigos_en_espanol(error.errors)
         if quiere_json:
             return jsonify({"success": False, "errors": errores}), 422
-        return render_template(
-            "sectors/edit.html",
-            sector_id=sector_id,
-            **_form_context(form=form_data, errores=errores, sector_id=sector_id),
-        )
+        for mensaje in errores.values():
+            flash(mensaje, "error")
+        return redirect(url_for("sectors.index"))
 
     flash("Sector actualizado con éxito.", "success")
     if quiere_json:

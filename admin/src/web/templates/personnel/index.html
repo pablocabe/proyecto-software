@@ -174,7 +174,7 @@
         {% for p in personnel %}
             {# Modal Ver #}
             <div class="modal fade" id="modalShowPersonnel{{ p.id }}" tabindex="-1" aria-labelledby="modalShowLabel{{ p.id }}" aria-hidden="true">
-                <div class="modal-dialog modal-lg text-start">
+                <div class="modal-dialog modal-detail modal-dialog-centered text-start">
                     <div class="modal-content">
                         <div class="modal-header">
                             <h5 class="modal-title" id="modalShowLabel{{ p.id }}">Detalles de {{ p.first_name }} {{ p.last_name }}</h5>
@@ -209,7 +209,7 @@
 
             {# Modal Editar #}
             <div class="modal fade" id="modalEditPersonnel{{ p.id }}" tabindex="-1" aria-labelledby="modalEditLabel{{ p.id }}" aria-hidden="true">
-                <div class="modal-dialog modal-lg text-start">
+                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable text-start">
                     <div class="modal-content">
                         <form method="post" action="{{ url_for('personnel.edit', person_id=p.id) }}" novalidate>
                             <div class="modal-header">
