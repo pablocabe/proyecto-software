@@ -205,16 +205,23 @@ def edit(person_id: int):
 @personnel_bp.route("/<int:person_id>/toggle-active", methods=["POST"])
 @permission_required("personnel_destroy")
 def delete(person_id: int):
-    """Cambia el estado de la persona (Activar / Desactivar). No se permite borrado físico."""
+    """Baja de personal o reactivación. Si tiene historial se desactiva, si no se borra físicamente."""
     try:
-        new_state = PersonnelService.toggle_active(person_id)
+        person = PersonnelService.get(person_id)
     except PersonnelNotFoundError:
         abort(404)
 
-    if new_state:
+    if not person.is_active:
+        # Si estaba inactivo, la acción es Activar
+        PersonnelService.toggle_active(person_id)
         flash("Persona activada con éxito.", "success")
     else:
-        flash("Persona desactivada con éxito.", "warning")
+        # Si estaba activo, la acción es dar de baja (destroy)
+        action = PersonnelService.destroy(person_id)
+        if action == "deleted":
+            flash("Persona eliminada del sistema con éxito.", "success")
+        else:
+            flash("La persona tiene operaciones asociadas en el historial; fue desactivada.", "warning")
 
     return redirect(request.referrer or url_for("personnel.index"))
 

@@ -280,10 +280,18 @@ class PersonnelService:
 
     @staticmethod
     def destroy(person_id: int) -> str:
-        person = PersonnelService.get(person_id)
-        person.is_active = False
-        PersonnelRepository.save(person)
-        return "deactivated"
+        """Elimina físicamente si no tiene operaciones asociadas; si tiene historial, desactiva."""
+        person = PersonnelRepository.get_by_id(person_id)
+        if person is None:
+            raise PersonnelNotFoundError()
+
+        if PersonnelRepository.has_history(person_id):
+            person.is_active = False
+            PersonnelRepository.save(person)
+            return "deactivated"
+
+        PersonnelRepository.delete(person)
+        return "deleted"
 
     @staticmethod
     def import_from_csv(stream: Any) -> dict[str, Any]:
