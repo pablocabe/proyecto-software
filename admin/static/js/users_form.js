@@ -1,8 +1,12 @@
 /**
  * Formularios de usuarios (página completa y modales).
- * Sincroniza sector según rol Jefe de Servicio y valida edición en modal sin salir a /edit.
+ * Sincroniza sector según rol Jefe de Servicio, compara contraseñas
+ * y valida edición en modal sin salir a /edit.
  */
 (function () {
+    const CONFIRM_DEFAULT_MSG = "Confirmá la contraseña.";
+    const CONFIRM_MISMATCH_MSG = "Las contraseñas no coinciden.";
+
     function syncSector(form) {
         if (!form) return;
         const roleSelect = form.querySelector(".role-select");
@@ -22,6 +26,27 @@
         } else {
             sectorSelect.required = true;
             if (sectorStar) sectorStar.style.display = "inline";
+        }
+    }
+
+    /**
+     * En create ambos son required. En edit pueden quedar vacíos (no cambiar).
+     * Si alguno tiene valor, tienen que coincidir.
+     */
+    function syncPasswordMatch(form) {
+        if (!form) return;
+        const password = form.querySelector('[name="password"]');
+        const confirm = form.querySelector('[name="confirm_password"]');
+        if (!password || !confirm) return;
+
+        const eitherFilled = password.value !== "" || confirm.value !== "";
+        const mismatch = eitherFilled && password.value !== confirm.value;
+        confirm.setCustomValidity(mismatch ? CONFIRM_MISMATCH_MSG : "");
+
+        const col = confirm.closest(".col-md-6");
+        const feedback = col ? col.querySelector(".invalid-feedback") : null;
+        if (feedback) {
+            feedback.textContent = mismatch ? CONFIRM_MISMATCH_MSG : CONFIRM_DEFAULT_MSG;
         }
     }
 
@@ -58,6 +83,13 @@
         form.querySelectorAll(".is-invalid").forEach(function (el) {
             el.classList.remove("is-invalid");
         });
+        const confirm = form.querySelector('[name="confirm_password"]');
+        if (confirm) {
+            confirm.setCustomValidity("");
+            const col = confirm.closest(".col-md-6");
+            const feedback = col ? col.querySelector(".invalid-feedback") : null;
+            if (feedback) feedback.textContent = CONFIRM_DEFAULT_MSG;
+        }
         const globalErr = form.querySelector(".form-global-error");
         if (globalErr) {
             globalErr.classList.add("d-none");
@@ -66,8 +98,14 @@
     });
 
     document.addEventListener("input", function (event) {
-        if (event.target && event.target.classList.contains("is-invalid")) {
-            event.target.classList.remove("is-invalid");
+        const el = event.target;
+        if (!el) return;
+        if (el.classList.contains("is-invalid")) {
+            el.classList.remove("is-invalid");
+        }
+        if (el.name === "password" || el.name === "confirm_password") {
+            const form = el.closest("form.user-form");
+            if (form) syncPasswordMatch(form);
         }
     });
 
@@ -78,6 +116,7 @@
         const modal = form.closest(".modal");
         if (!modal) {
             syncSector(form);
+            syncPasswordMatch(form);
             if (!form.checkValidity()) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -89,6 +128,7 @@
         event.preventDefault();
         event.stopPropagation();
         syncSector(form);
+        syncPasswordMatch(form);
 
         form.querySelectorAll(".is-invalid").forEach(function (el) {
             el.classList.remove("is-invalid");

@@ -10,7 +10,7 @@
                 Ingresá con tu email y contraseña de administración.
             </p>
 
-            <form method="post" action="{{ url_for('auth.login') }}" class="auth-form vstack gap-3" novalidate>
+            <form method="post" action="{{ url_for('auth.login') }}" class="auth-form js-native-validate vstack gap-3" novalidate>
                 {% if next %}
                     <input type="hidden" name="next" value="{{ next }}">
                 {% endif %}
@@ -26,9 +26,9 @@
                         autocomplete="username"
                         required
                     >
-                    {% if errores.get('email') %}
-                        <div class="invalid-feedback">{{ errores.email }}</div>
-                    {% endif %}
+                    <div class="invalid-feedback {% if errores.get('email') %}d-block{% endif %}">
+                        {{ errores.get('email') or 'Ingresá un email válido.' }}
+                    </div>
                 </div>
 
                 <div>
@@ -42,9 +42,9 @@
                         autocomplete="current-password"
                         required
                     >
-                    {% if errores.get('password') %}
-                        <div class="invalid-feedback">{{ errores.password }}</div>
-                    {% endif %}
+                    <div class="invalid-feedback {% if errores.get('password') %}d-block{% endif %}">
+                        {{ errores.get('password') or 'La contraseña es obligatoria.' }}
+                    </div>
                 </div>
 
                 <div class="pt-1">

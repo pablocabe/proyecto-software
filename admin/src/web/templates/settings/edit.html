@@ -9,7 +9,7 @@
         Configuración general de la aplicación privada. Solo un administrador puede modificarla.
     </p>
 
-    <form action="{{ url_for('settings.edit') }}" method="POST" novalidate>
+    <form action="{{ url_for('settings.edit') }}" method="POST" class="js-native-validate" novalidate>
         <div class="row g-3">
             <div class="col-md-6">
                 <label for="items_per_page" class="form-label">Elementos por página *</label>
@@ -25,9 +25,9 @@
                     {% if not can_update %}disabled{% endif %}
                 >
                 <p class="form-text">Todos los listados usan este valor (entre 1 y 25).</p>
-                {% if errores.get('items_per_page') %}
-                    <div class="invalid-feedback">{{ errores.get('items_per_page') }}</div>
-                {% endif %}
+                <div class="invalid-feedback {% if errores.get('items_per_page') %}d-block{% endif %}">
+                    {{ errores.get('items_per_page') or 'Indicá un número entre 1 y 25.' }}
+                </div>
             </div>
 
             <div class="col-md-6">
@@ -45,9 +45,9 @@
                     Si está activo, el resto ve el mensaje de mantenimiento.
                     Quien administra ajustes puede seguir entrando para desactivarlo.
                 </p>
-                {% if errores.get('is_maintenance') %}
-                    <div class="invalid-feedback">{{ errores.get('is_maintenance') }}</div>
-                {% endif %}
+                <div class="invalid-feedback {% if errores.get('is_maintenance') %}d-block{% endif %}">
+                    {{ errores.get('is_maintenance') or 'Seleccioná una opción.' }}
+                </div>
             </div>
 
             <div class="col-12">
@@ -61,9 +61,9 @@
                     {% if not can_update %}disabled{% endif %}
                 >{{ form.get('maintenance_message', '') }}</textarea>
                 <p class="form-text">Opcional. Si queda vacío se muestra un mensaje por defecto.</p>
-                {% if errores.get('maintenance_message') %}
-                    <div class="invalid-feedback">{{ errores.get('maintenance_message') }}</div>
-                {% endif %}
+                <div class="invalid-feedback {% if errores.get('maintenance_message') %}d-block{% endif %}">
+                    {{ errores.get('maintenance_message') or 'El mensaje no puede superar los 255 caracteres.' }}
+                </div>
             </div>
         </div>
 
