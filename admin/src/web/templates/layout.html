@@ -98,10 +98,6 @@
                         </a>
                     </li>
                     {% endif %}
-                    
-                    <li class="nav-item">
-                        <a class="nav-link is-unavailable" href="#">Tipos de menú</a>
-                    </li>
                     {% if 'setting_show' in session.get('permissions', []) %}
                     <li class="nav-item">
                         <a class="nav-link{% if request.endpoint and request.endpoint.startswith('settings.') %} active{% endif %}"

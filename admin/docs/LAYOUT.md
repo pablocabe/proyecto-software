@@ -108,20 +108,17 @@ Solo subset latin. Se declaran con `@font-face` en `styles.css`.
 
 ## Navegación
 
-Ítems del enunciado: Usuarios, Sectores, Personal, Tipos de menú, Ajustes. Más **Inicio** (`url_for('home')`).
+Ítems del menú: Inicio, Usuarios, Sectores, Personal y Ajustes. Cada uno se muestra si la sesión tiene el permiso de listado correspondiente. Tipos de menú no tiene ABM: el catálogo se precarga por seed y se consulta por API.
 
 Hoy con ruta real:
 
 - **Inicio** → `url_for('home')`
 - **Usuarios** → `url_for('users.index')` (activo si `request.endpoint` empieza con `users.`)
+- **Sectores** → `url_for('sectors.index')`
+- **Personal** → `url_for('personnel.index')`
+- **Ajustes** → `url_for('settings.edit')`
 
-Los módulos que aún no existen van con `href="#"` y la clase `is-unavailable`.
-
-Cuando nazca un módulo, en el mismo MR:
-
-1. Cambiar ese ítem a `url_for('nombre_del_blueprint.endpoint')`.
-2. Sacar `is-unavailable`.
-3. Marcar activo con la clase Bootstrap `active` según `request.endpoint`.
+Al agregar un módulo, el ítem usa `url_for` del blueprint y la clase Bootstrap `active` según `request.endpoint`.
 
 **Paleta en componentes Bootstrap:** las clases compiladas (`.btn-primary`, `.page-link`, focus de inputs, badges semánticos) usan el azul/verde por defecto de Bootstrap aunque `--bs-primary` esté en `:root`. En `styles.css` se remapean a los tokens de esta página.
 
@@ -129,21 +126,23 @@ Cuando nazca un módulo, en el mismo MR:
 
 Usar siempre tokens o clases ya remapeadas. Objetivo: mismo look en claro y oscuro, sin verde/amarillo/cyan de Bootstrap.
 
-| Uso | Usar | No usar |
-| --- | ---- | ------- |
-| CTA principal (Nuevo, Guardar, Confirmar) | `btn-primary` | `btn-success`, `btn-info` |
-| Filtrar / Cancelar / Volver | `btn-outline-primary` (filtrar) / `btn-outline-secondary` (cancelar, volver) | `btn-warning`, `btn-secondary` “de fábrica” sin remap |
-| Acciones de fila en listados | **Ver** `btn-outline-secondary` · **Editar** `btn-outline-primary` · **Activar** `btn-outline-positive` · **Desactivar** `btn-outline-danger` | Invertir Ver/Editar; `btn-outline-primary` en Activar; omitir Eliminar en un módulo y no en otro |
-| Destructiva (fuera de fila) | `btn-outline-danger` o `btn-danger` | — |
-| Activar / restaurar | `btn-outline-positive` | `btn-outline-success`, `btn-success` |
-| Estado activo / inactivo | `badge-status-active`, `badge-status-blocked` | `bg-success`, `bg-secondary`, `text-bg-success` |
-| Pedido / autorización | `badge-status-confirmed`, `badge-status-authorized`, `badge-status-rejected`, `badge-status-review`, `badge-status-pending` | `bg-warning text-dark`, `bg-light`, `bg-dark` |
-| Regular / Excepción | `badge-status-regular`, `badge-status-exception` | `bg-warning`, `bg-info` |
-| Tipo de comida / menú | `badge-meal`, `badge-neutral` | un color Bootstrap distinto por comida |
-| Rol (ej. Jefe) | `badge-role` | `bg-info text-dark` |
-| Íconos de acento | `icon-accent` o `text-primary` | `text-success`, `text-warning`, `text-info` |
-| Contraste forzado | — | `text-dark`, `bg-light`, `bg-dark`, `*-subtle` de success/info |
-| Encabezado de tabla | thead por defecto (ya estilizado en `styles.css`) | `table-dark` |
+
+| Uso                                       | Usar                                                                                                                                          | No usar                                                                                          |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| CTA principal (Nuevo, Guardar, Confirmar) | `btn-primary`                                                                                                                                 | `btn-success`, `btn-info`                                                                        |
+| Filtrar / Cancelar / Volver               | `btn-outline-primary` (filtrar) / `btn-outline-secondary` (cancelar, volver)                                                                  | `btn-warning`, `btn-secondary` “de fábrica” sin remap                                            |
+| Acciones de fila en listados              | **Ver** `btn-outline-secondary` · **Editar** `btn-outline-primary` · **Activar** `btn-outline-positive` · **Desactivar** `btn-outline-danger` | Invertir Ver/Editar; `btn-outline-primary` en Activar; omitir Eliminar en un módulo y no en otro |
+| Destructiva (fuera de fila)               | `btn-outline-danger` o `btn-danger`                                                                                                           | —                                                                                                |
+| Activar / restaurar                       | `btn-outline-positive`                                                                                                                        | `btn-outline-success`, `btn-success`                                                             |
+| Estado activo / inactivo                  | `badge-status-active`, `badge-status-blocked`                                                                                                 | `bg-success`, `bg-secondary`, `text-bg-success`                                                  |
+| Pedido / autorización                     | `badge-status-confirmed`, `badge-status-authorized`, `badge-status-rejected`, `badge-status-review`, `badge-status-pending`                   | `bg-warning text-dark`, `bg-light`, `bg-dark`                                                    |
+| Regular / Excepción                       | `badge-status-regular`, `badge-status-exception`                                                                                              | `bg-warning`, `bg-info`                                                                          |
+| Tipo de comida / menú                     | `badge-meal`, `badge-neutral`                                                                                                                 | un color Bootstrap distinto por comida                                                           |
+| Rol (ej. Jefe)                            | `badge-role`                                                                                                                                  | `bg-info text-dark`                                                                              |
+| Íconos de acento                          | `icon-accent` o `text-primary`                                                                                                                | `text-success`, `text-warning`, `text-info`                                                      |
+| Contraste forzado                         | —                                                                                                                                             | `text-dark`, `bg-light`, `bg-dark`, `*-subtle` de success/info                                   |
+| Encabezado de tabla                       | thead por defecto (ya estilizado en `styles.css`)                                                                                             | `table-dark`                                                                                     |
+
 
 `styles.css` incluye un **parche defensivo**: si queda un `btn-success` / `btn-info` / `btn-warning` sueltos, se ven como primary/neutro. Igual, en código nuevo preferí las clases de la columna “Usar”.
 
@@ -155,20 +154,6 @@ Referencia rápida de badges de estado (todos con tokens `--accent` / `--danger`
 - `badge-meal` / `badge-neutral` / `badge-role`
 
 ---
-
-
-
-## Sesión (hueco a propósito)
-
-El layout lee `session.get('user_name')` si existe; si no, muestra “Sesión no iniciada”.
-
-“Ver perfil” y “Cerrar sesión” todavía no tienen ruta. Después los implementamos en la feature de login.
-
-No hardcodear un usuario de ejemplo en el HTML, no podemos hardcodear en esta materia.
-
----
-
-
 
 ## Mensajes flash
 

@@ -348,10 +348,6 @@ h3,
     color: var(--on-accent);
 }
 
-.sidenav .nav-link.is-unavailable {
-    color: var(--fg-muted);
-}
-
 .workspace {
     flex: 1;
     min-width: 0;
