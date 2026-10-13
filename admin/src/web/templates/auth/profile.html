@@ -1,0 +1,37 @@
+{% extends "layout.html" %}
+
+{% block title %}Mi perfil{% endblock %}
+
+{% block content %}
+    <section class="profile-page" aria-labelledby="profile-title">
+        <h1 class="h3 mb-1" id="profile-title">{{ user.first_name }} {{ user.last_name }}</h1>
+        <p class="text-body-secondary mb-4">Datos de tu cuenta. Esta información es de solo lectura.</p>
+
+        <dl class="profile-grid">
+            <div class="detail-item">
+                <dt class="detail-label">Nombre</dt>
+                <dd class="detail-value">{{ user.first_name }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt class="detail-label">Apellido</dt>
+                <dd class="detail-value">{{ user.last_name }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt class="detail-label">Email</dt>
+                <dd class="detail-value">{{ user.email }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt class="detail-label">DNI</dt>
+                <dd class="detail-value">{{ user.dni }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt class="detail-label">Rol</dt>
+                <dd class="detail-value">{{ role_name }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt class="detail-label">Sector</dt>
+                <dd class="detail-value">{{ sector_name }}</dd>
+            </div>
+        </dl>
+    </section>
+{% endblock %}

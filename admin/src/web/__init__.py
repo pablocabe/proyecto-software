@@ -69,7 +69,9 @@ def create_app(env="development", static_folder="../../static"):
         endpoint = request.endpoint
         if endpoint is None or endpoint == "static":
             return None
-        if endpoint.startswith("auth."):
+        # Login y logout tienen que seguir disponibles en mantenimiento.
+        # El perfil es una pantalla autenticada y sí queda bloqueada.
+        if endpoint in ("auth.login", "auth.logout"):
             return None
         # Login de API sigue disponible para que un admin pueda autenticarse
         # por otros canales; el resto de /api responde JSON 503.

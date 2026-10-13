@@ -4,11 +4,14 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from pydantic import ValidationError
 
 from core.services.auth_service import AuthError, AuthService
+from core.services.user_service import UserService
 from core.validators.auth_validators import LoginDTO
 
 from ..helpers.auth import (
     clear_session,
+    current_user_id,
     establish_session,
+    login_required,
     refresh_session_if_stale,
     safe_next,
 )
@@ -65,6 +68,24 @@ def login():
         form={},
         errores={},
         next=next_url or "",
+    )
+
+
+@auth_bp.route("/profile")
+@login_required
+def profile():
+    """Muestra los datos de la cuenta autenticada, sin la contraseña."""
+    user_id = current_user_id()
+    if user_id is None:
+        return redirect(url_for("auth.login"))
+    user = UserService.get(user_id)
+    role_name = user.role.name if user.role else "—"
+    sector_name = user.sector.name if user.sector else "Sin sector"
+    return render_template(
+        "auth/profile.html",
+        user=user,
+        role_name=role_name,
+        sector_name=sector_name,
     )
 
 

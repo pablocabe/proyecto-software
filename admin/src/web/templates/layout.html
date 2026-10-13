@@ -34,11 +34,6 @@
             </a>
 
             <div class="account">
-                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Cambiar tema claro u oscuro">
-                    <span class="theme-label-light">Oscuro</span>
-                    <span class="theme-label-dark">Claro</span>
-                </button>
-
                 <p class="account-user mb-0">
                     {% if session.get('user_name') %}
                         {{ session.get('user_name') }}
@@ -47,16 +42,22 @@
                     {% endif %}
                 </p>
 
+                <button type="button" class="account-action theme-toggle" id="theme-toggle" aria-label="Cambiar tema claro u oscuro">
+                    <span class="theme-label-light">Oscuro</span>
+                    <span class="theme-label-dark">Claro</span>
+                </button>
+
                 <nav class="account-menu" aria-label="Cuenta">
                     {% if session.get('user_id') %}
-                        <a class="link-secondary" href="#">Ver perfil</a>
-                        <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">
-                            <button type="submit" class="link-secondary border-0 bg-transparent p-0">
+                        <a class="account-action" href="{{ url_for('auth.profile') }}"
+                           {% if request.endpoint == 'auth.profile' %}aria-current="page"{% endif %}>Ver perfil</a>
+                        <form method="post" action="{{ url_for('auth.logout') }}">
+                            <button type="submit" class="account-action">
                                 Cerrar sesión
                             </button>
                         </form>
                     {% elif request.endpoint != 'auth.login' %}
-                        <a class="link-secondary" href="{{ url_for('auth.login') }}">Iniciar sesión</a>
+                        <a class="account-action" href="{{ url_for('auth.login') }}">Iniciar sesión</a>
                     {% endif %}
                 </nav>
             </div>
