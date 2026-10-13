@@ -10,7 +10,6 @@ from flask import Blueprint, g, jsonify, request
 
 from core.constants.roles import (
     ROLE_JEFE_DE_SERVICIO,
-    ROLE_SECTOR_COMEDOR,
     ROLE_SERVICIO_ALIMENTACION,
 )
 from core.services.summary_service import SummaryService
@@ -28,8 +27,9 @@ _SUMMARY_AUTH_ROLES = (
 )
 _SUMMARY_DELIVERY_ROLES = (
     ROLE_SERVICIO_ALIMENTACION,
-    ROLE_SECTOR_COMEDOR,
 )
+
+_VALID_AGRUPAMIENTOS = frozenset({"dia", "semana", "mes", "sector", "comida", "menu"})
 
 
 def _api_error(code: str, message: str, status: int):
@@ -40,6 +40,30 @@ def _parse_int(value: str | None) -> int | None:
     if not value or not value.strip():
         return None
     return int(value.strip())
+
+
+def _parse_agrupamiento():
+    """Lee y valida `agrupamiento`. Devuelve (valor|None, respuesta_error|None)."""
+    raw = request.args.get("agrupamiento")
+    if raw is None or not str(raw).strip():
+        return None, None
+    value = str(raw).strip()
+    if value not in _VALID_AGRUPAMIENTOS:
+        return None, _api_error(
+            "bad_request",
+            "Agrupamiento inválido. Usá dia, semana, mes, sector, comida o menu.",
+            400,
+        )
+    return value, None
+
+
+def _parse_common_filters():
+    """Parsea fechas y tipos de comida/menú. Lanza ValueError si son inválidos."""
+    start_date = parse_optional_date(request.args.get("start_date") or request.args.get("fecha_desde"))
+    end_date = parse_optional_date(request.args.get("end_date") or request.args.get("fecha_hasta"))
+    meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
+    menu_type_id = _parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
+    return start_date, end_date, meal_type_id, menu_type_id
 
 
 @summaries_api_bp.route("/requests", methods=["GET"])
@@ -55,11 +79,12 @@ def get_requests_summary():
     else:
         sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
 
+    agrupamiento, error = _parse_agrupamiento()
+    if error is not None:
+        return error
+
     try:
-        start_date = parse_optional_date(request.args.get("start_date") or request.args.get("fecha_desde"))
-        end_date = parse_optional_date(request.args.get("end_date") or request.args.get("fecha_hasta"))
-        meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
-        menu_type_id = _parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
+        start_date, end_date, meal_type_id, menu_type_id = _parse_common_filters()
     except ValueError:
         return _api_error("bad_request", "Parámetros de filtro o fechas inválidos (use YYYY-MM-DD).", 400)
 
@@ -69,6 +94,7 @@ def get_requests_summary():
         end_date=end_date,
         meal_type_id=meal_type_id,
         menu_type_id=menu_type_id,
+        agrupamiento=agrupamiento,
     )
 
     return jsonify(summary), 200
@@ -80,11 +106,12 @@ def get_authorizations_summary():
     """GET /api/summaries/authorizations — resumen solicitados vs. autorizados."""
     sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
 
+    agrupamiento, error = _parse_agrupamiento()
+    if error is not None:
+        return error
+
     try:
-        start_date = parse_optional_date(request.args.get("start_date") or request.args.get("fecha_desde"))
-        end_date = parse_optional_date(request.args.get("end_date") or request.args.get("fecha_hasta"))
-        meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
-        menu_type_id = _parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
+        start_date, end_date, meal_type_id, menu_type_id = _parse_common_filters()
     except ValueError:
         return _api_error("bad_request", "Parámetros de filtro o fechas inválidos (use YYYY-MM-DD).", 400)
 
@@ -94,6 +121,7 @@ def get_authorizations_summary():
         end_date=end_date,
         meal_type_id=meal_type_id,
         menu_type_id=menu_type_id,
+        agrupamiento=agrupamiento,
     )
 
     return jsonify(summary), 200
@@ -105,11 +133,12 @@ def get_deliveries_summary():
     """GET /api/summaries/deliveries — resumen autorizados vs. entregados."""
     sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
 
+    agrupamiento, error = _parse_agrupamiento()
+    if error is not None:
+        return error
+
     try:
-        start_date = parse_optional_date(request.args.get("start_date") or request.args.get("fecha_desde"))
-        end_date = parse_optional_date(request.args.get("end_date") or request.args.get("fecha_hasta"))
-        meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
-        menu_type_id = _parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
+        start_date, end_date, meal_type_id, menu_type_id = _parse_common_filters()
     except ValueError:
         return _api_error("bad_request", "Parámetros de filtro o fechas inválidos (use YYYY-MM-DD).", 400)
 
@@ -119,7 +148,7 @@ def get_deliveries_summary():
         end_date=end_date,
         meal_type_id=meal_type_id,
         menu_type_id=menu_type_id,
+        agrupamiento=agrupamiento,
     )
 
     return jsonify(summary), 200
-
