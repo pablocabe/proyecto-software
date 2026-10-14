@@ -1,4 +1,4 @@
-{# Campos compartidos de alta/edición. Espera: form, errores, roles, sectors, jefe_role_id, mode ('create'|'edit'), prefix (opcional, para ids únicos en modales) #}
+{# Campos compartidos de alta/edición. Espera: form, errores, roles, mode ('create'|'edit'), prefix (opcional, para ids únicos en modales). En edit, `user` para mostrar el sector (solo lectura). #}
 {% set prefix = prefix | default(mode) %}
 {% set errores = errores | default({}) %}
 
@@ -95,24 +95,12 @@
         <div class="invalid-feedback {% if errores.role_id %}d-block{% endif %}">{{ errores.role_id or 'Seleccioná un rol.' }}</div>
     </div>
 
-    <div class="col-md-6 sector-field-wrapper">
-        <label class="form-label" for="{{ prefix }}_sector_id">
-            Sector <span class="text-danger sector-required-star" aria-hidden="true" style="display: none;">*</span>
-            <span class="text-body-secondary sector-help-label">(solo Jefe de Servicio)</span>
-        </label>
-        <select class="form-select sector-select {% if errores.sector_id %}is-invalid{% endif %}"
-                id="{{ prefix }}_sector_id" name="sector_id">
-            <option value="">Sin sector</option>
-            {% for sector in sectors %}
-                <option value="{{ sector.id }}"
-                    {% if form.get('sector_id')|string == sector.id|string %}selected{% endif %}>
-                    {{ sector.name }}
-                </option>
-            {% endfor %}
-        </select>
-        <div class="invalid-feedback {% if errores.sector_id %}d-block{% endif %}">{{ errores.sector_id or 'El sector es obligatorio para Jefe de Servicio.' }}</div>
-        {% if not sectors %}
-            <div class="form-text">No hay sectores activos en el seed todavía.</div>
-        {% endif %}
+    {% if mode == 'edit' and user is defined and user.sector %}
+    <div class="col-md-6">
+        <label class="form-label" for="{{ prefix }}_sector_display">Sector</label>
+        <input class="form-control" type="text" id="{{ prefix }}_sector_display"
+               value="{{ user.sector.name }}" readonly disabled>
+        <div class="form-text">Se asigna o cambia desde <strong>Sectores</strong>.</div>
     </div>
+    {% endif %}
 </div>

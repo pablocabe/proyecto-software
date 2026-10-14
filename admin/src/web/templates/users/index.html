@@ -221,7 +221,6 @@
                         <form method="post"
                               action="{{ url_for('users.edit', user_id=user.id) }}"
                               class="user-form"
-                              data-jefe-role-id="{{ jefe_role_id | default('') }}"
                               novalidate>
                             <div class="modal-header">
                                 <h5 class="modal-title" id="modalEditUserLabel{{ user.id }}">Editar a {{ user.first_name }} {{ user.last_name }}</h5>
@@ -234,7 +233,6 @@
                                     "email": user.email,
                                     "dni": user.dni,
                                     "role_id": user.role_id|string,
-                                    "sector_id": user.sector_id|string if user.sector_id else "",
                                     "password": "",
                                     "confirm_password": ""
                                 } %}
@@ -287,7 +285,6 @@
                 <form method="post"
                       action="{{ url_for('users.new') }}"
                       class="user-form"
-                      data-jefe-role-id="{{ jefe_role_id | default('') }}"
                       novalidate>
                     <div class="modal-header">
                         <h2 class="modal-title h5" id="modalNewUserLabel">Nuevo usuario</h2>

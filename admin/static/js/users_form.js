@@ -1,33 +1,11 @@
 /**
  * Formularios de usuarios (página completa y modales).
- * Sincroniza sector según rol Jefe de Servicio, compara contraseñas
- * y valida edición en modal sin salir a /edit.
+ * Compara contraseñas y valida edición en modal sin salir a /edit.
+ * El sector del Jefe de Servicio se asigna desde el CRUD de sectores.
  */
 (function () {
     const CONFIRM_DEFAULT_MSG = "Confirmá la contraseña.";
     const CONFIRM_MISMATCH_MSG = "Las contraseñas no coinciden.";
-
-    function syncSector(form) {
-        if (!form) return;
-        const roleSelect = form.querySelector(".role-select");
-        const sectorField = form.querySelector(".sector-field-wrapper");
-        const sectorSelect = form.querySelector(".sector-select");
-        const sectorStar = form.querySelector(".sector-required-star");
-        if (!roleSelect || !sectorField || !sectorSelect) return;
-
-        const jefeRoleId = form.dataset.jefeRoleId || "";
-        const isJefe = jefeRoleId !== "" && roleSelect.value === String(jefeRoleId);
-
-        sectorField.hidden = !isJefe;
-        if (!isJefe) {
-            sectorSelect.value = "";
-            sectorSelect.required = false;
-            if (sectorStar) sectorStar.style.display = "none";
-        } else {
-            sectorSelect.required = true;
-            if (sectorStar) sectorStar.style.display = "inline";
-        }
-    }
 
     /**
      * En create ambos son required. En edit pueden quedar vacíos (no cambiar).
@@ -49,31 +27,6 @@
             feedback.textContent = mismatch ? CONFIRM_MISMATCH_MSG : CONFIRM_DEFAULT_MSG;
         }
     }
-
-    function initAll() {
-        document.querySelectorAll("form.user-form").forEach(function (form) {
-            syncSector(form);
-        });
-    }
-
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", initAll);
-    } else {
-        initAll();
-    }
-
-    document.addEventListener("change", function (event) {
-        if (event.target && event.target.classList.contains("role-select")) {
-            const form = event.target.closest("form.user-form");
-            if (form) syncSector(form);
-        }
-    });
-
-    document.addEventListener("show.bs.modal", function (event) {
-        const modal = event.target;
-        const form = modal.querySelector("form.user-form");
-        if (form) syncSector(form);
-    });
 
     document.addEventListener("hidden.bs.modal", function (event) {
         const modal = event.target;
@@ -115,7 +68,6 @@
 
         const modal = form.closest(".modal");
         if (!modal) {
-            syncSector(form);
             syncPasswordMatch(form);
             if (!form.checkValidity()) {
                 event.preventDefault();
@@ -127,7 +79,6 @@
 
         event.preventDefault();
         event.stopPropagation();
-        syncSector(form);
         syncPasswordMatch(form);
 
         form.querySelectorAll(".is-invalid").forEach(function (el) {

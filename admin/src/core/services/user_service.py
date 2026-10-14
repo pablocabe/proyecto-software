@@ -70,7 +70,8 @@ class UserService:
             password_hash=hash_password(dto.password),
             is_active=True,
             role_id=dto.role_id,
-            sector_id=UserService._sector_for_role(dto.role_id, dto.sector_id),
+            # El sector del Jefe de Servicio se asigna al editar el sector, no en el alta.
+            sector_id=None,
         )
         user = UserRepository.save(user)
         
@@ -98,7 +99,8 @@ class UserService:
         user.dni = dto.dni
         user.is_active = dto.is_active
         user.role_id = dto.role_id
-        user.sector_id = UserService._sector_for_role(dto.role_id, dto.sector_id)
+        # Sector solo vía CRUD de sectores: se conserva si sigue siendo Jefe, si no se limpia.
+        user.sector_id = UserService._sector_for_role(dto.role_id, user.sector_id)
 
         if dto.password is not None:
             user.password_hash = hash_password(dto.password)
@@ -157,10 +159,11 @@ class UserService:
         *,
         user_id: int | None = None,
     ) -> dict[str, str]:
-        """Reglas que necesitan leer la base (unicidad, rol, sector).
+        """Reglas que necesitan leer la base (unicidad y rol).
 
         Devuelve campo -> código en inglés. Vacío si todo cierra.
         En update, `user_id` excluye al propio usuario de los chequeos de unicidad.
+        El sector del Jefe no se valida acá: se asigna desde el CRUD de sectores.
         """
         errors: dict[str, str] = {}
 
@@ -177,21 +180,11 @@ class UserService:
             errors["role_id"] = "role_not_found"
             return errors
 
-        if role.name == ROLE_JEFE_DE_SERVICIO:
-            if data.sector_id is None:
-                errors["sector_id"] = "sector_required"
-            else:
-                sector = SectorService.get(data.sector_id)
-                if sector is None:
-                    errors["sector_id"] = "sector_not_found"
-                elif not sector.is_active:
-                    errors["sector_id"] = "sector_inactive"
-
         return errors
 
     @staticmethod
     def _sector_for_role(role_id: int, sector_id: int | None) -> int | None:
-        """Solo Jefe de Servicio conserva sector; el resto queda en None."""
+        """Solo Jefe de Servicio conserva sector; al cambiar de rol se limpia."""
         role = RoleService.get(role_id)
         if role is not None and role.name == ROLE_JEFE_DE_SERVICIO:
             return sector_id
@@ -211,13 +204,31 @@ class UserService:
 
     @staticmethod
     def assign_sector(user_id: int, sector_id: int) -> User:
-        """Asigna un usuario a un sector."""
+        """Asigna un Jefe de Servicio a un sector activo."""
         user = UserRepository.get_by_id(user_id)
         if user is None:
             raise UserNotFoundError()
 
+        role = RoleService.get(user.role_id)
+        if role is None or role.name != ROLE_JEFE_DE_SERVICIO:
+            raise UserValidationError({"sector_id": "chief_not_jefe"})
+
+        if not user.is_active:
+            raise UserValidationError({"sector_id": "chief_inactive"})
+
+        sector = SectorService.find_by_id(sector_id)
+        if sector is None:
+            raise UserValidationError({"sector_id": "sector_not_found"})
+        if not sector.is_active:
+            raise UserValidationError({"sector_id": "sector_inactive"})
+
+        if user.sector_id is not None and user.sector_id != sector_id:
+            raise UserValidationError({"sector_id": "chief_other_sector"})
+
         user.sector_id = sector_id
-        return UserRepository.save(user)
+        user = UserRepository.save(user)
+        PersonnelService.sync_user_as_personnel(user)
+        return user
 
     @staticmethod
     def clear_sector(user_id: int) -> User:
@@ -227,48 +238,67 @@ class UserService:
             raise UserNotFoundError()
 
         user.sector_id = None
-        return UserRepository.save(user)
+        user = UserRepository.save(user)
+        PersonnelService.sync_user_as_personnel(user)
+        return user
+
+    @staticmethod
+    def _jefe_role_id() -> int | None:
+        roles = RoleService.list_all()
+        jefe = next((r for r in roles if r.name == ROLE_JEFE_DE_SERVICIO), None)
+        return jefe.id if jefe else None
+
+    @staticmethod
+    def list_active_jefes() -> list[User]:
+        """Todos los jefes activos (alta/edición de sector: candidatos a asignar)."""
+        jefe_role_id = UserService._jefe_role_id()
+        if jefe_role_id is None:
+            return []
+        jefes, _ = UserService.list(
+            role_id=jefe_role_id,
+            is_active=True,
+            per_page=1000,
+        )
+        return jefes
+
+    @staticmethod
+    def list_assigned_jefes() -> list[User]:
+        """Jefes con sector asignado (activos o bloqueados).
+
+        Para el filtro «Jefe de Servicio asignado» del listado de sectores.
+        No incluye libres: filtrar por un jefe sin sector no tiene sentido.
+        """
+        jefe_role_id = UserService._jefe_role_id()
+        if jefe_role_id is None:
+            return []
+        jefes, _ = UserService.list(
+            role_id=jefe_role_id,
+            is_active=None,
+            per_page=1000,
+        )
+        asignados = [jefe for jefe in jefes if jefe.sector_id is not None]
+        asignados.sort(key=lambda j: (j.last_name.lower(), j.first_name.lower()))
+        return asignados
 
     @staticmethod
     def list_jefes(sector_id: int | None = None) -> list[User]:
-        """Devuelve los usuarios con rol Jefe de Servicio que están libres,
-        más los que ya pertenecen al sector que se está editando."""
-
-        roles = RoleService.list_all()
-        role_jefe = next((rol for rol in roles if rol.name == ROLE_JEFE_DE_SERVICIO), None)
-
-        if not role_jefe:
+        """Devuelve jefes libres, o libres + los del sector si se indica sector_id."""
+        jefe_role_id = UserService._jefe_role_id()
+        if jefe_role_id is None:
             return []
 
         return UserRepository.list_by_role_and_sector(
-            role_id=role_jefe.id,
-            sector_id=sector_id
+            role_id=jefe_role_id,
+            sector_id=sector_id,
         )
 
     @staticmethod
-    def list_jefes_for_sector_form(sector_id: int | None = None) -> list:
-        """
-        Devuelve usuarios activos con rol Jefe de Servicio que estén libres
-        (sin sector) o que ya pertenezcan al sector que estamos editando.
-        """
-        roles = RoleService.list_all()
-        jefe_role = next((r for r in roles if r.name == ROLE_JEFE_DE_SERVICIO), None)
-
-        if not jefe_role:
-            return []
-
-        # Usamos tu propio método list para traer todos los jefes activos
-        jefes, _ = UserService.list(
-            role_id=jefe_role.id,
-            is_active=True,
-            per_page=1000  # Un número grande para asegurar que vengan todos
-        )
-
-        # Filtramos: solo los que no tienen sector asignado,
-        # o los que ya están asignados al sector que estamos viendo/editando
-        jefes_disponibles = [
-            jefe for jefe in jefes
-            if jefe.sector_id is None or (sector_id is not None and jefe.sector_id == sector_id)
+    def list_jefes_for_sector_form(sector_id: int | None = None) -> list[User]:
+        """Jefes activos libres (sin sector) o ya asignados al sector en edición."""
+        jefes = UserService.list_active_jefes()
+        return [
+            jefe
+            for jefe in jefes
+            if jefe.sector_id is None
+            or (sector_id is not None and jefe.sector_id == sector_id)
         ]
-
-        return jefes_disponibles

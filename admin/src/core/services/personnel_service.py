@@ -187,6 +187,12 @@ class PersonnelService:
 
     @staticmethod
     def sync_user_as_personnel(user: User) -> None:
+        """Espeja al Jefe de Servicio en Personal Fijo.
+
+        Solo crea la ficha cuando el jefe ya tiene sector (se asigna desde
+        Sectores). Si el personal ya existe, actualiza vínculo y sector
+        (incluido None al liberarlo del sector).
+        """
         role = RoleService.get(user.role_id)
         if not role or role.name != ROLE_JEFE_DE_SERVICIO:
             return
@@ -198,21 +204,28 @@ class PersonnelService:
             if person.sector_id != user.sector_id:
                 person.sector_id = user.sector_id
             PersonnelRepository.save(person)
-        else:
-            fijo_type = PersonnelTypeService.get_by_name(PERSONNEL_TYPE_PERSONAL_FIJO)
-            general_menu = MenuTypeService.get_by_name(MENU_TYPE_GENERAL)
-            if fijo_type:
-                new_person = Personnel(
-                    first_name=user.first_name,
-                    last_name=user.last_name,
-                    dni=user.dni,
-                    is_active=user.is_active,
-                    personnel_type_id=fijo_type.id,
-                    sector_id=user.sector_id,
-                    menu_type_id=general_menu.id if general_menu else None,
-                    user_id=user.id,
-                )
-                PersonnelRepository.save(new_person)
+            return
+
+        # No crear Personal Fijo sin sector: el alta del jefe llega sin sector.
+        if user.sector_id is None:
+            return
+
+        fijo_type = PersonnelTypeService.get_by_name(PERSONNEL_TYPE_PERSONAL_FIJO)
+        general_menu = MenuTypeService.get_by_name(MENU_TYPE_GENERAL)
+        if not fijo_type:
+            return
+
+        new_person = Personnel(
+            first_name=user.first_name,
+            last_name=user.last_name,
+            dni=user.dni,
+            is_active=user.is_active,
+            personnel_type_id=fijo_type.id,
+            sector_id=user.sector_id,
+            menu_type_id=general_menu.id if general_menu else None,
+            user_id=user.id,
+        )
+        PersonnelRepository.save(new_person)
 
     @staticmethod
     def list(

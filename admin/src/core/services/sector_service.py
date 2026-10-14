@@ -199,7 +199,7 @@ class SectorService:
 
     @staticmethod
     def _sync_chiefs(sector: Sector, new_chief_ids: list[int]) -> None:
-        from core.services.user_service import UserService  # <-- Importación local
+        from core.services.user_service import UserService, UserValidationError
 
         #IDs numéricos de los jefes que el sector tiene actualmente
         current_chief_ids = {chief.id for chief in sector.chiefs_of_sector}
@@ -213,8 +213,17 @@ class SectorService:
             UserService.clear_sector(chief_id)
 
         #Asignar o mantener a los jefes de la nueva lista
-        for chief_id in new_ids_set:
-            UserService.assign_sector(chief_id, sector.id)
+        try:
+            for chief_id in new_ids_set:
+                UserService.assign_sector(chief_id, sector.id)
+        except UserValidationError as error:
+            # Defensa: _validate_chiefs ya cubre estos casos; no filtrar como 500.
+            code = next(iter(error.errors.values()), "chief_not_found")
+            remap = {
+                "sector_not_found": "chief_not_found",
+                "sector_inactive": "chiefs_require_active_sector",
+            }
+            raise SectorValidationError({"chief_ids": remap.get(code, code)}) from error
 
 
     @staticmethod

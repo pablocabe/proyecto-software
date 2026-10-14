@@ -17,7 +17,8 @@ class UserFormDTO(BaseModel):
     El controlador no arma esta clase: usa UserCreateDTO o UserUpdateDTO, que la heredan.
     El controlador elige el mensaje de error al atrapar ValidationError, usando el type de cada error.
     El texto del segundo argumento de PydanticCustomError es una descripción interna, en inglés.
-    Unicidad, rol y sector se resuelven en UserService.
+    Unicidad y rol se resuelven en UserService.
+    El sector del Jefe de Servicio se asigna desde el CRUD de sectores, no acá.
     """
 
     first_name: str = Field(min_length=1, max_length=50)
@@ -25,8 +26,6 @@ class UserFormDTO(BaseModel):
     email: str = Field(min_length=1, max_length=100)
     dni: str
     role_id: int = Field(gt=0)  # gt = 0 significa id > 0
-    # None cuando el rol no es Jefe de Servicio. El select puede llegar vacío.
-    sector_id: int | None = Field(default=None, gt=0)
 
     @field_validator("first_name", "last_name", mode="before")
     @classmethod
@@ -73,14 +72,6 @@ class UserFormDTO(BaseModel):
             raise PydanticCustomError("dni_digits", "DNI must have 7 or 8 digits")
         return value
 
-    @field_validator("sector_id", mode="before")
-    @classmethod
-    def empty_sector_is_none(cls, value: object) -> object:
-        """Un select vacío llega como "". Para este campo, vacío es None."""
-        if isinstance(value, str) and not value.strip():
-            return None
-        return value
-
 
 class UserCreateDTO(UserFormDTO):
     """Datos de alta de un usuario, como llegan del formulario o del JSON.
@@ -112,8 +103,8 @@ class UserUpdateDTO(UserFormDTO):
     servicio conserva el hash actual. Si viene una clave nueva, tiene que
     cumplir el largo mínimo y coincidir con la confirmación.
 
-    is_active es el Sí/No del formulario. Si el rol es Jefe de Servicio, la
-    obligación del sector se chequea en UserService, igual que el email repetido.
+    is_active es el Sí/No del formulario. El sector del Jefe de Servicio no
+    se edita acá: se asigna desde el CRUD de sectores.
     """
 
     password: str | None = Field(default=None, min_length=8)

@@ -9,7 +9,6 @@ from math import ceil
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from pydantic import ValidationError
 
-from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.services.role_service import RoleService
 from core.services.sector_service import SectorService
 from core.services.user_service import (
@@ -82,10 +81,6 @@ def index():
     total_pages = max(1, ceil(total / per_page)) if total else 1
 
     roles = RoleService.list_all()
-    jefe_role_id = next(
-        (role.id for role in roles if role.name == ROLE_JEFE_DE_SERVICIO),
-        None,
-    )
 
     return render_template(
         "users/index.html",
@@ -96,7 +91,6 @@ def index():
         per_page=per_page,
         roles=roles,
         sectors=SectorService.list_active(),
-        jefe_role_id=jefe_role_id,
         filters={
             "email": email or "",
             "name": name or "",
