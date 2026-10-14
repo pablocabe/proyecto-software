@@ -36,6 +36,17 @@ _POR_CAMPO = {
     ("items_per_page", "greater_than_equal"): "La cantidad tiene que ser al menos {ge}.",
     ("items_per_page", "less_than_equal"): "La cantidad no puede superar {le}.",
     ("maintenance_message", "string_too_long"): "El mensaje no puede superar los {max_length} caracteres.",
+    ("name", "name_taken"): "Ya existe un sector con ese nombre.",
+    ("name", "name_format"): "El nombre tiene caracteres no permitidos.",
+    ("name", "missing"): "El nombre es obligatorio.",
+    ("description", "missing"): "La descripción es obligatoria.",
+    ("description", "string_too_long"): "La descripción no puede superar los {max_length} caracteres.",
+    ("is_active", "sector_has_active_users"): "No se puede desactivar un sector con usuarios activos.",
+    ("chief_ids", "chief_not_found"): "Uno de los jefes seleccionados no existe.",
+    ("chief_ids", "chief_not_jefe"): "Solo se pueden asignar usuarios con rol Jefe de Servicio.",
+    ("chief_ids", "chief_inactive"): "No se puede asignar un jefe bloqueado.",
+    ("chief_ids", "chief_other_sector"): "Ese jefe ya está asignado a otro sector.",
+    ("chief_ids", "chiefs_require_active_sector"): "No se pueden asignar jefes a un sector inactivo.",
 }
 
 _POR_TIPO = {
@@ -49,19 +60,6 @@ _POR_TIPO = {
     "name_format": "Usá solo letras, espacios, guion o apóstrofe.",
 }
 
-_POR_SECTOR = {
-    ("name", "name_taken"): "Ya existe un sector con ese nombre.",
-    ("name", "name_format"): "El nombre tiene caracteres no permitidos.",
-    ("name", "missing"): "El nombre es obligatorio.",
-    ("description", "missing"): "La descripción es obligatoria.",
-    ("description", "string_too_long"): "La descripción no puede superar los {max_length} caracteres.",
-    ("is_active", "sector_has_active_users"): "No se puede desactivar un sector con usuarios activos.",
-    ("chief_ids", "chief_not_found"): "Uno de los jefes seleccionados no existe.",
-    ("chief_ids", "chief_not_jefe"): "Solo se pueden asignar usuarios con rol Jefe de Servicio.",
-    ("chief_ids", "chief_inactive"): "No se puede asignar un jefe bloqueado.",
-    ("chief_ids", "chief_other_sector"): "Ese jefe ya está asignado a otro sector.",
-    ("chief_ids", "chiefs_require_active_sector"): "No se pueden asignar jefes a un sector inactivo.",
-}
 
 def mensajes_en_espanol(error: ValidationError) -> dict[str, str]:
     """Arma la frase de cada campo a partir del type que mandó Pydantic."""
