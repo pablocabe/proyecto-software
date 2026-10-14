@@ -77,6 +77,42 @@ def list_requests():
     }), 200
 
 
+def _extract_meal_data_and_dates(body: dict):
+    raw_date = body.get("date") or body.get("fecha")
+    start_date = parse_optional_date(body.get("start_date")) or parse_optional_date(raw_date)
+    end_date = parse_optional_date(body.get("end_date")) or parse_optional_date(raw_date) or start_date
+
+    meal_data = body.get("meal_data")
+    raw_requests = body.get("requests")
+
+    if not meal_data and isinstance(raw_requests, list):
+        meal_data = {}
+        dates = []
+        for r in raw_requests:
+            if not isinstance(r, dict):
+                continue
+            m_id = str(r.get("meal_type_id"))
+            p_id = r.get("person_id") or r.get("personnel_id")
+            if p_id is not None:
+                try:
+                    meal_data.setdefault(m_id, []).append(int(p_id))
+                except (ValueError, TypeError):
+                    pass
+            if r.get("meal_date"):
+                d = parse_optional_date(str(r["meal_date"]))
+                if d:
+                    dates.append(d)
+        if dates and not start_date:
+            start_date = min(dates)
+        if dates and not end_date:
+            end_date = max(dates)
+
+    if not meal_data:
+        meal_data = {}
+
+    return start_date, end_date, meal_data
+
+
 @request_api_bp.route('', methods=['POST'])
 @request_api_bp.route('/', methods=['POST'])
 @api_roles_required(ROLE_JEFE_DE_SERVICIO)
@@ -91,9 +127,7 @@ def create_request():
         return _api_error("forbidden", "El usuario no pertenece a un sector.", 403)
 
     try:
-        raw_date = body.get("date") or body.get("fecha")
-        start_date = parse_optional_date(body.get("start_date")) or parse_optional_date(raw_date)
-        end_date = parse_optional_date(body.get("end_date")) or parse_optional_date(raw_date) or start_date
+        start_date, end_date, meal_data = _extract_meal_data_and_dates(body)
 
         if not start_date or not end_date:
             return _api_error("validation_error", "Las fechas del pedido son requeridas.", 400)
@@ -105,7 +139,7 @@ def create_request():
             order_dto=order_dto,
             start_date=start_date,
             end_date=end_date,
-            meal_data=body.get("meal_data", {})
+            meal_data=meal_data
         )
         return jsonify({
             "message": "Pedido creado exitosamente.",
@@ -152,9 +186,7 @@ def update_request(request_id):
         return _api_error("invalid_json", "Datos JSON requeridos.", 400)
 
     try:
-        raw_date = body.get("date") or body.get("fecha")
-        start_date = parse_optional_date(body.get("start_date")) or parse_optional_date(raw_date)
-        end_date = parse_optional_date(body.get("end_date")) or parse_optional_date(raw_date) or start_date
+        start_date, end_date, meal_data = _extract_meal_data_and_dates(body)
 
         if not start_date or not end_date:
             return _api_error("validation_error", "Las fechas del pedido son requeridas.", 400)
@@ -164,7 +196,7 @@ def update_request(request_id):
             sector_id=g.api_user.sector_id,
             start_date=start_date,
             end_date=end_date,
-            meal_data=body.get("meal_data", {})
+            meal_data=meal_data
         )
         return jsonify({
             "message": "Pedido modificado exitosamente.",

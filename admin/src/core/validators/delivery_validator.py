@@ -30,6 +30,9 @@ class DeliveryCreateDTO(BaseModel):
     @classmethod
     def check_items(cls, data: Any) -> Any:
         if isinstance(data, dict):
+            # Compatibilidad si envían "delivered_to_name" en vez de "pickup_person"
+            if "pickup_person" not in data and "delivered_to_name" in data:
+                data["pickup_person"] = data["delivered_to_name"]
             # Compatibilidad si envían "items" o "personas"
             if "request_detail_ids" not in data and "items" in data and isinstance(data["items"], list):
                 data["request_detail_ids"] = data["items"]
