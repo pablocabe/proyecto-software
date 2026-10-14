@@ -208,7 +208,7 @@
 
     {% if 'sector_new' in session.get('permissions', []) %}
     <div class="modal fade" id="modalNewSector" tabindex="-1" aria-labelledby="modalNewSectorLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable text-start">
             <div class="modal-content">
                 <form method="post"
                       action="{{ url_for('sectors.new') }}"
