@@ -5,6 +5,7 @@ GET  /api/quotas
 GET  /api/quotas/<quota_id>
 POST /api/quotas
 PUT  /api/quotas/<quota_id>
+DELETE /api/quotas/<quota_id>
 """
 
 from flask import Blueprint, g, jsonify, request
@@ -262,3 +263,25 @@ def update_quota(quota_id: int):
     return jsonify({
         "data": _quota_dict(quota)
     }), 200
+
+# --------------------------------------------------
+# DELETE /api/quotas/<quota_id>
+# --------------------------------------------------
+
+@quotas_api_bp.delete("/<int:quota_id>")
+@api_roles_required(ROLE_SERVICIO_ALIMENTACION)
+def delete_quota(quota_id: int):
+    """Elimina un cupo existente."""
+
+    try:
+        QuotaService.destroy(quota_id)
+
+    except QuotaNotFoundError:
+        return jsonify({
+            "error": {
+                "code": "not_found",
+                "message": "El cupo no existe.",
+            }
+        }), 404
+
+    return "", 204
