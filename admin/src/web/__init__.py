@@ -42,11 +42,15 @@ def create_app(env="development", static_folder="../../static"):
             run_seeds()
         else:
             database.create_tables()
+            # En producción, si no se reseteó la base, asegurar datos iniciales
+            if env == "production":
+                try:
+                    from core.seeds import run as run_seeds
 
-        if env == "production":
-            from core.seeds import run as run_seeds
-
-            run_seeds()
+                    run_seeds()
+                except Exception as e:
+                    app.logger.exception("Aviso al ejecutar seeds en producción: %s", e)
+                    database.db.session.rollback()
 
     # Filtros de Jinja (p. ej. hora_ar para mostrar fechas en hora de Argentina)
     register_filters(app)

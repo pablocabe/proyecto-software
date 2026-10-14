@@ -197,12 +197,24 @@ class PersonnelService:
         if not role or role.name != ROLE_JEFE_DE_SERVICIO:
             return
 
-        person = PersonnelRepository.get_by_dni(user.dni)
+        # 1. Buscar primero por user_id (vínculo 1 a 1 ya establecido)
+        person = PersonnelRepository.get_by_user_id(user.id)
+        if person is None:
+            # 2. Si no tiene ficha vinculada, buscar por DNI
+            person = PersonnelRepository.get_by_dni(user.dni)
+
         if person:
             if person.user_id is None:
-                person.user_id = user.id
+                # Comprobar que ningún otro personal tenga este user_id
+                conflict_user = PersonnelRepository.get_by_user_id(user.id)
+                if conflict_user is None:
+                    person.user_id = user.id
             if person.sector_id != user.sector_id:
                 person.sector_id = user.sector_id
+            if person.dni != user.dni:
+                conflict_dni = PersonnelRepository.get_by_dni(user.dni)
+                if conflict_dni is None or conflict_dni.id == person.id:
+                    person.dni = user.dni
             PersonnelRepository.save(person)
             return
 
@@ -213,6 +225,12 @@ class PersonnelService:
         fijo_type = PersonnelTypeService.get_by_name(PERSONNEL_TYPE_PERSONAL_FIJO)
         general_menu = MenuTypeService.get_by_name(MENU_TYPE_GENERAL)
         if not fijo_type:
+            return
+
+        # Evitar violación de unicidad de DNI o user_id antes de guardar
+        if PersonnelRepository.get_by_dni(user.dni) is not None:
+            return
+        if PersonnelRepository.get_by_user_id(user.id) is not None:
             return
 
         new_person = Personnel(

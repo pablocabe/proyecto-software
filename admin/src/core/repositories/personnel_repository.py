@@ -25,6 +25,10 @@ class PersonnelRepository:
         return db.session.scalar(select(Personnel).filter_by(dni=dni.strip()))
 
     @staticmethod
+    def get_by_user_id(user_id: int) -> Personnel | None:
+        return db.session.scalar(select(Personnel).filter_by(user_id=user_id))
+
+    @staticmethod
     def list_all() -> list[Personnel]:
         return list(db.session.scalars(select(Personnel)).all())
 
