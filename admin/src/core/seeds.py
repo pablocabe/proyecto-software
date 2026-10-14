@@ -138,6 +138,62 @@ _SEED_SECTOR_NAMES = (
     "Genetica Idip",
 )
 
+# Jefes de Servicio de prueba: (nombre, apellido, email, dni).
+# Algunos sectores con 0 (no listados), 1, 2 o 3 jefes. El resto queda sin jefe.
+# Password de todos: "password".
+_SEED_SECTOR_CHIEFS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
+    # 2 jefes (incluye el histórico jefe@hospital.local usado en pedidos de prueba)
+    "Medicos Internos": (
+        ("Jefe", "Prueba", "jefe@hospital.local", "30000002"),
+        ("Laura", "Fernandez", "jefe.medicos2@hospital.local", "30000010"),
+    ),
+    # 1 jefe
+    "Quirofano": (
+        ("Pedro", "Suarez", "jefe.quirofano@hospital.local", "30000011"),
+    ),
+    # 3 jefes
+    "Hemoterapia": (
+        ("Marta", "Diaz", "jefe.hemo1@hospital.local", "30000012"),
+        ("Diego", "Ruiz", "jefe.hemo2@hospital.local", "30000013"),
+        ("Sofia", "Castro", "jefe.hemo3@hospital.local", "30000014"),
+    ),
+    # 1 jefe
+    "Rayos": (
+        ("Andres", "Vega", "jefe.rayos@hospital.local", "30000015"),
+    ),
+    # 2 jefes
+    "Laboratorio De Guardia": (
+        ("Elena", "Morales", "jefe.lab1@hospital.local", "30000016"),
+        ("Hugo", "Paz", "jefe.lab2@hospital.local", "30000017"),
+    ),
+    # 1 jefe
+    "Neurocirugia": (
+        ("Valeria", "Nieto", "jefe.neuro@hospital.local", "30000018"),
+    ),
+    # 2 jefes
+    "Salud Mental": (
+        ("Julian", "Acosta", "jefe.sm1@hospital.local", "30000019"),
+        ("Camila", "Rios", "jefe.sm2@hospital.local", "30000020"),
+    ),
+    # 1 jefe
+    "Direccion": (
+        ("Gabriel", "Ortiz", "jefe.direccion@hospital.local", "30000021"),
+    ),
+    # 3 jefes
+    "Quirofano Cardiovascular": (
+        ("Irene", "Blanco", "jefe.qcv1@hospital.local", "30000022"),
+        ("Fabian", "Cabrera", "jefe.qcv2@hospital.local", "30000023"),
+        ("Nora", "Gimenez", "jefe.qcv3@hospital.local", "30000024"),
+    ),
+    # 0 jefes a propósito (sectores del seed sin entrada acá, p. ej. Intendencia, Policia)
+}
+
+# Jefes activos sin sector: útiles para probar la asignación desde el ABM de sectores.
+_SEED_FREE_JEFES: tuple[tuple[str, str, str, str], ...] = (
+    ("Clara", "Mendez", "jefe.libre1@hospital.local", "30000040"),
+    ("Roberto", "Sosa", "jefe.libre2@hospital.local", "30000041"),
+)
+
 # Defaults solo para desarrollo local. En producción: ADMIN_EMAIL / ADMIN_PASSWORD.
 _DEFAULT_ADMIN_EMAIL = "admin@hospital.local"
 _DEFAULT_ADMIN_PASSWORD = "adminpass"
@@ -492,8 +548,73 @@ def _ensure_test_user(
     return user
 
 
+def _ensure_jefe(
+    *,
+    first_name: str,
+    last_name: str,
+    email: str,
+    dni: str,
+    role: Role,
+    sector: Sector | None,
+) -> User:
+    """Crea o reutiliza un Jefe de Servicio y lo deja en el sector indicado (o libre)."""
+    sector_id = sector.id if sector is not None else None
+    user = _ensure_test_user(
+        email=email,
+        password="password",
+        first_name=first_name,
+        last_name=last_name,
+        dni=dni,
+        role=role,
+        sector_id=sector_id,
+    )
+    # Re-seed: alinear sector si estaba libre o debe quedar libre.
+    if user.sector_id != sector_id:
+        if user.sector_id is None or sector_id is None:
+            user.sector_id = sector_id
+            db.session.flush()
+    if user.role_id != role.id:
+        user.role_id = role.id
+        db.session.flush()
+    PersonnelService.sync_user_as_personnel(user)
+    return user
+
+
+def seed_sector_chiefs(roles: dict[str, Role]) -> None:
+    """Asigna Jefes de Servicio a algunos sectores (0 / 1 / 2 / 3) y deja libres otros."""
+    print("Jefes de Servicio por sector...")
+    role = roles[ROLE_JEFE_DE_SERVICIO]
+
+    for sector_name, chiefs in _SEED_SECTOR_CHIEFS.items():
+        sector = db.session.scalar(select(Sector).filter_by(name=sector_name))
+        if sector is None:
+            print(f"  ! sector no encontrado, se omite: {sector_name}")
+            continue
+        for first_name, last_name, email, dni in chiefs:
+            _ensure_jefe(
+                first_name=first_name,
+                last_name=last_name,
+                email=email,
+                dni=dni,
+                role=role,
+                sector=sector,
+            )
+        print(f"  = {sector_name}: {len(chiefs)} jefe(s)")
+
+    for first_name, last_name, email, dni in _SEED_FREE_JEFES:
+        _ensure_jefe(
+            first_name=first_name,
+            last_name=last_name,
+            email=email,
+            dni=dni,
+            role=role,
+            sector=None,
+        )
+    print(f"  = jefes libres (sin sector): {len(_SEED_FREE_JEFES)}")
+
+
 def seed_test_data(roles: dict[str, Role]) -> None:
-    """Carga datos de prueba: roles operativos API, Jefe y personal (solo desarrollo)."""
+    """Carga datos de prueba: roles operativos API, jefes por sector y personal."""
     print("Datos de prueba...")
 
     # 1. Usuarios operativos API (sin sector; enunciado § usuarios)
@@ -516,36 +637,15 @@ def seed_test_data(roles: dict[str, Role]) -> None:
         sector_id=None,
     )
 
-    # 2. Obtener sector para Jefe / personal de prueba
+    # 2. Jefes repartidos en sectores (y algunos libres)
+    seed_sector_chiefs(roles)
+
+    # 3. Sector base para personal / pedido de prueba
     sector = db.session.scalar(select(Sector).filter_by(name="Medicos Internos"))
     if not sector:
         return
 
-    # 3. Crear Jefe de Servicio
     jefe_email = "jefe@hospital.local"
-    existing_jefe = db.session.scalar(select(User).filter_by(email=jefe_email))
-    if existing_jefe is None:
-        jefe = User(
-            first_name="Jefe",
-            last_name="Prueba",
-            email=jefe_email,
-            dni="30000002",
-            password_hash=hash_password("password"),
-            is_active=True,
-            is_system_admin=False,
-            role_id=roles[ROLE_JEFE_DE_SERVICIO].id,
-            sector_id=sector.id,
-        )
-        db.session.add(jefe)
-        db.session.flush()
-
-        # Crear la entidad Personnel para que pueda pedir comida para sí mismo
-        PersonnelService.sync_user_as_personnel(jefe)
-
-        print(f"  + jefe: {jefe_email}")
-    else:
-        # Asegurarnos de que tenga su entidad Personnel vinculada incluso si ya existía
-        PersonnelService.sync_user_as_personnel(existing_jefe)
 
     # 4. Obtener tipos de menú y personal
     menu_type_gen = db.session.scalar(select(MenuType).filter_by(name="General"))
@@ -581,7 +681,7 @@ def seed_test_data(roles: dict[str, Role]) -> None:
             db.session.flush()
             print(f"  + personal: {first_name} {last_name}")
 
-    # 5. Crear un pedido de prueba pendiente para que esté disponible para autorizar
+    # 6. Crear un pedido de prueba pendiente para que esté disponible para autorizar
     jefe_user = db.session.scalar(select(User).filter_by(email=jefe_email))
     if jefe_user:
         today = date.today()
