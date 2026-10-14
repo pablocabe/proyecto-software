@@ -68,10 +68,58 @@ class OrderRepository:
         db.session.rollback()
 
     @staticmethod
-    def exists_for_sector_and_date(sector_id: int, load_date: date) -> bool:
-        """Verifica de forma atómica si ya existe un pedido registrado para el sector en una fecha de carga."""
-        query = select(Order).filter_by(sector_id=sector_id, load_date=load_date)
-        return db.session.scalar(query) is not None
+    def exists_for_sector_and_date(sector_id: int, target_date: date) -> bool:
+        """
+        Verifica de forma atómica si ya existe un pedido registrado para el sector en una fecha.
+        Comprueba tanto la fecha de carga (load_date) como las fechas de viandas asociadas (meal_date).
+        """
+        has_order = db.session.scalar(
+            select(Order.id).filter_by(sector_id=sector_id, load_date=target_date).limit(1)
+        ) is not None
+        if has_order:
+            return True
+
+        has_requests = db.session.scalar(
+            select(RequestDetail.id)
+            .join(RequestDetail.order)
+            .filter(Order.sector_id == sector_id, RequestDetail.meal_date == target_date)
+            .limit(1)
+        ) is not None
+        return has_requests
+
+    @staticmethod
+    def exists_for_sector_in_range(
+        sector_id: int,
+        start_date: date,
+        end_date: date,
+        exclude_order_id: int | None = None
+    ) -> bool:
+        """
+        Verifica si ya existen pedidos o viandas registradas para el sector dentro de un rango de fechas.
+        """
+        stmt_order = select(Order.id).filter(
+            Order.sector_id == sector_id,
+            Order.load_date >= start_date,
+            Order.load_date <= end_date
+        )
+        if exclude_order_id is not None:
+            stmt_order = stmt_order.filter(Order.id != exclude_order_id)
+        if db.session.scalar(stmt_order.limit(1)) is not None:
+            return True
+
+        stmt_req = (
+            select(RequestDetail.id)
+            .join(RequestDetail.order)
+            .filter(
+                Order.sector_id == sector_id,
+                RequestDetail.meal_date >= start_date,
+                RequestDetail.meal_date <= end_date
+            )
+        )
+        if exclude_order_id is not None:
+            stmt_req = stmt_req.filter(RequestDetail.order_id != exclude_order_id)
+        return db.session.scalar(stmt_req.limit(1)) is not None
+
 
     @staticmethod
     def exists_for_service_chief(user_id: int) -> bool:

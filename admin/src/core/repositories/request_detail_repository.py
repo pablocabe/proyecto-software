@@ -1,5 +1,5 @@
 from datetime import date
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, delete
 from sqlalchemy.orm import selectinload
 
 from core.database import db
@@ -38,6 +38,12 @@ class RequestDetailRepository:
         db.session.add_all(request_details)
         db.session.flush()
         return request_details
+
+    @staticmethod
+    def delete_by_order_id(order_id: int) -> None:
+        """Elimina de la base de datos todas las solicitudes de un pedido realizando flush."""
+        db.session.execute(delete(RequestDetail).where(RequestDetail.order_id == order_id))
+        db.session.flush()
 
     @staticmethod
     def rollback() -> None:

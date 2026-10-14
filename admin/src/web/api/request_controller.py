@@ -2,7 +2,12 @@ from datetime import date
 from flask import Blueprint, g, jsonify, request
 
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
-from core.exceptions.order import OrderValidationError
+from core.exceptions.order import (
+    OrderConflictError,
+    OrderForbiddenError,
+    OrderNotFoundError,
+    OrderValidationError,
+)
 from core.services.order_service import OrderService
 from core.services.system_setting_service import SystemSettingService
 from core.utils.dates import parse_api_date, parse_optional_date
@@ -86,9 +91,15 @@ def create_request():
         return _api_error("forbidden", "El usuario no pertenece a un sector.", 403)
 
     try:
-        start_date = parse_api_date(body.get("start_date", ""))
-        end_date = parse_api_date(body.get("end_date", ""))
-        order_dto = OrderCreateDTO(load_date=date.today(), service_chief_id=user.id, sector_id=user.sector_id)
+        raw_date = body.get("date") or body.get("fecha")
+        start_date = parse_optional_date(body.get("start_date")) or parse_optional_date(raw_date)
+        end_date = parse_optional_date(body.get("end_date")) or parse_optional_date(raw_date) or start_date
+
+        if not start_date or not end_date:
+            return _api_error("validation_error", "Las fechas del pedido son requeridas.", 400)
+
+        load_date = parse_optional_date(body.get("load_date")) or start_date or date.today()
+        order_dto = OrderCreateDTO(load_date=load_date, service_chief_id=user.id, sector_id=user.sector_id)
 
         order = OrderService.create_full_order(
             order_dto=order_dto,
@@ -102,8 +113,14 @@ def create_request():
             "status": OrderService.get_order_status(order)
         }), 201
 
+    except OrderConflictError as e:
+        return _api_error("conflict", str(e), 409)
+    except OrderForbiddenError as e:
+        return _api_error("forbidden", str(e), 403)
+    except OrderNotFoundError as e:
+        return _api_error("not_found", str(e), 404)
     except OrderValidationError as e:
-        return _api_error("order_validation_error", "Error al validar el pedido.", 409, e.errors)
+        return _api_error("validation_error", str(e), 400, e.errors if isinstance(e.errors, dict) else {"general": str(e)})
     except (ValueError, KeyError) as e:
         return _api_error("validation_error", str(e), 400)
     except Exception as e:
@@ -114,13 +131,16 @@ def create_request():
 @api_roles_required(ROLE_JEFE_DE_SERVICIO)
 def get_request(request_id):
     """GET /api/requests/{request_id} — detalle completo de un pedido."""
-    order = OrderService.get_by_id(request_id)
-    if not order:
-        return _api_error("not_found", "Pedido no encontrado.", 404)
-    if g.api_user.sector_id and order.sector_id != g.api_user.sector_id:
-        return _api_error("forbidden", "No tiene permisos para ver pedidos de otro sector.", 403)
+    try:
+        order = OrderService.get_with_full_details(request_id)
+        if not order:
+            return _api_error("not_found", "Pedido no encontrado.", 404)
+        if g.api_user.sector_id and order.sector_id != g.api_user.sector_id:
+            return _api_error("forbidden", "No tiene permisos para ver pedidos de otro sector.", 403)
 
-    return jsonify(OrderService.serialize_order_detail(order)), 200
+        return jsonify(OrderService.serialize_order_detail(order)), 200
+    except Exception as e:
+        return _api_error("internal_error", str(e), 500)
 
 
 @request_api_bp.route('/<int:request_id>', methods=['PUT'])
@@ -132,8 +152,13 @@ def update_request(request_id):
         return _api_error("invalid_json", "Datos JSON requeridos.", 400)
 
     try:
-        start_date = parse_api_date(body.get("start_date", ""))
-        end_date = parse_api_date(body.get("end_date", ""))
+        raw_date = body.get("date") or body.get("fecha")
+        start_date = parse_optional_date(body.get("start_date")) or parse_optional_date(raw_date)
+        end_date = parse_optional_date(body.get("end_date")) or parse_optional_date(raw_date) or start_date
+
+        if not start_date or not end_date:
+            return _api_error("validation_error", "Las fechas del pedido son requeridas.", 400)
+
         order = OrderService.update_order(
             order_id=request_id,
             sector_id=g.api_user.sector_id,
@@ -146,11 +171,16 @@ def update_request(request_id):
             "id": order.id,
             "status": OrderService.get_order_status(order)
         }), 200
-    except ValueError as e:
-        msg = str(e)
-        code = "not_found" if "no encontrado" in msg else ("forbidden" if "permisos" in msg else "conflict")
-        status = 404 if code == "not_found" else (403 if code == "forbidden" else 409)
-        return _api_error(code, msg, status)
+    except OrderNotFoundError as e:
+        return _api_error("not_found", str(e), 404)
+    except OrderForbiddenError as e:
+        return _api_error("forbidden", str(e), 403)
+    except OrderConflictError as e:
+        return _api_error("conflict", str(e), 409)
+    except OrderValidationError as e:
+        return _api_error("validation_error", str(e), 400, e.errors if isinstance(e.errors, dict) else {"general": str(e)})
+    except (ValueError, KeyError) as e:
+        return _api_error("validation_error", str(e), 400)
     except Exception as e:
         return _api_error("internal_error", str(e), 500)
 
@@ -162,10 +192,12 @@ def delete_request(request_id):
     try:
         OrderService.delete_order(request_id, g.api_user.sector_id)
         return jsonify({}), 200
-    except ValueError as e:
-        msg = str(e)
-        status = 404 if "no existe" in msg else (403 if "permisos" in msg else 409)
-        return _api_error("error", msg, status)
+    except OrderNotFoundError as e:
+        return _api_error("not_found", str(e), 404)
+    except OrderForbiddenError as e:
+        return _api_error("forbidden", str(e), 403)
+    except OrderConflictError as e:
+        return _api_error("conflict", str(e), 409)
     except Exception as e:
         return _api_error("internal_error", str(e), 500)
 

@@ -1,7 +1,12 @@
 from datetime import date
 
 from core.database import db
-from core.exceptions.order import OrderValidationError
+from core.exceptions.order import (
+    OrderConflictError,
+    OrderForbiddenError,
+    OrderNotFoundError,
+    OrderValidationError,
+)
 from core.models.order import Order
 from core.models.request_detail import RequestDetail
 from core.repositories.order_repository import OrderRepository
@@ -33,14 +38,14 @@ class OrderService:
         """
         Aplica las reglas de negocio y persiste el encabezado del Pedido con flush.
         - Valida que el jefe y el sector existan, estén activos y vinculados entre sí.
-        - Verifica que no exista ya un pedido para ese sector en la misma fecha de carga.
+        - Verifica que no exista ya un pedido para ese sector en la misma fecha.
         """
         errors = OrderService._validate_references(dto.service_chief_id, dto.sector_id)
         if errors:
             raise OrderValidationError(errors)
             
         if OrderRepository.exists_for_sector_and_date(dto.sector_id, dto.load_date):
-            raise OrderValidationError({"general": "Ya existe un pedido cargado para este sector en la fecha indicada."})
+            raise OrderConflictError("Ya existe un pedido cargado para este sector en la fecha indicada.")
         
         new_order = Order(
             load_date=dto.load_date,
@@ -58,10 +63,14 @@ class OrderService:
         o revierte con rollback si ocurre algún error en cualquiera de los pasos.
         """
         try:
-            # Paso 1: Crear encabezado del pedido y obtener ID sincronizado
+            # Paso 1: Validar que no exista ya un pedido para el sector en las fechas indicadas
+            if OrderRepository.exists_for_sector_in_range(order_dto.sector_id, start_date, end_date):
+                raise OrderConflictError("Ya existe un pedido cargado para este sector en la fecha indicada.")
+
+            # Paso 2: Crear encabezado del pedido y obtener ID sincronizado
             new_order = OrderService.create_order(order_dto)
             
-            # Paso 2: Crear lote de viandas vinculadas al pedido generado
+            # Paso 3: Crear lote de viandas vinculadas al pedido generado
             RequestDetailService.create_batch_requests(
                 order_id=new_order.id,
                 sector_id=new_order.sector_id,
@@ -70,8 +79,9 @@ class OrderService:
                 meal_data=meal_data
             )
             
-            # Paso 3: Confirmar transacción completa
+            # Paso 4: Confirmar transacción completa
             OrderRepository.commit()
+            db.session.refresh(new_order)
             return new_order
             
         except Exception:
@@ -155,20 +165,22 @@ class OrderService:
     def delete_order(order_id: int, sector_id: int) -> None:
         """
         Elimina un pedido si cumple las reglas de negocio:
-        - El pedido debe existir.
-        - El pedido debe pertenecer al sector indicado.
-        - El estado debe ser 'Confirmado' (no debe tener autorizaciones).
+        - El pedido debe existir (404 si no existe).
+        - El pedido debe pertenecer al sector indicado (403 si es de otro sector).
+        - El estado debe ser 'Confirmado' (409 si ya fue autorizado o rechazado).
         """
         order = OrderRepository.get_by_id(order_id)
         if not order:
-            raise ValueError("El pedido no existe.")
+            raise OrderNotFoundError("El pedido no existe.")
             
         if order.sector_id != sector_id:
-            raise ValueError("No tiene permisos para eliminar un pedido de otro sector.")
+            raise OrderForbiddenError("No tiene permisos para eliminar un pedido de otro sector.")
             
         status = OrderService.get_order_status(order)
         if status != "Confirmado":
-            raise ValueError(f"No se puede eliminar un pedido con estado '{status}'. Solo se pueden eliminar pedidos en estado 'Confirmado'.")
+            raise OrderConflictError(
+                f"No se puede eliminar un pedido con estado '{status}'. Solo se pueden eliminar pedidos en estado 'Confirmado'."
+            )
             
         OrderRepository.delete(order)
 
@@ -176,24 +188,35 @@ class OrderService:
     def update_order(order_id: int, sector_id: int, start_date: date, end_date: date, meal_data: dict) -> Order:
         """
         Modifica un pedido si está en estado 'Confirmado' y pertenece al sector.
+        Reemplaza completamente el detalle de viandas de este pedido y recalcula la condición
+        Regular/Excepción según el cupo vigente del sector, sin tocar otros pedidos.
         """
         order = OrderRepository.get_by_id(order_id)
         if not order:
-            raise ValueError("Pedido no encontrado.")
+            raise OrderNotFoundError("Pedido no encontrado.")
         if order.sector_id != sector_id:
-            raise ValueError("No tiene permisos para modificar pedidos de otro sector.")
-        if OrderService.get_order_status(order) != "Confirmado":
-            raise ValueError("Solo se pueden modificar pedidos en estado 'Confirmado'.")
+            raise OrderForbiddenError("No tiene permisos para modificar pedidos de otro sector.")
+        status = OrderService.get_order_status(order)
+        if status != "Confirmado":
+            raise OrderConflictError(
+                f"Solo se pueden modificar pedidos en estado 'Confirmado'. El pedido se encuentra en estado '{status}'."
+            )
 
-        RequestDetailService.create_batch_requests(
-            order_id=order.id,
-            sector_id=order.sector_id,
-            start_date=start_date,
-            end_date=end_date,
-            meal_data=meal_data
-        )
-        OrderRepository.commit()
-        return order
+        try:
+            RequestDetailService.update_order_requests(
+                order_id=order.id,
+                sector_id=order.sector_id,
+                start_date=start_date,
+                end_date=end_date,
+                meal_data=meal_data
+            )
+            order.load_date = start_date
+            OrderRepository.commit()
+            db.session.refresh(order)
+            return order
+        except Exception:
+            OrderRepository.rollback()
+            raise
 
     @staticmethod
     def get_taken_meals(start_date: date, end_date: date) -> list[dict]:

@@ -3,6 +3,8 @@ from sqlalchemy import and_, func, tuple_
 from sqlalchemy.exc import IntegrityError
 
 from core.database import db
+from core.exceptions.order import OrderConflictError, OrderValidationError
+from core.models.order import Order
 from core.models.request_detail import RequestDetail
 from core.services.personnel_service import PersonnelService
 from core.services.quota_service import QuotaService
@@ -71,70 +73,100 @@ class RequestDetailService:
         return RequestDetailRepository.save(new_request)
 
     @staticmethod
-    def create_batch_requests(order_id: int, sector_id: int, start_date: date, end_date: date, meal_data: dict) -> list[RequestDetail]:
+    def _save_order_requests(
+        order_id: int,
+        sector_id: int,
+        start_date: date,
+        end_date: date,
+        meal_data: dict,
+        is_update: bool = False
+    ) -> list[RequestDetail]:
         """
-        Carga masiva y atómica de viandas asociadas a un pedido dentro de un rango de fechas.
-        - Valida que el personal exista, esté activo y pertenezca al sector (si es Personal Fijo).
-        - Omite automáticamente solicitudes duplicadas preexistentes en la base de datos.
-        - Persiste en bloque mediante flush para ser confirmado por la transacción padre.
+        Lógica unificada para procesar viandas de un pedido (creación o modificación).
+        - Valida personal: existencia, activo y pertenencia al sector.
+        - Rechaza duplicados preexistentes en otros pedidos con OrderConflictError (HTTP 409).
+        - Si es modificación (is_update=True), elimina previamente las viandas del order_id.
+        - Recalcula la condición Regular / Excepción evaluando el cupo vigente del sector y
+          contando las viandas regulares de otros pedidos en la misma fecha y comida.
+        - Persiste el lote con flush dentro de la transacción padre.
         """
-        # Paso 1: Recolectar identificadores únicos del personal seleccionado
+        # Paso 1: Recolectar identificadores únicos del personal
         all_person_ids = set()
         for p_list in meal_data.values():
-            all_person_ids.update(p_list)
-            
+            if isinstance(p_list, (list, tuple, set)):
+                for raw_p_id in p_list:
+                    try:
+                        all_person_ids.add(int(raw_p_id))
+                    except (ValueError, TypeError):
+                        pass
+
         if not all_person_ids:
-            raise ValueError("No se seleccionó ninguna persona para el pedido.")
-            
-        # Paso 2: Consultar personas en una única consulta optimizada
+            raise OrderValidationError("No se seleccionó ninguna persona para el pedido.")
+
+        # Paso 2: Validar personas en la base de datos
         personas_db = PersonnelService.get_by_ids(all_person_ids)
         personas_dict = {p.id: p for p in personas_db}
-        
-        if len(personas_dict) != len(all_person_ids):
-            raise ValueError("Algunas de las personas seleccionadas no existen en la base de datos.")
 
-        # Paso 3: Validar reglas de dominio sobre el estado del personal y sector
+        if len(personas_dict) != len(all_person_ids):
+            raise OrderValidationError("Algunas de las personas seleccionadas no existen en la base de datos.")
+
+        # Paso 3: Validar reglas de dominio sobre estado del personal y sector
         for p in personas_db:
             if not p.is_active:
-                raise ValueError(f"La persona con ID {p.id} ({p.first_name} {p.last_name}) no está activa.")
-            # Un Jefe de Servicio puede pedir viandas para Personal Fijo sólo si pertenece a su mismo sector
+                raise OrderValidationError(f"La persona con ID {p.id} ({p.first_name} {p.last_name}) no está activa.")
             if p.personnel_type.name == PERSONNEL_TYPE_PERSONAL_FIJO and p.sector_id != sector_id:
-                raise ValueError(f"No se puede solicitar comida para Personal Fijo de otro sector (Persona ID: {p.id}).")
-            # Un Residente con sector asignado sólo puede recibir viandas solicitadas por su sector asignado
+                raise OrderValidationError(f"No se puede solicitar comida para Personal Fijo de otro sector (Persona ID: {p.id}).")
             if p.personnel_type.name == PERSONNEL_TYPE_RESIDENTE and p.sector_id is not None and p.sector_id != sector_id:
-                raise ValueError(f"No se puede solicitar comida para un Residente asignado a otro sector (Persona ID: {p.id}).")
+                raise OrderValidationError(f"No se puede solicitar comida para un Residente asignado a otro sector (Persona ID: {p.id}).")
 
-        # Paso 4: Generar el rango de fechas entre inicio y fin usando helper de fechas
+        # Paso 4: Rango de fechas
+        if start_date > end_date:
+            raise OrderValidationError("La fecha de inicio no puede ser posterior a la fecha de fin.")
         fechas = generate_date_range(start_date, end_date)
 
-        # Paso 5: Consultar solicitudes preexistentes para omitir duplicados
-        existing_keys = set()
-        existing_reqs = db.session.query(RequestDetail.personnel_id, RequestDetail.meal_date, RequestDetail.meal_type_id).filter(
+        # Paso 5: Verificar colisiones de viandas en otros pedidos (HTTP 409)
+        query = db.session.query(
+            RequestDetail.personnel_id, RequestDetail.meal_date, RequestDetail.meal_type_id
+        ).filter(
             RequestDetail.personnel_id.in_(all_person_ids),
             RequestDetail.meal_date >= start_date,
-            RequestDetail.meal_date <= end_date
-        ).all()
-        
-        for req_p_id, req_date, req_meal_type_id in existing_reqs:
-            existing_keys.add((req_p_id, req_date, req_meal_type_id))
+            RequestDetail.meal_date <= end_date,
+        )
+        if is_update:
+            query = query.filter(RequestDetail.order_id != order_id)
+        existing_other_reqs = query.all()
+        other_keys = {(r[0], r[1], r[2]) for r in existing_other_reqs}
 
-        requests_to_save = []
-        
-        # Paso 6: Construir entidades RequestDetail evaluando cupo (Regular vs Excepcion)
         for meal_type_id_str, person_ids in meal_data.items():
             meal_type_id = int(meal_type_id_str)
-            
-            # Obtener el cupo configurado para este sector y tipo de comida
+            for fecha_actual in fechas:
+                for raw_p_id in person_ids:
+                    p_id = int(raw_p_id)
+                    if (p_id, fecha_actual, meal_type_id) in other_keys:
+                        p = personas_dict.get(p_id)
+                        p_name = f"{p.first_name} {p.last_name}" if p else f"ID {p_id}"
+                        raise OrderConflictError(
+                            f"La persona {p_name} ya tiene una vianda asignada para la fecha {fecha_actual} y comida {meal_type_id}."
+                        )
+
+        # Paso 6: Si es modificación, limpiar las viandas anteriores de este pedido
+        if is_update:
+            RequestDetailRepository.delete_by_order_id(order_id)
+
+        # Paso 7: Construir entidades RequestDetail recalculando Regular vs Excepción
+        requests_to_save = []
+        for meal_type_id_str, person_ids in meal_data.items():
+            meal_type_id = int(meal_type_id_str)
             quota = QuotaService.get_by_sector_and_meal(sector_id, meal_type_id)
             quota_limit = quota.amount if quota else 0
-            
+
             for fecha_actual in fechas:
-                # Contar cuántas viandas 'Regular' ya existen para este sector, comida y fecha (excluyendo el pedido actual si se edita)
+                # Contar viandas 'Regular' de OTROS pedidos en este sector para la fecha y comida
                 regular_count = (
                     db.session.query(func.count(RequestDetail.id))
-                    .join(RequestDetail.order)
+                    .join(Order, RequestDetail.order_id == Order.id)
                     .filter(
-                        RequestDetail.order.has(sector_id=sector_id),
+                        Order.sector_id == sector_id,
                         RequestDetail.meal_date == fecha_actual,
                         RequestDetail.meal_type_id == meal_type_id,
                         RequestDetail.condition == "Regular",
@@ -143,18 +175,20 @@ class RequestDetailService:
                     .scalar()
                     or 0
                 )
-                
-                for p_id in person_ids:
-                    if (p_id, fecha_actual, meal_type_id) in existing_keys:
+
+                seen_in_meal = set()
+                for raw_p_id in person_ids:
+                    p_id = int(raw_p_id)
+                    if p_id in seen_in_meal:
                         continue
-                    
-                    # Si aún no se superó el límite de comensales del cupo, es Regular; sino Excepción
+                    seen_in_meal.add(p_id)
+
                     if quota_limit > 0 and regular_count < quota_limit:
                         condition = "Regular"
                         regular_count += 1
                     else:
                         condition = "Excepcion"
-                        
+
                     p = personas_dict[p_id]
                     nueva_vianda = RequestDetail(
                         order_id=order_id,
@@ -167,11 +201,35 @@ class RequestDetailService:
                     requests_to_save.append(nueva_vianda)
 
         if not requests_to_save:
-            raise ValueError("Todas las viandas seleccionadas ya estaban cargadas en el sistema para estas fechas.")
+            raise OrderValidationError("No se generaron viandas para guardar.")
 
-        # Paso 7: Enviar lote a Postgres con flush para sincronizar IDs dentro de la transacción
+        # Paso 8: Enviar lote a Postgres con flush para sincronizar IDs dentro de la transacción
         RequestDetailRepository.save_all_with_flush(requests_to_save)
         return requests_to_save
+
+    @staticmethod
+    def create_batch_requests(order_id: int, sector_id: int, start_date: date, end_date: date, meal_data: dict) -> list[RequestDetail]:
+        """Carga masiva de viandas al crear un nuevo pedido."""
+        return RequestDetailService._save_order_requests(
+            order_id=order_id,
+            sector_id=sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            meal_data=meal_data,
+            is_update=False
+        )
+
+    @staticmethod
+    def update_order_requests(order_id: int, sector_id: int, start_date: date, end_date: date, meal_data: dict) -> list[RequestDetail]:
+        """Reemplaza y recalcula el lote de viandas al modificar un pedido confirmado existente."""
+        return RequestDetailService._save_order_requests(
+            order_id=order_id,
+            sector_id=sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            meal_data=meal_data,
+            is_update=True
+        )
 
     @staticmethod
     def get_sector_current_meals(
