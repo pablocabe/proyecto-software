@@ -29,18 +29,44 @@
     </div>
 
     <div class="col-12">
-        <label class="form-label" for="{{ prefix }}_chief_ids">Jefes de Servicio</label>
-        <select class="form-select {% if errores.get('chief_ids') %}is-invalid{% endif %}"
-                id="{{ prefix }}_chief_ids" name="chief_ids" multiple size="6">
+        <fieldset class="chief-picker {% if errores.get('chief_ids') %}is-invalid{% endif %}"
+                  id="{{ prefix }}_chief_ids"
+                  data-chief-picker>
+            <legend class="form-label mb-1">Jefes de Servicio</legend>
+            <p class="form-text mt-0 mb-2">
+                Marcá uno o más. Sumar un jefe no quita a los que ya están. Para liberar a uno desmarcalo.
+            </p>
             {% set selected = form.get('chief_ids') or [] %}
-            {% for jefe in jefes %}
-                <option value="{{ jefe.id }}"
-                    {% if jefe.id|string in selected|map('string')|list %}selected{% endif %}>
-                    {{ jefe.last_name }}, {{ jefe.first_name }} ({{ jefe.email }})
-                </option>
-            {% endfor %}
-        </select>
-        <p class="form-text">Podés elegir ninguno, uno o varios. Ctrl/Cmd para múltiple.</p>
-        <div class="invalid-feedback {% if errores.get('chief_ids') %}d-block{% endif %}">{{ errores.get('chief_ids') or '' }}</div>
+            {% set selected_str = selected | map('string') | list %}
+            {% if jefes %}
+                <div class="chief-picker-list" role="group" aria-label="Jefes de Servicio disponibles">
+                    {% for jefe in jefes %}
+                        {% set is_checked = jefe.id|string in selected_str %}
+                        <label class="chief-picker-item {% if is_checked %}is-selected{% endif %}">
+                            <input class="form-check-input chief-picker-check"
+                                   type="checkbox"
+                                   name="chief_ids"
+                                   value="{{ jefe.id }}"
+                                   {% if is_checked %}checked{% endif %}>
+                            <span class="chief-picker-meta">
+                                <span class="chief-picker-name">{{ jefe.last_name }}, {{ jefe.first_name }}</span>
+                                <span class="chief-picker-email">{{ jefe.email }}</span>
+                            </span>
+                            {% if is_checked %}
+                                <span class="badge badge-role chief-picker-badge">Asignado</span>
+                            {% endif %}
+                        </label>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="chief-picker-empty mb-0">
+                    No hay jefes disponibles. Creá un usuario con rol Jefe de Servicio
+                    (sin sector) o liberá uno desde otro sector.
+                </p>
+            {% endif %}
+            <div class="invalid-feedback {% if errores.get('chief_ids') %}d-block{% endif %}">
+                {{ errores.get('chief_ids') or '' }}
+            </div>
+        </fieldset>
     </div>
 </div>

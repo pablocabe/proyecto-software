@@ -79,7 +79,9 @@ def index():
         total=total,
         page=page,
         per_page=per_page,
-        jefes_para_filtro=UserService.list_jefes_for_sector_form(),
+        # Filtro: jefes con sector (incl. bloqueados). Alta: solo libres activos.
+        jefes_para_filtro=UserService.list_assigned_jefes(),
+        jefes_libres=UserService.list_jefes_for_sector_form(),
         jefes_por_sector=jefes_por_sector,
         is_jefe=is_jefe,
     )

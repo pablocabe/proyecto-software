@@ -3,14 +3,33 @@
  * En modal: valida por AJAX sin redirigir a /edit.
  */
 (function () {
+    function syncChiefPickerItem(checkbox) {
+        const item = checkbox.closest(".chief-picker-item");
+        if (!item) return;
+        item.classList.toggle("is-selected", checkbox.checked);
+        let badge = item.querySelector(".chief-picker-badge");
+        if (checkbox.checked && !badge) {
+            badge = document.createElement("span");
+            badge.className = "badge badge-role chief-picker-badge";
+            badge.textContent = "Asignado";
+            item.appendChild(badge);
+        } else if (!checkbox.checked && badge) {
+            badge.remove();
+        }
+    }
+
+    function clearFieldErrors(form) {
+        form.querySelectorAll(".is-invalid").forEach(function (el) {
+            el.classList.remove("is-invalid");
+        });
+    }
+
     document.addEventListener("hidden.bs.modal", function (event) {
         const modal = event.target;
         const form = modal.querySelector("form.sector-form");
         if (!form) return;
         form.classList.remove("was-validated");
-        form.querySelectorAll(".is-invalid").forEach(function (el) {
-            el.classList.remove("is-invalid");
-        });
+        clearFieldErrors(form);
         const globalErr = form.querySelector(".form-global-error");
         if (globalErr) {
             globalErr.classList.add("d-none");
@@ -25,8 +44,15 @@
     });
 
     document.addEventListener("change", function (event) {
-        if (event.target && event.target.classList.contains("is-invalid")) {
-            event.target.classList.remove("is-invalid");
+        const el = event.target;
+        if (!el) return;
+        if (el.classList.contains("is-invalid")) {
+            el.classList.remove("is-invalid");
+        }
+        if (el.classList.contains("chief-picker-check")) {
+            syncChiefPickerItem(el);
+            const picker = el.closest("[data-chief-picker]");
+            if (picker) picker.classList.remove("is-invalid");
         }
     });
 
@@ -47,9 +73,7 @@
         event.preventDefault();
         event.stopPropagation();
 
-        form.querySelectorAll(".is-invalid").forEach(function (el) {
-            el.classList.remove("is-invalid");
-        });
+        clearFieldErrors(form);
         const globalErr = form.querySelector(".form-global-error");
         if (globalErr) {
             globalErr.classList.add("d-none");
@@ -94,6 +118,16 @@
                         if (globalErr) {
                             globalErr.textContent = msg;
                             globalErr.classList.remove("d-none");
+                        }
+                    } else if (field === "chief_ids") {
+                        const picker = form.querySelector("[data-chief-picker]");
+                        if (picker) {
+                            picker.classList.add("is-invalid");
+                            const feedback = picker.querySelector(".invalid-feedback");
+                            if (feedback) {
+                                feedback.textContent = msg;
+                                feedback.classList.add("d-block");
+                            }
                         }
                     } else {
                         const input = form.querySelector('[name="' + field + '"]');
