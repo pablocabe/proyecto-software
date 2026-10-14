@@ -43,11 +43,18 @@ def _parse_int(value: str | None) -> int | None:
 
 
 def _parse_agrupamiento():
-    """Lee y valida `agrupamiento`. Devuelve (valor|None, respuesta_error|None)."""
-    raw = request.args.get("agrupamiento")
+    """Lee y valida `agrupamiento` o `group_by`. Devuelve (valor|None, respuesta_error|None)."""
+    raw = request.args.get("agrupamiento") or request.args.get("group_by")
     if raw is None or not str(raw).strip():
         return None, None
-    value = str(raw).strip()
+    value = str(raw).strip().lower()
+    mapping = {
+        "day": "dia",
+        "week": "semana",
+        "month": "mes",
+        "meal": "comida",
+    }
+    value = mapping.get(value, value)
     if value not in _VALID_AGRUPAMIENTOS:
         return None, _api_error(
             "bad_request",
