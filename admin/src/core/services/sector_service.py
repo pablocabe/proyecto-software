@@ -1,3 +1,5 @@
+"""Servicio de lógica de negocio de sectores. Sin Flask."""
+
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.exceptions.sector import SectorNotFoundError, SectorValidationError
 from core.models.sector import Sector
@@ -11,6 +13,7 @@ class SectorService:
 
     @staticmethod
     def get(sector_id: int) -> Sector:
+        """Sector por id; falla si no existe."""
         sector = SectorRepository.get_by_id(sector_id)
         if sector is None:
             raise SectorNotFoundError()
@@ -23,10 +26,12 @@ class SectorService:
 
     @staticmethod
     def list_active() -> list[Sector]:
+        """Lista los sectores activos."""
         return SectorRepository.list_active()
 
     @staticmethod
     def list_all() -> list[Sector]:
+        """Lista todos los sectores."""
         return SectorRepository.list_all()
 
     @staticmethod
@@ -40,6 +45,7 @@ class SectorService:
         page: int = 1,
         per_page: int = 25,
     ) -> tuple[list[Sector], int]:
+        """Lista sectores paginados; con chief_id solo el sector del jefe."""
         from core.services.user_service import UserService  # <-- Importación local
 
         sector_id = None
@@ -61,6 +67,7 @@ class SectorService:
 
     @staticmethod
     def create(dto: SectorFormDTO) -> Sector:
+        """Crea un sector y sincroniza sus jefes."""
         errors = SectorService._validate_references(dto)
         if errors:
             raise SectorValidationError(errors)
@@ -76,6 +83,7 @@ class SectorService:
 
     @staticmethod
     def update(sector_id: int, dto: SectorFormDTO) -> Sector:
+        """Actualiza un sector y sincroniza sus jefes."""
         #Cargar sector o lanzar error
         sector = SectorRepository.get_by_id(sector_id)
         if sector is None:

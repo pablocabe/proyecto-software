@@ -1,3 +1,5 @@
+"""Servicio de lógica de negocio de usuarios. Sin Flask."""
+
 from core.constants.roles import ROLE_ADMINISTRADOR, ROLE_JEFE_DE_SERVICIO
 from core.exceptions.user import UserNotFoundError, UserValidationError
 from core.models.user import User
@@ -14,6 +16,7 @@ class UserService:
 
     @staticmethod
     def get(user_id: int) -> User:
+        """Usuario por id; falla si no existe."""
         user = UserRepository.get_by_id(user_id)
         if user is None:
             raise UserNotFoundError()
@@ -43,6 +46,7 @@ class UserService:
         page: int = 1,
         per_page: int = 25,
     ) -> tuple[list[User], int]:
+        """Lista usuarios paginados con filtros y orden."""
         return UserRepository.list_paginated(
             email=email,
             name=name,
@@ -58,6 +62,7 @@ class UserService:
 
     @staticmethod
     def create(dto: UserCreateDTO) -> User:
+        """Crea un usuario validando reglas de negocio."""
         errors = UserService._validate_references(dto)
         if errors:
             raise UserValidationError(errors)
@@ -81,6 +86,7 @@ class UserService:
 
     @staticmethod
     def update(user_id: int, dto: UserUpdateDTO) -> User:
+        """Actualiza un usuario validando reglas de negocio."""
         user = UserRepository.get_by_id(user_id)
         if user is None:
             raise UserNotFoundError()

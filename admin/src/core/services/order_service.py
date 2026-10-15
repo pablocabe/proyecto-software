@@ -1,3 +1,5 @@
+"""Servicio de lógica de negocio de pedidos."""
+
 from datetime import date
 
 from core.database import db

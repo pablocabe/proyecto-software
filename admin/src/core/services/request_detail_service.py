@@ -1,3 +1,5 @@
+"""Servicio de lógica de negocio de solicitudes de viandas."""
+
 from datetime import date
 from sqlalchemy import and_, func, tuple_
 from sqlalchemy.exc import IntegrityError

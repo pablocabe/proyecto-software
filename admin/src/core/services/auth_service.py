@@ -30,6 +30,7 @@ class AuthService:
 
     @staticmethod
     def permission_names_for(user: User) -> list[str]:
+        """Nombres de permisos del rol del usuario."""
         return RoleService.list_permission_names(user.role_id)
 
     @staticmethod

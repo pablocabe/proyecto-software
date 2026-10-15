@@ -1,3 +1,4 @@
+"""Servicio de lógica de negocio de cupos. Sin Flask."""
 
 from core.exceptions.quota import (
     QuotaForbiddenError,
@@ -25,6 +26,7 @@ class QuotaService:
         *,
         chief_id: int | None = None,
     ) -> Quota:
+        """Cupo por id; con chief_id solo si pertenece al sector del jefe."""
         quota = QuotaRepository.get_by_id(quota_id)
 
         if quota is None:
@@ -60,6 +62,7 @@ class QuotaService:
         page: int = 1,
         per_page: int = 25,
     ) -> tuple[list[Quota], int]:
+        """Lista cupos paginados, acotados al sector del jefe si se indica chief_id."""
 
         if chief_id is not None:
             from core.services.user_service import UserService
@@ -86,6 +89,7 @@ class QuotaService:
 
     @staticmethod
     def create(dto: QuotaFormDTO) -> Quota:
+        """Crea un cupo validando reglas de negocio."""
         errors = QuotaService._validate_references(dto)
 
         if errors:
@@ -101,6 +105,7 @@ class QuotaService:
 
     @staticmethod
     def update(quota_id: int, dto: QuotaFormDTO) -> Quota:
+        """Actualiza un cupo validando reglas de negocio."""
         quota = QuotaService.get(quota_id)
 
         errors = QuotaService._validate_references(
@@ -120,6 +125,7 @@ class QuotaService:
 
     @staticmethod
     def destroy(quota_id: int) -> None:
+        """Elimina un cupo."""
         quota = QuotaService.get(quota_id)
         QuotaRepository.delete(quota)
 

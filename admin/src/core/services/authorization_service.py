@@ -1,3 +1,5 @@
+"""Servicio de lógica de negocio de autorizaciones de pedidos."""
+
 from datetime import datetime, timezone, date
 from typing import Any
 

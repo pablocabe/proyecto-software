@@ -1,3 +1,5 @@
+"""Servicio de lógica de negocio de personal. Sin Flask."""
+
 from typing import Any
 from pydantic import ValidationError
 
@@ -32,6 +34,7 @@ class PersonnelService:
 
     @staticmethod
     def get(person_id: int) -> Personnel:
+        """Persona por id; falla si no existe."""
         person = PersonnelRepository.get_by_id(person_id)
         if person is None:
             raise PersonnelNotFoundError()
@@ -39,14 +42,17 @@ class PersonnelService:
 
     @staticmethod
     def find_by_dni(dni: str) -> Personnel | None:
+        """Persona por DNI, o None si no existe."""
         return PersonnelRepository.get_by_dni(dni)
 
     @staticmethod
     def get_by_ids(personnel_ids: set[int]) -> list[Personnel]:
+        """Lista las personas cuyos ids están en el conjunto."""
         return PersonnelRepository.get_by_ids(personnel_ids)
 
     @staticmethod
     def is_resident(person: Personnel) -> bool:
+        """True si la persona es de tipo Residente."""
         ptype = person.personnel_type or PersonnelTypeService.get(person.personnel_type_id)
         return ptype is not None and ptype.name == PERSONNEL_TYPE_RESIDENTE
 
@@ -57,6 +63,7 @@ class PersonnelService:
 
     @staticmethod
     def actor_can_view(actor: User, person: Personnel) -> bool:
+        """True si el actor tiene permiso para ver a la persona."""
         role = PersonnelService._role_name(actor)
         if role in (ROLE_SERVICIO_ALIMENTACION, ROLE_SECTOR_COMEDOR):
             return True
@@ -66,6 +73,7 @@ class PersonnelService:
 
     @staticmethod
     def actor_can_mutate(actor: User, person: Personnel) -> bool:
+        """True si el actor puede modificar o eliminar a la persona."""
         role = PersonnelService._role_name(actor)
         if role == ROLE_SERVICIO_ALIMENTACION:
             return True
@@ -75,6 +83,7 @@ class PersonnelService:
 
     @staticmethod
     def get_for_actor(actor: User, person_id: int) -> Personnel:
+        """Persona por id, validando que el actor pueda verla."""
         person = PersonnelService.get(person_id)
         if not PersonnelService.actor_can_view(actor, person):
             raise PersonnelForbiddenError()
@@ -133,6 +142,7 @@ class PersonnelService:
         sort_by: str = "name",
         sort_dir: str = "asc",
     ) -> tuple[list[Personnel], int]:
+        """Lista el personal activo de un sector, según el rol del actor."""
         role = PersonnelService._role_name(actor)
         if role == ROLE_JEFE_DE_SERVICIO and actor.sector_id != sector_id:
             raise PersonnelForbiddenError()
@@ -167,11 +177,13 @@ class PersonnelService:
 
     @staticmethod
     def create_for_actor(actor: User, dto: PersonnelFormDTO) -> Personnel:
+        """Crea una persona aplicando las reglas de permisos del actor."""
         dto = PersonnelService._validate_actor_mutation(actor, dto)
         return PersonnelService.create(dto)
 
     @staticmethod
     def update_for_actor(actor: User, person_id: int, dto: PersonnelFormDTO) -> Personnel:
+        """Actualiza una persona aplicando las reglas de permisos del actor."""
         person = PersonnelService.get(person_id)
         if not PersonnelService.actor_can_mutate(actor, person):
             raise PersonnelForbiddenError()
@@ -180,6 +192,7 @@ class PersonnelService:
 
     @staticmethod
     def destroy_for_actor(actor: User, person_id: int) -> str:
+        """Elimina o desactiva una persona aplicando las reglas de permisos del actor."""
         person = PersonnelService.get(person_id)
         if not PersonnelService.actor_can_mutate(actor, person):
             raise PersonnelForbiddenError()
@@ -258,6 +271,7 @@ class PersonnelService:
         page: int = 1,
         per_page: int = 25,
     ) -> tuple[list[Personnel], int]:
+        """Lista personal paginado con filtros y orden."""
         return PersonnelRepository.list_paginated(
             dni=dni,
             name=name,
@@ -272,6 +286,7 @@ class PersonnelService:
 
     @staticmethod
     def create(dto: PersonnelFormDTO) -> Personnel:
+        """Crea una persona validando reglas de negocio."""
         errors = PersonnelService._validate_references(dto)
         if errors:
             raise PersonnelValidationError(errors)
@@ -289,6 +304,7 @@ class PersonnelService:
 
     @staticmethod
     def update(person_id: int, dto: PersonnelFormDTO) -> Personnel:
+        """Actualiza una persona validando reglas de negocio."""
         person = PersonnelService.get(person_id)
         errors = PersonnelService._validate_references(dto, person_id=person_id)
         if errors:
@@ -304,6 +320,7 @@ class PersonnelService:
 
     @staticmethod
     def toggle_active(person_id: int) -> bool:
+        """Alterna el estado activo y devuelve el nuevo valor."""
         person = PersonnelService.get(person_id)
         person.is_active = not person.is_active
         PersonnelRepository.save(person)

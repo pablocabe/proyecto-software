@@ -1,3 +1,5 @@
+"""Servicio de configuración del sistema."""
+
 from core.exceptions.system_setting import SettingNotFoundError
 from core.models.system_setting import SystemSetting
 from core.repositories.system_setting_repository import SystemSettingRepository
