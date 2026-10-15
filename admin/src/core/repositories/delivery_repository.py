@@ -81,6 +81,27 @@ class DeliveryRepository:
         ) is not None
 
     @staticmethod
+    def count_for_sector_and_meal(
+        sector_id: int,
+        meal_type_id: int,
+        *,
+        meal_date: date,
+    ) -> int:
+        """Cantidad de entregas de un sector y tipo de comida en una fecha."""
+        stmt = (
+            select(func.count(Delivery.id))
+            .join(Delivery.authorization)
+            .join(Authorization.request_detail)
+            .join(RequestDetail.order)
+            .where(
+                Order.sector_id == sector_id,
+                RequestDetail.meal_type_id == meal_type_id,
+                RequestDetail.meal_date == meal_date,
+            )
+        )
+        return db.session.scalar(stmt) or 0
+
+    @staticmethod
     def list_deliveries(
         *,
         delivery_date: date | None = None,
