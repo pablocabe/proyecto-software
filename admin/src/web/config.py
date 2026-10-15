@@ -1,3 +1,5 @@
+"""Configuraciones de la aplicación web por entorno."""
+
 import os
 from datetime import timedelta
 
@@ -5,6 +7,8 @@ from cachelib import FileSystemCache
 
 
 class Config:
+    """Configuración base compartida por todos los entornos."""
+
     # Si no existe SECRET_KEY se usa un default local (≥32 bytes para HS256/JWT).
     # En producción siempre definir SECRET_KEY (y opcionalmente JWT_SECRET_KEY).
     SECRET_KEY = os.environ.get(
@@ -35,6 +39,8 @@ class Config:
 
 # Las siguientes clases heredan de Config
 class DevelopmentConfig(Config):
+    """Configuración del entorno de desarrollo."""
+
     TESTING = False
     DB_USER = os.environ.get("DB_USER", "admin")
     DB_PASSWORD = os.environ.get("DB_PASSWORD", "admin")
@@ -49,11 +55,15 @@ class DevelopmentConfig(Config):
 
 
 class ProductionConfig(Config):
+    """Configuración del entorno de producción."""
+
     SESSION_COOKIE_SECURE = True
     SQLALCHEMY_ENGINES = {"default": os.environ.get("DATABASE_URL")}
 
 
 class TestingConfig(Config):
+    """Configuración del entorno de testing."""
+
     TESTING = True
 
 

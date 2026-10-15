@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ErrorHandler:
+    """Datos de un error HTTP: código, mensaje y descripción."""
     code: int
     message: str
     description: str
@@ -175,6 +176,7 @@ def handle_http_exception(e: HTTPException):
 
 
 def bad_request(e):
+    """Maneja el error 400 (solicitud incorrecta)."""
     return (
         handle_http_exception(e)
         if isinstance(e, HTTPException)
@@ -185,6 +187,7 @@ def bad_request(e):
 
 
 def unauthorized(e):
+    """Maneja el error 401 (sin sesión)."""
     return (
         handle_http_exception(e)
         if isinstance(e, HTTPException)
@@ -197,6 +200,7 @@ def unauthorized(e):
 
 
 def forbidden(e):
+    """Maneja el error 403 (acceso denegado)."""
     return (
         handle_http_exception(e)
         if isinstance(e, HTTPException)
@@ -207,6 +211,7 @@ def forbidden(e):
 
 
 def not_found(e):
+    """Maneja el error 404 (recurso inexistente)."""
     return (
         handle_http_exception(e)
         if isinstance(e, HTTPException)
@@ -217,6 +222,7 @@ def not_found(e):
 
 
 def internal_server_error(e):
+    """Maneja el error 500 (error interno)."""
     return (
         handle_http_exception(e)
         if isinstance(e, HTTPException)

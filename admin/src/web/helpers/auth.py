@@ -29,6 +29,7 @@ def safe_next(raw: str | None) -> str | None:
 
 
 def login_url_with_next() -> str:
+    """URL del login con la ruta actual como `next` (si es segura)."""
     target = request.full_path
     if target.endswith("?"):
         target = target[:-1]
@@ -48,19 +49,23 @@ def establish_session(user, permissions: list[str]) -> None:
 
 
 def clear_session() -> None:
+    """Vacía la sesión del usuario."""
     session.clear()
 
 
 def current_user_id() -> int | None:
+    """ID del usuario en sesión, o None si no hay sesión."""
     return session.get(SESSION_USER_ID)
 
 
 def current_permissions() -> list[str]:
+    """Lista de permisos guardados en la sesión."""
     perms = session.get(SESSION_PERMISSIONS) or []
     return list(perms)
 
 
 def has_permission(permission: str) -> bool:
+    """Indica si el usuario en sesión tiene el permiso dado."""
     return permission in current_permissions()
 
 

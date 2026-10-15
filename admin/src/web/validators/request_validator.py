@@ -1,3 +1,5 @@
+"""Esquemas de validación para solicitudes."""
+
 from pydantic import BaseModel
 from datetime import date
 

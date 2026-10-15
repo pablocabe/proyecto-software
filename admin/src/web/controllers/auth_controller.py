@@ -32,6 +32,7 @@ _AUTH_MESSAGES = {
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
+    """Muestra el formulario de login (GET) y autentica al usuario (POST)."""
     if refresh_session_if_stale():
         return redirect(url_for("home"))
 
@@ -110,6 +111,7 @@ def profile():
 
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
+    """Cierra la sesión y redirige al login."""
     user_id = current_user_id()
     clear_session()
     logger.info("Logout user_id=%s", user_id if user_id is not None else "anonimo")

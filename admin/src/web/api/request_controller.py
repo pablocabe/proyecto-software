@@ -1,3 +1,5 @@
+"""API REST de pedidos (solicitudes de viandas)."""
+
 from datetime import date
 from flask import Blueprint, g, jsonify, request
 

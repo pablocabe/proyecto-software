@@ -135,6 +135,7 @@ def list_personnel():
 @personnel_api_bp.get("/<int:person_id>")
 @api_roles_required(*_READ_ROLES)
 def get_personnel(person_id: int):
+    """Devuelve una persona por ID."""
     try:
         person = PersonnelService.get_for_actor(g.api_user, person_id)
         return jsonify(_person_dict(person)), 200
@@ -148,6 +149,7 @@ def get_personnel(person_id: int):
 @personnel_api_bp.post("/")
 @api_roles_required(*_WRITE_ROLES)
 def create_personnel():
+    """Crea una persona a partir del JSON recibido."""
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
         return _error("invalid_json", "Se esperaba un cuerpo JSON con los datos de la persona.")
@@ -168,6 +170,7 @@ def create_personnel():
 @personnel_api_bp.put("/<int:person_id>")
 @api_roles_required(*_WRITE_ROLES)
 def update_personnel(person_id: int):
+    """Actualiza una persona existente."""
     try:
         existing = PersonnelService.get(person_id)
     except PersonnelNotFoundError:
@@ -193,6 +196,7 @@ def update_personnel(person_id: int):
 @personnel_api_bp.delete("/<int:person_id>")
 @api_roles_required(*_WRITE_ROLES)
 def delete_personnel(person_id: int):
+    """Elimina una persona, o la desactiva si tiene historial."""
     try:
         action = PersonnelService.destroy_for_actor(g.api_user, person_id)
         msg = "Persona eliminada." if action == "deleted" else "Persona desactivada porque tiene historial asociado."

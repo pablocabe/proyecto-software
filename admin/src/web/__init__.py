@@ -1,3 +1,5 @@
+"""Aplicación web Flask del sistema."""
+
 import os
 
 from flask import Flask
@@ -15,6 +17,7 @@ from web.api import register_api
 # env es para definir si el entorno es de desarrollo, testing o producción
 # static_folder es para definir la carpeta de archivos estáticos
 def create_app(env="development", static_folder="../../static"):
+    """Crea y configura la aplicación Flask."""
     app = Flask(__name__, static_folder=static_folder)
 
     app.config.from_object(config[env])
@@ -112,6 +115,7 @@ def create_app(env="development", static_folder="../../static"):
     @app.route("/")
     @login_required
     def home():
+        """Página de inicio."""
         return render_template("home.html")
 
     register_error_handlers(app)

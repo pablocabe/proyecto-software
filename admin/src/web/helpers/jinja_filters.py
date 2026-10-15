@@ -1,3 +1,5 @@
+"""Filtros Jinja de la app."""
+
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -18,4 +20,5 @@ def hora_ar(fecha: datetime | None) -> str:
 
 def register_filters(app: Flask) -> None:
     # Expone hora_ar a Jinja: {{ user.created_at | hora_ar }}
+    """Registra los filtros Jinja en la app Flask."""
     app.add_template_filter(hora_ar, name="hora_ar")
