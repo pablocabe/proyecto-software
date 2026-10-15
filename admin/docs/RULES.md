@@ -72,7 +72,7 @@ Flask **no** impone MVC; lo usamos para separar responsabilidades.
 | Responsabilidad     | Dónde vive                   | Qué hace / qué no hace                                                                                                                                             |
 | ------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Controlador**     | `src/web/controllers/`       | Interpreta HTTP. Lee `request`, arma el DTO, delega al **Servicio** y elige template/redirect. Traduce errores a español (`web/helpers/`). No toca BD ni repos.    |
-| **Validador (DTO)** | `src/core/validators/`       | **Forma** del envío (Pydantic): tipos, largos, formato, contraseñas iguales. Sin BD ni Flask. Códigos en inglés.
+| **Validador (DTO)** | `src/core/validators/`       | **Forma** del envío (Pydantic): tipos, largos, formato, contraseñas iguales. Sin BD ni Flask. Códigos en inglés. |
 | **Servicio**        | `src/core/services/`         | **Lógica de negocio** (reglas de `DOMAIN.md`): unicidad, FKs, hash, orquestación. Habla con **su** repo; otro dominio → **otro servicio**. Sin Flask/HTTP/español. |
 | **Repositorio**     | `src/core/repositories/`     | **Único** lugar que usa SQLAlchemy (`db.session`). Hace las consultas. No toma decisiones de negocio.                                                              |
 | **Modelos (BD)**    | `src/core/models/`           | Definición de las tablas. Solo guardan datos, no deben tener funciones que consulten a la base.                                                                    |
@@ -138,8 +138,9 @@ admin/
 │   │   ├── validators/            # DTOs Pydantic (capa 1)
 │   │   ├── services/              # Negocio y orquestación (capa 2)
 │   │   ├── repositories/          # Acceso a datos y consultas SQL
+│   │   ├── utils/                 # Hashing (bcrypt), fechas, CSV
 │   │   ├── database.py            # Instancia db de SQLAlchemy
-│   │   └── security.py            # Hash y verificación Argon2id
+│   │   └── seeds.py               # Seeds de datos iniciales
 │   └── web/                       # Capa web y controladores
 │       ├── __init__.py            # Application Factory: create_app()
 │       ├── api/                   # Controladores REST API (JSON + JWT)
@@ -154,7 +155,6 @@ admin/
 - Usar **Application Factory** (`create_app`) y **Blueprints** por módulo (tanto para web como para `/api`).
 - **Manejo de errores centralizado:** Los servicios lanzan excepciones de dominio (`src/core/exceptions/`). Los controladores no atrapan excepciones genéricas; `src/web/handlers/error.py` captura los errores de dominio y responde según el canal (JSON en `/api/*` y HTML con flashes en la web privada). Ver detalle completo en [EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md).
 - **Cruce entre dominios:** Cada servicio habla únicamente con **su** repositorio. Si se requiere acceder a datos o lógica de otro dominio, se inyecta/utiliza el **Servicio** correspondiente, **nunca su repositorio**.
-- **Imports:** Siempre al inicio del archivo (PEP 8). Prohibido importar módulos dentro de funciones o usar imports diferidos.
 - Templates heredan de un `layout.html` con `{% extends %}` / `{% block %}`.
 - Decisiones de la cáscara (nav, flashes, bloques): [LAYOUT.md](./LAYOUT.md).
 - Enlaces con `url_for('blueprint.endpoint')`, no rutas hardcodeadas al disco.
@@ -190,7 +190,7 @@ Seguimos **PEP 8** como base. Podemos aplicar docstrings en el código.
 | Constantes            | `UPPER_SNAKE_CASE`                                                                  |
 | Privado “interno”     | prefijo `_nombre`                                                                   |
 | Strings               | comillas consistentes en el archivo; preferir `"` salvo que sea más legible `'`     |
-| Imports               | Siempre arriba de todo (PEP 8). Orden: estándar → terceros → locales; ordenados; evitar `*`. Nunca importar adentro de funciones. |
+| Imports               | Siempre arriba de todo (PEP 8). Orden: estándar → terceros → locales; ordenados; evitar `*`. |
 | Type hints            | Recomendados en funciones públicas de `core` y firmas de API                        |
 
 
