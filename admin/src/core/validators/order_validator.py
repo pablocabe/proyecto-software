@@ -1,3 +1,5 @@
+"""DTO de creación de pedidos."""
+
 from datetime import date
 from pydantic import BaseModel, Field
 

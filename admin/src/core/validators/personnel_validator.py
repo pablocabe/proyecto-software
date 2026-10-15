@@ -1,3 +1,5 @@
+"""DTO de alta y edición de personal."""
+
 import re
 
 from pydantic import BaseModel, Field, field_validator

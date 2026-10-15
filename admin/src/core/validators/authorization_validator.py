@@ -1,3 +1,5 @@
+"""DTOs de autorización de pedidos y viandas."""
+
 from typing import Any
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -21,6 +23,7 @@ class AuthorizationItemDTO(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def resolve_status(cls, data: Any) -> Any:
+        """Deriva y normaliza `status` a partir de `is_authorized` o del texto recibido."""
         if isinstance(data, dict):
             status = data.get("status")
             is_authorized = data.get("is_authorized")
@@ -42,6 +45,7 @@ class AuthorizationItemDTO(BaseModel):
     @field_validator("status")
     @classmethod
     def validate_status(cls, value: str | None) -> str:
+        """Verifica que el estado sea uno de los permitidos."""
         if not value or value not in AUTHORIZATION_STATUSES:
             raise ValueError(
                 f"El estado debe ser uno de los permitidos: {', '.join(AUTHORIZATION_STATUSES)}"

@@ -21,6 +21,7 @@ class DeliveryCreateDTO(BaseModel):
     @field_validator("pickup_person")
     @classmethod
     def validate_pickup_person(cls, v: str) -> str:
+        """Quita espacios y rechaza un responsable de retiro vacío."""
         cleaned = v.strip()
         if not cleaned:
             raise ValueError("El responsable del retiro no puede estar vacío.")
@@ -29,6 +30,7 @@ class DeliveryCreateDTO(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def check_items(cls, data: Any) -> Any:
+        """Acepta nombres alternativos de campos (`delivered_to_name`, `items`, `personas`)."""
         if isinstance(data, dict):
             # Compatibilidad si envían "delivered_to_name" en vez de "pickup_person"
             if "pickup_person" not in data and "delivered_to_name" in data:
@@ -42,6 +44,7 @@ class DeliveryCreateDTO(BaseModel):
 
     @model_validator(mode="after")
     def validate_payload(self) -> "DeliveryCreateDTO":
+        """Exige al menos una solicitud o persona, y `meal_type_id` si hay personas."""
         has_requests = bool(self.request_detail_ids and len(self.request_detail_ids) > 0)
         has_persons = bool(self.person_ids and len(self.person_ids) > 0)
 

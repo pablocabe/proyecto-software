@@ -1,3 +1,5 @@
+"""DTO de alta y edición de cupos."""
+
 from typing import Any
 from pydantic import BaseModel, Field, model_validator
 
@@ -17,6 +19,7 @@ class QuotaFormDTO(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def check_amount(cls, data: Any) -> Any:
+        """Acepta `quantity` o `cantidad` como alias de `amount`."""
         if isinstance(data, dict):
             if "amount" not in data and "quantity" in data:
                 data["amount"] = data["quantity"]

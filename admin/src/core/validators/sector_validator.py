@@ -1,3 +1,5 @@
+"""DTO de alta y edición de sectores."""
+
 import re
 from typing import Annotated
 

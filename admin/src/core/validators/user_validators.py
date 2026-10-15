@@ -1,3 +1,5 @@
+"""DTOs de alta y edición de usuarios."""
+
 import re
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
@@ -46,11 +48,13 @@ class UserFormDTO(BaseModel):
     @field_validator("email", mode="before")
     @classmethod
     def normalize_email_field(cls, value: object) -> object:
+        """Normaliza el email antes de validarlo."""
         return normalize_email(value)
 
     @field_validator("email")
     @classmethod
     def email_format(cls, value: str) -> str:
+        """Valida el formato del email."""
         return assert_email_format(value)
 
     @field_validator("dni", mode="before")
