@@ -1,9 +1,12 @@
+"""Modelo SQLAlchemy de Detalle de solicitud."""
+
 from datetime import date
 from sqlalchemy import Date, String, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.database import BaseModel
 
 class RequestDetail(BaseModel):
+    """Solicitud de una comida para un integrante del personal."""
     __tablename__ = 'request_details'
 
     __table_args__ = (

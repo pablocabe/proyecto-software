@@ -1,3 +1,5 @@
+"""Modelo SQLAlchemy de Tipo de comida."""
+
 from sqlalchemy import Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -5,6 +7,7 @@ from core.database import BaseModel
 
 # Modelo para los tipos de comida (desayuno, almuerzo, merienda y cena)
 class MealType(BaseModel):
+    """Tipo de comida (desayuno, almuerzo, merienda, cena)."""
 
     __tablename__ = 'meal_types'
 
@@ -15,6 +18,7 @@ class MealType(BaseModel):
 
     @property
     def name(self) -> str:
+        """Nombre del tipo de comida."""
         return self.type
 
     def __repr__(self) -> str:

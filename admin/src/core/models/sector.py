@@ -1,3 +1,5 @@
+"""Modelo SQLAlchemy de Sector."""
+
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, Integer, String, func
@@ -6,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.database import BaseModel
 
 class Sector(BaseModel):
+    """Sector del hospital."""
 
     __tablename__ = 'sectors'
 

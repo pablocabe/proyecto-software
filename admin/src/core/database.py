@@ -1,3 +1,5 @@
+"""Configuración de la base de datos y modelo base SQLAlchemy."""
+
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
 
@@ -5,14 +7,16 @@ db = SQLAlchemy()
 
 
 def init_app(app):
+    """Registra la extensión de base de datos en la app Flask."""
     db.init_app(app)
     return db
 
 class BaseModel(DeclarativeBase):
-    """Base model class for all models."""
+    """Clase base de todos los modelos SQLAlchemy."""
 
     __abstract__ = True
 def create_tables():
+    """Crea las tablas que falten en la base de datos."""
     print("Creating database tables...")
     # importamos todos los modelos de la carpeta models
     # consultarle al profe si es una mala práctica importar los modelos acá
@@ -35,6 +39,7 @@ def create_tables():
 
 # Utilizar solo cuando se quiere resetear la base de datos
 def reset_db():
+    """Elimina y recrea todas las tablas."""
     print("Resetting database...")
     from core.models import MenuType  # pyright: ignore[reportUnusedImport]
     from core.models import Personnel  # pyright: ignore[reportUnusedImport]

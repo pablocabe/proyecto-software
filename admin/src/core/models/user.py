@@ -1,3 +1,5 @@
+"""Modelo SQLAlchemy de Usuario."""
+
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, func
@@ -6,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.database import BaseModel
 
 class User(BaseModel):
+    """Usuario del sistema."""
 
     __tablename__ = 'users'
 

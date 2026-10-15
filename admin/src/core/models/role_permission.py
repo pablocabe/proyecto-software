@@ -1,3 +1,5 @@
+"""Modelo SQLAlchemy de Rol-Permiso."""
+
 from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -5,6 +7,7 @@ from core.database import BaseModel
 
 
 class RolePermission(BaseModel):
+    """Asociación entre un rol y un permiso."""
     __tablename__ = "role_permissions"
 
     role_id: Mapped[int] = mapped_column(

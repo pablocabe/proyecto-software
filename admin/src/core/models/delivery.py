@@ -1,9 +1,12 @@
+"""Modelo SQLAlchemy de Entrega."""
+
 from datetime import datetime
 from sqlalchemy import DateTime, String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.database import BaseModel
 
 class Delivery(BaseModel):
+    """Entrega de una comida autorizada."""
     __tablename__ = 'deliveries'
 
     id: Mapped[int] = mapped_column(primary_key=True)

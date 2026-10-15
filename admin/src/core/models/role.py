@@ -1,3 +1,5 @@
+"""Modelo SQLAlchemy de Rol."""
+
 from sqlalchemy import Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -5,6 +7,7 @@ from core.database import BaseModel
 
 
 class Role(BaseModel):
+    """Rol de usuario."""
 
     __tablename__ = "roles"
 

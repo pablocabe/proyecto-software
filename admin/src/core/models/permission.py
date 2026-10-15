@@ -1,3 +1,5 @@
+"""Modelo SQLAlchemy de Permiso."""
+
 from sqlalchemy import Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -5,6 +7,7 @@ from core.database import BaseModel
 
 
 class Permission(BaseModel):
+    """Permiso del sistema."""
     __tablename__ = "permissions"
 
     id: Mapped[int] = mapped_column(

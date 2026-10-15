@@ -1,3 +1,5 @@
+"""Modelo SQLAlchemy de Configuración del sistema."""
+
 from datetime import datetime
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String, func
@@ -7,6 +9,7 @@ from core.database import BaseModel
 
 # No utilizamos CheckConstraint para items_per_page porque es muy restrictivo
 class SystemSetting(BaseModel):
+    """Configuración global del sistema (una sola fila)."""
     __tablename__ = "system_settings"
     # Una sola fila: el id queda fijo en 1 y el check impide crear otra
     __table_args__ = (CheckConstraint("id = 1", name="ck_system_settings_singleton"),)

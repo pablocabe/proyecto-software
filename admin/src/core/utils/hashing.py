@@ -1,3 +1,5 @@
+"""Utilidades para hashing y verificación de contraseñas."""
+
 import bcrypt
 
 def hash_password(password: str) -> str:

@@ -1,3 +1,5 @@
+"""Utilidades para parseo y formateo de fechas."""
+
 from datetime import datetime, date, timedelta
 
 

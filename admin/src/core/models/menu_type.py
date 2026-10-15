@@ -1,3 +1,5 @@
+"""Modelo SQLAlchemy de Tipo de menú."""
+
 from sqlalchemy import Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -5,6 +7,7 @@ from core.database import BaseModel
 
 
 class MenuType(BaseModel):
+    """Tipo de menú."""
     __tablename__ = "menu_types"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

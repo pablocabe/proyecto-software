@@ -1,3 +1,5 @@
+"""Modelos SQLAlchemy del dominio."""
+
 from core.models.menu_type import MenuType
 from core.models.personnel import Personnel
 from core.models.personnel_type import PersonnelType

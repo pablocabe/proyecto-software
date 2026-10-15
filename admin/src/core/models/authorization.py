@@ -1,9 +1,12 @@
+"""Modelo SQLAlchemy de Autorización."""
+
 from datetime import datetime
 from sqlalchemy import DateTime, String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.database import BaseModel
 
 class Authorization(BaseModel):
+    """Autorización (o rechazo) de una solicitud."""
     __tablename__ = 'authorizations'
 
     id: Mapped[int] = mapped_column(primary_key=True)

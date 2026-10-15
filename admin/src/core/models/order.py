@@ -1,3 +1,5 @@
+"""Modelo SQLAlchemy de Pedido."""
+
 from datetime import date
 
 from sqlalchemy import Date, Integer, ForeignKey
@@ -7,6 +9,7 @@ from core.database import BaseModel
 
 
 class Order(BaseModel):
+    """Pedido de comidas de un sector."""
     __tablename__ = "orders"
 
     id: Mapped[int] = mapped_column(

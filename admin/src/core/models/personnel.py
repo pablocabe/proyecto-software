@@ -1,3 +1,5 @@
+"""Modelo SQLAlchemy de Personal."""
+
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, func
@@ -7,6 +9,7 @@ from core.database import BaseModel
 
 
 class Personnel(BaseModel):
+    """Integrante del personal del hospital."""
     __tablename__ = "personnel"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
