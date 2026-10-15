@@ -1,3 +1,5 @@
+"""Repositorio de acceso a datos de pedidos."""
+
 from datetime import date
 from sqlalchemy import select, delete
 from sqlalchemy.orm import selectinload

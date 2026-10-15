@@ -18,18 +18,22 @@ class PersonnelRepository:
 
     @staticmethod
     def get_by_id(person_id: int) -> Personnel | None:
+        """Obtiene una persona por id."""
         return db.session.get(Personnel, person_id)
 
     @staticmethod
     def get_by_dni(dni: str) -> Personnel | None:
+        """Obtiene una persona por DNI."""
         return db.session.scalar(select(Personnel).filter_by(dni=dni.strip()))
 
     @staticmethod
     def get_by_user_id(user_id: int) -> Personnel | None:
+        """Obtiene la persona vinculada a un usuario."""
         return db.session.scalar(select(Personnel).filter_by(user_id=user_id))
 
     @staticmethod
     def list_all() -> list[Personnel]:
+        """Lista todo el personal."""
         return list(db.session.scalars(select(Personnel)).all())
 
     @staticmethod

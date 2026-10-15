@@ -1,4 +1,6 @@
 # src/core/repositories/sector_repository.py
+"""Repositorio de acceso a datos de sectores."""
+
 from sqlalchemy import select, func
 
 from core.database import db
@@ -10,26 +12,31 @@ class SectorRepository:
 
     @staticmethod
     def get_by_id(sector_id: int) -> Sector | None:
+        """Obtiene un sector por id."""
         return db.session.get(Sector, sector_id)
 
     @staticmethod
     def get_by_name(name: str) -> Sector | None:
+        """Obtiene un sector por nombre exacto."""
         # filter_by busca en la columna 'name' y first() trae el primer resultado o None
         return db.session.query(Sector).filter_by(name=name).first()
 
     @staticmethod
     def save(sector: Sector) -> Sector:
+        """Guarda un sector y confirma la transacción."""
         db.session.add(sector)
         db.session.commit()
         return sector
 
     @staticmethod
     def delete(sector: Sector) -> None:
+        """Elimina un sector y confirma la transacción."""
         db.session.delete(sector)
         db.session.commit()
 
     @staticmethod
     def list_active() -> list[Sector]:
+        """Lista los sectores activos ordenados por nombre."""
         stmt = (
             select(Sector)
             .where(Sector.is_active.is_(True))
@@ -39,6 +46,7 @@ class SectorRepository:
 
     @staticmethod
     def list_all() -> list[Sector]:
+        """Lista todos los sectores ordenados por nombre."""
         stmt = select(Sector).order_by(Sector.name)
         return list(db.session.scalars(stmt).all())
 
@@ -53,6 +61,7 @@ class SectorRepository:
         page: int = 1,
         per_page: int = 25,
     ) -> tuple[list[Sector], int]:
+        """Lista sectores filtrados, ordenados y paginados; devuelve (items, total)."""
 
         stmt = select(Sector)
         #Aplicar filtros

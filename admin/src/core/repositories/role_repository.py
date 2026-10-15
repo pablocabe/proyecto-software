@@ -1,4 +1,6 @@
 # src/core/repositories/role_repository.py
+"""Repositorio de acceso a datos de roles y sus permisos."""
+
 from sqlalchemy import select
 
 from core.database import db
@@ -12,10 +14,12 @@ class RoleRepository:
 
     @staticmethod
     def get_by_id(role_id: int) -> Role | None:
+        """Obtiene un rol por id."""
         return db.session.get(Role, role_id)
 
     @staticmethod
     def list_all() -> list[Role]:
+        """Lista todos los roles ordenados por nombre."""
         return list(db.session.scalars(select(Role).order_by(Role.name)).all())
 
     @staticmethod

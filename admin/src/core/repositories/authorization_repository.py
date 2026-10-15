@@ -1,3 +1,5 @@
+"""Repositorio de acceso a datos de autorizaciones."""
+
 from datetime import date
 from sqlalchemy import select, and_
 from sqlalchemy.orm import selectinload

@@ -1,4 +1,6 @@
 # src/core/repositories/user_repository.py
+"""Repositorio de acceso a datos de usuarios."""
+
 from sqlalchemy import Select, asc, desc, func, or_, select
 
 from core.database import db
@@ -13,18 +15,22 @@ class UserRepository:
 
     @staticmethod
     def get_by_id(user_id: int) -> User | None:
+        """Obtiene un usuario por id."""
         return db.session.get(User, user_id)
 
     @staticmethod
     def get_by_email(email: str) -> User | None:
+        """Obtiene un usuario por email."""
         return db.session.scalar(select(User).filter_by(email=email))
 
     @staticmethod
     def get_by_dni(dni: str) -> User | None:
+        """Obtiene un usuario por DNI."""
         return db.session.scalar(select(User).filter_by(dni=dni))
 
     @staticmethod
     def list_all() -> list[User]:
+        """Lista todos los usuarios."""
         return list(db.session.scalars(select(User)).all())
 
     @staticmethod
@@ -72,6 +78,7 @@ class UserRepository:
 
     @staticmethod
     def save(user: User) -> User:
+        """Guarda un usuario y confirma la transacción."""
         db.session.add(user)
         db.session.commit()
         return user

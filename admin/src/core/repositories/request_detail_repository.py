@@ -1,3 +1,5 @@
+"""Repositorio de acceso a datos de solicitudes (viandas individuales)."""
+
 from datetime import date
 from sqlalchemy import select, or_, delete
 from sqlalchemy.orm import selectinload

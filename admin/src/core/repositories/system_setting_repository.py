@@ -1,3 +1,5 @@
+"""Repositorio de acceso a datos de la configuración del sistema."""
+
 from core.database import db
 from core.models.system_setting import SystemSetting
 

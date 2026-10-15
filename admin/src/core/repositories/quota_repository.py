@@ -1,3 +1,4 @@
+"""Repositorio de acceso a datos de cupos."""
 
 from sqlalchemy import func, select
 
@@ -10,6 +11,7 @@ class QuotaRepository:
 
     @staticmethod
     def get_by_id(quota_id: int) -> Quota | None:
+        """Obtiene un cupo por id."""
         return db.session.get(Quota, quota_id)
 
     @staticmethod
@@ -17,6 +19,7 @@ class QuotaRepository:
         sector_id: int,
         meal_type_id: int,
     ) -> Quota | None:
+        """Obtiene el cupo de un sector para un tipo de comida."""
         stmt = select(Quota).where(
             Quota.sector_id == sector_id,
             Quota.meal_type_id == meal_type_id,
@@ -40,6 +43,7 @@ class QuotaRepository:
         page: int = 1,
         per_page: int = 25,
     ) -> tuple[list[Quota], int]:
+        """Lista cupos filtrados, ordenados y paginados; devuelve (items, total)."""
 
         stmt = select(Quota)
 
@@ -81,11 +85,13 @@ class QuotaRepository:
 
     @staticmethod
     def save(quota: Quota) -> Quota:
+        """Guarda un cupo y confirma la transacción."""
         db.session.add(quota)
         db.session.commit()
         return quota
 
     @staticmethod
     def delete(quota: Quota) -> None:
+        """Elimina un cupo y confirma la transacción."""
         db.session.delete(quota)
         db.session.commit()
