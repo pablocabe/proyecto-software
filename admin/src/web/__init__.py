@@ -2,8 +2,7 @@
 
 import os
 
-from flask import Flask
-from flask import jsonify, render_template
+from flask import Flask, jsonify, redirect, render_template, url_for
 from flask_session import Session
 
 from .handlers import register_error_handlers
@@ -63,7 +62,7 @@ def create_app(env="development", static_folder="../../static"):
     from .controllers.users_controller import users_bp
     from .controllers.sectors_controller import sectors_bp
     from .controllers.settings_controller import settings_bp
-    from .helpers.auth import login_required
+    from .helpers.auth import login_required, refresh_session_if_stale
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(users_bp)
@@ -113,9 +112,10 @@ def create_app(env="development", static_folder="../../static"):
         return render_template("maintenance.html", message=message), 503
 
     @app.route("/")
-    @login_required
     def home():
         """Página de inicio."""
+        if not refresh_session_if_stale():
+            return redirect(url_for("auth.login"))
         return render_template("home.html")
 
     register_error_handlers(app)

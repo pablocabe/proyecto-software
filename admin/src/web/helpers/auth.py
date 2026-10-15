@@ -34,7 +34,7 @@ def login_url_with_next() -> str:
     if target.endswith("?"):
         target = target[:-1]
     nxt = safe_next(target)
-    if nxt:
+    if nxt and nxt != "/":
         return url_for("auth.login", next=nxt)
     return url_for("auth.login")
 
