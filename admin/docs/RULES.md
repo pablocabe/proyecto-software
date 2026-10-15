@@ -3,35 +3,16 @@
 Convenciones para trabajar en grupo en la **Etapa 1** (aplicación privada Flask + Jinja, modelo de datos, API).
 
 > Si agregamos una regla nueva (de clase, práctica o decisión del grupo), la anotamos acá en la sección que corresponda.  
-> El lenguaje del **negocio** (roles, pedidos, cupos, etc.) vive en `[DOMAIN.md](./DOMAIN.md)`.
+> El lenguaje del **negocio** (roles, pedidos, cupos, etc.) vive en [DOMAIN.md](./DOMAIN.md).
 
 ---
 
-## 📌 Reglas de Merge Request: Uso de "Delete source branch"
+## Merge Request: "Delete source branch"
 
-Al aceptar un Merge Request (MR) en GitLab, siempre van a ver una casilla de verificación antes de confirmar:
+Al aceptar un MR, GitLab muestra la casilla **Delete source branch when merge request is accepted**. Si queda tildada, borra la rama de origen en el servidor.
 
-[] Delete source branch when merge request is accepted
-
-Esta opción elimina del servidor (GitLab) la rama desde la cual estás enviando los cambios (la rama de origen) una vez que se completa el merge. Para evitar problemas y mantener el repositorio ordenado, sigamos estas reglas según el caso:
-
-#### 🟢 Cuándo DEJAR TILDADA la opción (Recomendado para Features)
-
-Cuando estés integrando una rama de trabajo temporal (por ejemplo, feature/login, fix/errores-css) hacia development.
-
-Por qué: una vez que la funcionalidad o arreglo ya está en development, la rama de origen ya cumplió su propósito. Borrarla ayuda a mantener el repositorio limpio y evita acumular decenas de ramas sin uso.
-
-#### 🔴 Cuándo DESTILDAR la opción (Ramas Permanentes)
-
-Cuando estés haciendo merge desde una rama de uso continuo que no debe desaparecer.
-
-Ejemplo principal: Cuando hagamos merge de development hacia main.
-
-Por qué: development es nuestra rama base de trabajo diario. Si dejamos la opción tildada, GitLab la borrará y bloquearemos el trabajo de todo el equipo hasta que alguien la restaure manualmente.
-
-Otro caso: Si estás adelantando código de una feature a development pero todavía te falta trabajo y vas a seguir usando esa misma rama.
-
-En resumen: Borramos las ramas "descartables" de feature cuando terminamos, pero protegemos manualmente las ramas estructurales como development destildando la opción.
+- **Tildar** al mergear `feat/…` o `fix/…` hacia `development`, cuando esa rama ya no se va a usar.
+- **Destildar** al mergear `development` hacia `main`, y también si el MR adelanta trabajo pero la rama se sigue usando.
 
 ---
 
@@ -50,11 +31,11 @@ Versiones del **servidor de la cátedra** (entrega se evalúa ahí). Desarrollar
 | Servidor web (prod cátedra) | **nginx 1.28.3** (Ubuntu)                             | Solo despliegue de cátedra; en local no hace falta nginx                   |
 | Flask                       | versión **fijada** en Poetry                          | Framework de la app privada + API                                          |
 | Jinja2                      | la que traiga / fije el proyecto con Flask            | Motor de plantillas obligatorio (app privada)                              |
-| SQLAlchemy                  | versión **fijada** en Poetry                          | Único acceso a BD (anti SQL injection)                                     |
+| flask-sqlalchemy-lite       | versión **fijada** en Poetry                          | Acceso a BD. SQLAlchemy entra por esta librería, no como dependencia directa |
 | Flask-Session               | versión **fijada** en Poetry                          | Sesiones en servidor                                                       |
 | Hash de contraseñas         | bcrypt                                                | Versión fijada en Poetry                                                   |
 | Frontend Etapa 2            | Vue.js **3** + `package.json` con versiones definidas | Fuera de alcance de Etapa 1                                                |
-| CSS                         | **Bootstrap 5.3.8** (vendor local)                    | Un solo framework como recomendó el profe. Ver `[LAYOUT.md](./LAYOUT.md)`. |
+| CSS                         | **Bootstrap 5.3.8** (vendor local)                    | Un solo framework como recomendó el profe. Ver [LAYOUT.md](./LAYOUT.md). |
 
 
 Reglas de dependencias:
@@ -63,16 +44,13 @@ Reglas de dependencias:
 - En Etapa 2, lo mismo con `package.json` / lockfile.
 - Antes de sumar una lib “conveniente”, que todos podamos explicar qué hace; si hay duda, consultar al profe.
 - **Prohibido** abstraer el login completo (p. ej. Flask-Login).
-- **CSS:** usamos **Bootstrap 5.3.8** vendoreado en `admin/static/vendor/bootstrap-5.3.8/` (sin CDN). No mezclar con Tailwind. Con respecto a la paleta de colores, tipografías self-host y `data-theme`: `[LAYOUT.md](./LAYOUT.md)`.
+- **CSS:** usamos **Bootstrap 5.3.8** vendoreado en `admin/static/vendor/bootstrap-5.3.8/` (sin CDN). No mezclar con Tailwind. Con respecto a la paleta de colores, tipografías self-host y `data-theme`: [LAYOUT.md](./LAYOUT.md).
 
 
 
 ### Docker
 
 No es requisito de la cátedra. Vamos a utilizar Docker **solo para PostgreSQL 16** (`docker compose`), y correr Flask + Poetry en la máquina local.
-
-- **A favor (solo Postgres):** mismo motor/versión para todos, setup rápido, menos “en mi PC anda”. Más adelante sí lo implementamos, por ahora no.
-- **Flask dentro de Docker:** complica el día a día (debug, hot-reload, Poetry) sin beneficio claro en Etapa 1.
 
 Comando de desarrollo de referencia (clase MVC):
 
@@ -174,11 +152,11 @@ admin/
 ```
 
 - Usar **Application Factory** (`create_app`) y **Blueprints** por módulo (tanto para web como para `/api`).
-- **Manejo de errores centralizado:** Los servicios lanzan excepciones de dominio (`src/core/exceptions/`). Los controladores no atrapan excepciones genéricas; `src/web/handlers/error.py` captura los errores de dominio y responde según el canal (JSON en `/api/*` y HTML con flashes en la web privada). Ver detalle completo en `[EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md)`.
+- **Manejo de errores centralizado:** Los servicios lanzan excepciones de dominio (`src/core/exceptions/`). Los controladores no atrapan excepciones genéricas; `src/web/handlers/error.py` captura los errores de dominio y responde según el canal (JSON en `/api/*` y HTML con flashes en la web privada). Ver detalle completo en [EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md).
 - **Cruce entre dominios:** Cada servicio habla únicamente con **su** repositorio. Si se requiere acceder a datos o lógica de otro dominio, se inyecta/utiliza el **Servicio** correspondiente, **nunca su repositorio**.
 - **Imports:** Siempre al inicio del archivo (PEP 8). Prohibido importar módulos dentro de funciones o usar imports diferidos.
 - Templates heredan de un `layout.html` con `{% extends %}` / `{% block %}`.
-- Decisiones de la cáscara (nav, flashes, bloques): `[LAYOUT.md](./LAYOUT.md)`.
+- Decisiones de la cáscara (nav, flashes, bloques): [LAYOUT.md](./LAYOUT.md).
 - Enlaces con `url_for('blueprint.endpoint')`, no rutas hardcodeadas al disco.
 
 
@@ -226,7 +204,7 @@ Seguimos **PEP 8** como base. Podemos aplicar docstrings en el código.
 | Forma de trabajar                                          | ¿OK?                                                                             |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Apretás **Tab** y el editor inserta espacios (“soft tabs”) | ✅ Así hay que trabajar                                                           |
-| Apretás Space varias veces                                 | ✅ Válido, pero más incómodo y propenso a errores VALEEEEEEEEEEEENNNNNN!!!!!!! xd |
+| Apretás Space varias veces                                 | ✅ Válido, pero más incómodo y propenso a errores|
 
 
 La regla del equipo está en el `.editorconfig` de la raíz del repo (`code/`):
@@ -355,8 +333,6 @@ Usamos los códigos del enunciado de forma coherente:
 - **404** — recurso inexistente.
 - **409** — conflicto con el estado actual (duplicados, estado incompatible, etc.).
 
-No usamos **422** en este proyecto: la validación de entrada de la API responde **400**.
-
 ---
 
 
@@ -369,7 +345,7 @@ Resumen operativo; el glosario completo está en `DOMAIN.md`.
 2. Contraseñas: hash seguro; nunca en listados, logs ni respuestas de API.
 3. Soft-delete / desactivar cuando haya historial (usuarios, sectores, personal); no borrar si hay operaciones asociadas.
 4. Listados: paginación en servidor (máx. 25 por página, o el valor de configuración del sistema).
-5. Login de la app privada: obligatorio; sin Flask-Login.
+5. Login de la app privada: obligatorio.
 6. Roles y permisos pueden sembrarse por migración/seed; no hace falta UI de ABM de permisos en esta etapa.
 7. **Usuario** ≠ **Personal** (ver dominio): no mezclar tablas ni conceptos.
 
