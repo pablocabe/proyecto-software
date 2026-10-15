@@ -153,7 +153,7 @@ admin/
 ```
 
 - Usar **Application Factory** (`create_app`) y **Blueprints** por módulo (tanto para web como para `/api`).
-- **Manejo de errores centralizado:** Los servicios lanzan excepciones de dominio (`src/core/exceptions/`). Los controladores no atrapan excepciones genéricas; `src/web/handlers/error.py` captura los errores de dominio y responde según el canal (JSON en `/api/*` y HTML con flashes en la web privada). Ver detalle completo en [EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md).
+- **Manejo de errores en dos capas:** Los servicios lanzan excepciones de dominio (`src/core/exceptions/`). Los controladores gestionan el feedback contextual al usuario (mensajes `flash` y respuestas `422` en modales web; mapeo HTTP específico en API). Como red de contención global, `src/web/handlers/error.py` captura cualquier error no atrapado o HTTP (404, 500) respondiendo según el canal (sobre JSON en `/api/*` garantizando que la API nunca devuelva HTML, y plantilla `error.html` en la web privada). Ver detalle completo en `[EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md)`.
 - **Cruce entre dominios:** Cada servicio habla únicamente con **su** repositorio. Si se requiere acceder a datos o lógica de otro dominio, se inyecta/utiliza el **Servicio** correspondiente, **nunca su repositorio**.
 - Templates heredan de un `layout.html` con `{% extends %}` / `{% block %}`.
 - Decisiones de la cáscara (nav, flashes, bloques): [LAYOUT.md](./LAYOUT.md).

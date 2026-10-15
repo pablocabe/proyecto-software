@@ -59,7 +59,7 @@ class RequestDetailService:
         - Regla 2: Asigna condición 'Regular' por defecto.
         """
         if RequestDetailRepository.exists(personnel_id, meal_date, meal_type_id):
-            raise ValueError(f"La persona (ID {personnel_id}) ya tiene un pedido para la comida (ID {meal_type_id}) en la fecha {meal_date}.")
+            raise OrderConflictError(f"La persona (ID {personnel_id}) ya tiene un pedido para la comida (ID {meal_type_id}) en la fecha {meal_date}.")
 
         condition = "Regular" 
         

@@ -12,10 +12,14 @@ Antes de esta arquitectura, cada controlador de la API y de la Web asumía múlt
 3. Formatear artesanalmente respuestas JSON de error o lidiar con fallos inesperados.
 4. Si un error 404 o 500 ocurría fuera de un endpoint protegido (por ejemplo, una URL de la API mal escrita), Flask respondía por defecto con plantillas HTML de Jinja (`render_template("error.html")`), rompiendo el contrato de los clientes de la API REST que esperan JSON.
 
-### Nueva Distribución de Responsabilidades:
-- **Capa de Servicios (`src/core/services/`)**: Únicamente evalúa reglas de negocio y, si alguna se viola, levanta excepciones semánticas de dominio heredadas de una jerarquía común. No conoce conceptos HTTP ni Flask.
-- **Capa de Controladores / Endpoints (`src/web/api/` y `src/web/controllers/`)**: Solo se ocupa del "camino feliz": recibe la petición, valida la entrada con DTOs, invoca al servicio y retorna el resultado (`200 OK` / `201 Created`). No requiere bloques `try/except` repetitivos.
-- **Capa de Manejadores de Error (`src/web/handlers/error.py`)**: Es la **única responsable** de capturar las excepciones no controladas y de dominio, mapearlas al código HTTP apropiado y formatear la salida adecuada según el canal de la solicitud (JSON para API, HTML para Web).
+### Distribución de Responsabilidades en Dos Capas:
+- **Capa de Servicios (`src/core/services/`)**: Únicamente evalúa reglas de negocio y, si alguna se viola, levanta excepciones semánticas de dominio heredadas de una jerarquía común (`src/core/exceptions/`). No conoce conceptos HTTP ni Flask.
+- **Capa 1 — Manejo Contextual en Controladores (`src/web/controllers/` y `src/web/api/`)**:
+  - **En la Web Privada (`users`, `sectors`, `personnel`)**: Atrapan la validación (`ValidationError` / excepciones de dominio) para dar feedback inmediato al usuario: si la petición proviene de un modal (`wants_json()` = `True`), devuelven `422 Unprocessable Entity` con `{"success": false, "errors": {...}}`; si proviene de un formulario tradicional, agregan mensajes `flash()` y redirigen (`redirect`).
+  - **En la API REST (`requests`, `authorizations`, `deliveries`, `quotas`, `personnel`)**: Atrapan las excepciones previsibles de negocio (`OrderConflictError`, `OrderForbiddenError`, etc.) para devolver el código HTTP exacto exigido por el Enunciado  (`400`, `403`, `404`, `409`) junto con el detalle estructurado de campos.
+- **Capa 2 — Red de Contención Centralizada (`src/web/handlers/error.py`)**:
+  - Actúa como la **red de seguridad global (fallback)** para todo lo que no haya sido capturado en los controladores: rutas inexistentes (`404`), métodos no permitidos (`405`), excepciones de dominio que se escapen sin atrapar, y errores internos no controlados (`500`).
+  - **Diferenciación de canal:** Si la petición es hacia `/api/*` o pide JSON (`wants_json()`), responde con el sobre estándar JSON `{"error": {"code": "...", "message": "..."}}`, garantizando que la API **nunca** devuelva una plantilla HTML. Si es una petición Web HTML tradicional, renderiza la plantilla amigable de error (`error.html`).
 
 ---
 
@@ -93,7 +97,7 @@ admin/src/core/exceptions/
 
 ## 3. Mapeo Automático a Códigos HTTP
 
-El manejador centralizado traduce automáticamente cada tipo de excepción a su estado HTTP correspondiente según el **Enunciado §9**:
+El manejador centralizado traduce automáticamente cada tipo de excepción a su estado HTTP correspondiente según el **Enunciado**:
 
 | Tipo de Excepción | Código HTTP | Significado en el Sistema | Estructura JSON (API) |
 |---|:---:|---|---|
@@ -156,8 +160,9 @@ No hay token CSRF. La cookie de sesión usa `SameSite=Lax`; el `fetch` del mismo
        raise AuthorizationNotFoundError(f"El pedido con ID {order_id} no existe.")
    ```
 
-4. **Dejar que el error handler haga su trabajo**:
-   Los endpoints de la API no necesitan atrapar excepciones solo para convertirlas en JSON: el manejador global lo hace automáticamente.
+4. **Manejo Contextual vs. Red de Contención Global**:
+   - En la Web, los controladores deben atrapar la validación para informar los errores al usuario (modales con 422 o mensajes flash con redirect). Si un error de validación llegara al manejador global, el usuario vería una pantalla completa de `error.html` en lugar de poder corregir sus datos en el formulario.
+   - En la API, el manejador global garantiza que cualquier excepción no capturada siempre salga como JSON válido (nunca HTML), mientras que los controladores capturan los casos específicos del negocio exigidos por el Enunciado §9 (como 409 ante duplicados o modificaciones no permitidas).
 
 5. **No agregar un logger en cada `except`**:
    El registro de respuestas 4xx y 5xx vive en un solo `after_request`, registrado en `create_app`. El detalle está en [LOGS.md](./LOGS.md).

@@ -39,10 +39,10 @@ A continuación se presenta el catálogo completo de documentos disponibles en e
   - Intercomunicación entre módulos: **siempre a través de Servicios**, nunca accediendo al repositorio de otro módulo.
 
 ### 3. Arquitectura del Backend y Persistencia
-- **[EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md)**: Cómo logramos el Principio de Responsabilidad Única (SRP):
+- **[EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md)**: Arquitectura de excepciones y manejo de errores en dos capas:
   - Los servicios lanzan excepciones de dominio (`ValidationError`, `NotFoundError`, `ConflictError`, `ForbiddenError`).
-  - Los controladores no tienen bloques `try/except` repetitivos.
-  - `src/web/handlers/error.py` captura los fallos y responde con JSON estructurado en `/api/*` y con páginas/flashes en la web privada.
+  - Los controladores gestionan el feedback contextual (flashes y modales 422 en la web; respuestas HTTP específicas en API).
+  - `src/web/handlers/error.py` actúa como red de seguridad global para errores no controlados (sobre JSON en `/api/*` y `error.html` en web).
 - **[LOGS.md](./LOGS.md)**: Registro básico de eventos y errores. El logger se configura en `create_app`. Login y logout se anotan en los controladores de auth. Los rechazos HTTP no necesitan un logger en cada `except`: un `after_request` registra método, ruta, status y usuario cuando la respuesta es 4xx o 5xx.
 - **[ARQUITECTURA_SOLICITUDES.md](./ARQUITECTURA_SOLICITUDES.md)**: Resuelve el desafío crítico de consistencia en el lote de solicitudes:
   - Validación temprana con Pydantic DTOs.
@@ -83,8 +83,8 @@ flowchart TD
    `Controlador` ➡️ `DTO (Pydantic)` ➡️ `Servicio (Negocio)` ➡️ `Repositorio (SQLAlchemy)`
 2. **Cruce entre Dominios:**
    Un servicio solo habla con **su** repositorio. Si necesita información o validaciones de otro dominio, invoca al **Servicio** de ese dominio.
-3. **Manejo Centralizado de Excepciones:**
-   Los servicios lanzan excepciones tipadas de `src/core/exceptions/`. Los controladores se mantienen limpios y `src/web/handlers/error.py` transforma la excepción en la respuesta HTTP correcta (JSON/HTML).
+3. **Manejo de Excepciones en Dos Capas:**
+   Los servicios lanzan excepciones tipadas de `src/core/exceptions/`. Los controladores gestionan el feedback contextual al usuario (mensajes flash, modales o respuestas API) y `src/web/handlers/error.py` actúa como red de contención global para errores no atrapados y códigos HTTP estándar.
 4. **Imports en Cabecera:**
    Todos los imports van al principio del archivo (estándar ➡️ terceros ➡️ locales). Prohibido importar dentro de métodos o funciones.
 5. **Tiempo en UTC:**
