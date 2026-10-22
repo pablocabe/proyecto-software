@@ -35,6 +35,9 @@ class Config:
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY") or SECRET_KEY
     JWT_ALGORITHM = "HS256"
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=8)
+    # iss: quién emite el token. aud: para qué API es. La API rechaza otro par.
+    JWT_ISSUER = "ludovica-admin"
+    JWT_AUDIENCE = "ludovica-api"
 
 
 # Las siguientes clases heredan de Config

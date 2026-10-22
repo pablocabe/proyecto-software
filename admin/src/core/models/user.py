@@ -18,6 +18,9 @@ class User(BaseModel):
     email: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     dni: Mapped[str] = mapped_column(String(8), nullable=False, unique=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Sube en logout de la API y al cambiar la clave. El JWT trae este número;
+    # si no coincide, el token dejó de valer aunque no haya expirado.
+    token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     is_system_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -13,6 +13,7 @@ from flask import Blueprint, g, jsonify, request
 from pydantic import ValidationError
 
 from core.services.auth_service import AuthError, AuthService
+from core.services.user_service import UserService
 from core.validators.auth_validators import LoginDTO
 from web.helpers.jwt_auth import (
     api_auth_required,
@@ -116,11 +117,12 @@ def login():
 @auth_api_bp.post("/logout")
 @api_auth_required
 def logout():
-    """Cierra sesión del cliente.
+    """Cierra la credencial de la API.
 
-    Con JWT stateless el servidor no guarda el token: el cliente debe
-    descartarlo. Se exige Bearer válido para alinear con el enunciado.
+    Sube la versión guardada en el usuario. Este Bearer, y cualquier otro
+    emitido antes, deja de aceptarse aunque falten horas para exp.
     """
+    UserService.revoke_access_tokens(g.api_user)
     logger.info("Logout API user_id=%s", g.api_user.id)
     return jsonify({"message": "Sesión cerrada."}), 200
 

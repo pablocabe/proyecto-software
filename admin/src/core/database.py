@@ -36,6 +36,30 @@ def create_tables():
     from core.models import Authorization  # pyright: ignore[reportUnusedImport]
     from core.models import Delivery       # pyright: ignore[reportUnusedImport]
     BaseModel.metadata.create_all(db.engine)
+    _ensure_user_token_version()
+
+
+def _ensure_user_token_version() -> None:
+    """Agrega users.token_version si la tabla ya existía sin esa columna.
+
+    create_all no altera tablas viejas. Sin esta columna el JWT no puede
+    revocarse en una base que ya estaba creada.
+    """
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(db.engine)
+    if "users" not in inspector.get_table_names():
+        return
+    column_names = {column["name"] for column in inspector.get_columns("users")}
+    if "token_version" in column_names:
+        return
+    with db.engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE users "
+                "ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0"
+            )
+        )
 
 # Utilizar solo cuando se quiere resetear la base de datos
 def reset_db():

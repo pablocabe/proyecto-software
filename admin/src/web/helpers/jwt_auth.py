@@ -34,11 +34,18 @@ def _token_ttl():
 
 
 def create_access_token(user: User) -> str:
-    """Emite un JWT con el id del usuario y expiración configurada."""
+    """Emite un JWT para esta API.
+
+    iss dice quién lo emitió y aud para quién es. ver es la versión de
+    credencial del usuario: logout y cambio de clave la dejan atrás.
+    El email no viaja: el payload se puede leer y no hace falta para entrar.
+    """
     now = datetime.now(timezone.utc)
     payload = {
+        "iss": current_app.config["JWT_ISSUER"],
+        "aud": current_app.config["JWT_AUDIENCE"],
         "sub": str(user.id),
-        "email": user.email,
+        "ver": int(user.token_version or 0),
         "iat": now,
         "exp": now + _token_ttl(),
     }
@@ -46,13 +53,19 @@ def create_access_token(user: User) -> str:
 
 
 def decode_access_token(token: str) -> dict[str, Any]:
-    """Decodifica y valida firma/expiración. Lanza ApiAuthError si falla."""
+    """Valida firma, algoritmo, emisor, audiencia y expiración.
+
+    Lanza ApiAuthError si falla. Un token de otra API, aunque esté firmado
+    con la misma clave, no pasa: aud no es la nuestra.
+    """
     try:
         return jwt.decode(
             token,
             _jwt_secret(),
             algorithms=[_jwt_algorithm()],
-            options={"require": ["exp", "sub"]},
+            issuer=current_app.config["JWT_ISSUER"],
+            audience=current_app.config["JWT_AUDIENCE"],
+            options={"require": ["exp", "sub", "iss", "aud", "ver"]},
         )
     except jwt.ExpiredSignatureError as exc:
         raise ApiAuthError("token_expired", "El token expiró.") from exc
@@ -99,12 +112,18 @@ def get_current_api_user() -> User:
     payload = decode_access_token(token)
     try:
         user_id = int(payload["sub"])
+        token_version = int(payload["ver"])
     except (KeyError, TypeError, ValueError) as exc:
         raise ApiAuthError("token_invalid", "El token es inválido.") from exc
 
     user = AuthService.get_active_user(user_id)
     if user is None:
         raise ApiAuthError("unauthorized", "Usuario inexistente o bloqueado.")
+    if token_version != int(user.token_version or 0):
+        raise ApiAuthError(
+            "token_revoked",
+            "El token fue revocado. Volvé a iniciar sesión.",
+        )
     return user
 
 

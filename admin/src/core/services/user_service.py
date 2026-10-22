@@ -110,12 +110,19 @@ class UserService:
 
         if dto.password is not None:
             user.password_hash = hash_password(dto.password)
+            user.token_version = (user.token_version or 0) + 1
 
         user = UserRepository.save(user)
         
         PersonnelService.sync_user_as_personnel(user)
         
         return user
+
+    @staticmethod
+    def revoke_access_tokens(user: User) -> None:
+        """Invalida los JWT ya emitidos. El próximo login recibe una versión nueva."""
+        user.token_version = (user.token_version or 0) + 1
+        UserRepository.save(user)
 
     @staticmethod
     def toggle_active(user_id: int) -> bool:
