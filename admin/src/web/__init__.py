@@ -3,6 +3,7 @@
 import os
 
 from flask import Flask, jsonify, redirect, render_template, url_for
+from flask_cors import CORS
 from flask_session import Session
 
 from .handlers import register_error_handlers
@@ -20,6 +21,14 @@ def create_app(env="development", static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
 
     app.config.from_object(config[env])
+    # Solo la API. La app privada vive en el mismo origen y no pasa por CORS.
+    # PUT está porque pedidos, personal, cupos y autorizaciones lo usan.
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
+        methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Content-Type", "Authorization"], # token Bearer
+    )
     configure_logging(app)
     register_request_logging(app)
     app.logger.info("Configuración cargada: %s", env)
