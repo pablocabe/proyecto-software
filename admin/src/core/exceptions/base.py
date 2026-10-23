@@ -10,7 +10,7 @@ class AppException(Exception):
 
 
 class ValidationError(AppException):
-    """Excepción base para errores de validación de negocio (HTTP 400)."""
+    """Regla de negocio sobre datos ya leídos (HTTP 422 en la API)."""
 
     def __init__(self, errors: dict[str, str] | str) -> None:
         self.errors = errors

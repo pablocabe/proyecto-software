@@ -90,7 +90,7 @@ class DeliveryService:
         """Registra la entrega física de una o más viandas en una sola operación atómica.
 
         Reglas:
-        - Cada vianda debe estar en estado 'Autorizada'. Si alguna no lo está: HTTP 400.
+        - Cada vianda debe estar en estado 'Autorizada'. Si alguna no lo está: HTTP 422.
         - Ninguna vianda puede estar ya entregada. Si alguna ya fue entregada: HTTP 409.
         - user_id (usuario del comedor autenticado) y delivered_at (marca temporal) se generan en el servidor.
         """

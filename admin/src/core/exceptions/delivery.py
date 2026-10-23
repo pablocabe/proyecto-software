@@ -4,7 +4,7 @@ from core.exceptions.base import ConflictError, ForbiddenError, NotFoundError, V
 
 
 class DeliveryValidationError(ValidationError):
-    """Errores de validación de negocio / datos inválidos (HTTP 400)."""
+    """Errores de validación de negocio / datos inválidos (HTTP 422)."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message)
