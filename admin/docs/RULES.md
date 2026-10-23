@@ -325,13 +325,17 @@ En la práctica de la materia:
 
 ### Errores HTTP (contrato de la API)
 
-Usamos los códigos del enunciado de forma coherente:
+Códigos de `/api/*`. Cada situación tiene su estado y su `error.code`:
 
-- **400** — datos inválidos (JSON mal formado, validación Pydantic, filtros/query incorrectos).
+- **400** `bad_request` — query mal formada: `estado`, fecha, paginación o falta de filtro. El enunciado pide 400 para el filtro, y no es un cuerpo JSON.
+- **400** `invalid_json` — el cuerpo no se pudo leer como JSON.
+- **422** `validation_error` — el JSON se leyó y no cumple el contrato. Cubre el fallo de Pydantic y la `ValidationError` de dominio: faltan campos, el tipo no cierra o una regla sobre esos datos no se cumple.
 - **401** — falta de autenticación o token inválido/expirado.
 - **403** — autenticado pero sin permisos para la operación.
 - **404** — recurso inexistente.
 - **409** — conflicto con el estado actual (duplicados, estado incompatible, etc.).
+
+Los modales de la app privada también responden **422** cuando falla la validación, con otro sobre: `{"success": false, "errors": ...}`. Ese JSON no es el de la API.
 
 ---
 
