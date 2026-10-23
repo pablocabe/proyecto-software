@@ -249,7 +249,7 @@ def check_availability():
 
     if not s_date or not e_date:
         if request.args.get("start_date") or request.args.get("end_date"):
-            return _api_error("validation_error", "Formato de fechas inválido (YYYY-MM-DD).", 400)
+            return _api_error("bad_request", "Formato de fechas inválido (YYYY-MM-DD).", 400)
         return jsonify({"taken": []}), 200
 
     return jsonify({"taken": OrderService.get_taken_meals(s_date, e_date)}), 200

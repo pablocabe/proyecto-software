@@ -47,7 +47,7 @@ def list_sectors():
             jsonify(
                 {
                     "error": {
-                        "code": "validation_error",
+                        "code": "bad_request",
                         "message": "Parámetro estado inválido. Usá 'activo' o 'todos'.",
                         "fields": {"estado": ["Debe ser 'activo' o 'todos'."]},
                     }

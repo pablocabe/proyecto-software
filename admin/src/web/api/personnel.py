@@ -218,7 +218,7 @@ def list_sector_personnel(sector_id: int):
     page, per_page = _get_pagination_args()
     fecha_raw = request.args.get("fecha")
     if fecha_raw and not parse_optional_date(fecha_raw):
-        return _error("validation_error", "Parámetro fecha inválido.", 400, {"fecha": ["Usá el formato YYYY-MM-DD."]})
+        return _error("bad_request", "Parámetro fecha inválido.", 400, {"fecha": ["Usá el formato YYYY-MM-DD."]})
 
     try:
         items, total = PersonnelService.list_by_sector_for_actor(
