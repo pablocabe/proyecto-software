@@ -121,8 +121,10 @@ def get_delivery(delivery_id: int):
 def create_delivery():
     """POST /api/deliveries — registrar la entrega de una o varias comidas autorizadas."""
     body = request.get_json(silent=True)
-    if not body:
-        return _api_error("bad_request", "Cuerpo JSON requerido.", 400)
+    if body is None:
+        return _api_error("invalid_json", "Cuerpo JSON requerido.", 400)
+    if not isinstance(body, dict):
+        return _api_error("validation_error", "Datos de entrega inválidos.", 422)
 
     try:
         dto = DeliveryCreateDTO.model_validate(body)
@@ -139,9 +141,9 @@ def create_delivery():
             "deliveries": results,
         }), 201
     except ValidationError as e:
-        return _api_error("validation_error", "Datos de entrega inválidos.", 400, fields={"details": e.errors()})
+        return _api_error("validation_error", "Datos de entrega inválidos.", 422, fields={"details": e.errors()})
     except DeliveryValidationError as e:
-        return _api_error("validation_error", str(e), 400)
+        return _api_error("validation_error", str(e), 422)
     except DeliveryConflictError as e:
         return _api_error("conflict", str(e), 409)
     except DeliveryForbiddenError as e:

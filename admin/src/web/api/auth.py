@@ -63,6 +63,19 @@ def login():
             ),
             400,
         )
+    if not isinstance(body, dict):
+        logger.warning("Login API rechazado: el cuerpo JSON no es un objeto")
+        return (
+            jsonify(
+                {
+                    "error": {
+                        "code": "validation_error",
+                        "message": "Datos de entrada inválidos.",
+                    }
+                }
+            ),
+            422,
+        )
 
     try:
         data = LoginDTO(**body)
@@ -72,7 +85,7 @@ def login():
             "Login API rechazado: validación email=%s",
             safe_email(email),
         )
-        return jsonify(_validation_error_payload(error)), 400
+        return jsonify(_validation_error_payload(error)), 422
 
     try:
         user = AuthService.authenticate(data.email, data.password)

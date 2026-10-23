@@ -1,8 +1,10 @@
 """Manejadores de errores centralizados (Separación de Responsabilidades).
 
 Responsabilidades:
-- Capturar excepciones de dominio (core.exceptions) y mapearlas a códigos HTTP (400, 403, 404, 409).
+- Capturar excepciones de dominio (core.exceptions) y mapearlas a códigos HTTP (422, 403, 404, 409).
 - Capturar errores de validación de esquemas (Pydantic ValidationError) y formatear campos.
+  Un JSON que se pudo leer y no cumple el contrato responde 422. El cuerpo
+  ilegible lo responden los controladores con 400, antes de llegar acá.
 - Discriminar el canal de la solicitud:
     * Si es una petición API (/api/*) o el cliente pide JSON (``wants_json``), responde con JSON estándar (Enunciado §9).
     * Si es una petición Web tradicional, renderiza la plantilla HTML de error correspondiente.
@@ -26,6 +28,7 @@ from core.exceptions.base import (
     ValidationError as DomainValidationError,
 )
 
+from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
 from ..helpers.http import wants_json
 
 logger = logging.getLogger(__name__)
@@ -39,15 +42,24 @@ class ErrorHandler:
     description: str
 
 
+def _is_api_path() -> bool:
+    """True solo en ``/api/*``. El modal de la app privada no usa este sobre."""
+    return request.path.startswith("/api/")
+
+
 def _is_api_request() -> bool:
-    """True si el error debe salir en el sobre JSON de la API (Enunciado §9).
+    """True si el error debe salir en JSON y no en ``error.html``.
 
     Cubre ``/api/*`` y también un modal de la app privada que pidió JSON.
-    El cuerpo de los formularios (``success`` / ``errors``) lo arman los
-    controladores; este manejador solo entra cuando nadie respondió antes
-    (404, 500, excepciones de dominio).
+    El sobre no es el mismo: la API usa ``error.code``; el modal usa
+    ``success`` / ``errors``, que es lo que lee el formulario.
     """
-    return request.path.startswith("/api/") or wants_json()
+    return _is_api_path() or wants_json()
+
+
+def _modal_validation(errors: dict[str, str]):
+    """422 del formulario. Mismo cuerpo que arman los controladores."""
+    return jsonify({"success": False, "errors": errors}), 422
 
 
 def _api_error(code: str, message: str, status: int, fields: dict | None = None):
@@ -79,35 +91,43 @@ def _log_validation(fields: dict | None) -> None:
 
 
 def handle_domain_validation_error(e: DomainValidationError):
-    """Maneja errores de validación de reglas de negocio (HTTP 400)."""
+    """Reglas de negocio sobre datos ya leídos (HTTP 422)."""
     fields = e.errors if isinstance(getattr(e, "errors", None), dict) else None
     msg = (
         str(e.errors) if isinstance(getattr(e, "errors", None), (str, dict)) else str(e)
     )
     _log_validation(fields)
-    if _is_api_request():
-        return _api_error("validation_error", msg, 400, fields=fields)
-    error = ErrorHandler(code=400, message="Error de validación", description=msg)
-    return render_template("error.html", error=error), 400
+    if _is_api_path():
+        return _api_error("validation_error", msg, 422, fields=fields)
+    if wants_json():
+        if isinstance(fields, dict):
+            errores = codigos_en_espanol({str(k): str(v) for k, v in fields.items()})
+        else:
+            errores = {"form": msg}
+        return _modal_validation(errores)
+    error = ErrorHandler(code=422, message="Error de validación", description=msg)
+    return render_template("error.html", error=error), 422
 
 
 def handle_pydantic_validation_error(e: PydanticValidationError):
-    """Maneja errores de validación de esquemas Pydantic (HTTP 400)."""
+    """JSON o formulario que se pudo leer y no cumple el contrato (HTTP 422)."""
     fields: dict[str, list[str]] = {}
     for item in e.errors():
         campo = str(item["loc"][0]) if item["loc"] else "body"
         fields.setdefault(campo, []).append(item.get("msg", "Campo inválido"))
     _log_validation(fields)
-    if _is_api_request():
+    if _is_api_path():
         return _api_error(
-            "validation_error", "Datos de entrada inválidos.", 400, fields=fields
+            "validation_error", "Datos de entrada inválidos.", 422, fields=fields
         )
+    if wants_json():
+        return _modal_validation(mensajes_en_espanol(e))
     error = ErrorHandler(
-        code=400,
+        code=422,
         message="Datos inválidos",
         description="Los datos enviados no son válidos.",
     )
-    return render_template("error.html", error=error), 400
+    return render_template("error.html", error=error), 422
 
 
 def handle_not_found_error(e: NotFoundError):
@@ -163,6 +183,7 @@ def handle_http_exception(e: HTTPException):
             404: "not_found",
             405: "method_not_allowed",
             409: "conflict",
+            422: "validation_error",
             500: "internal_server_error",
         }
         return _api_error(code_map.get(code, "http_error"), description, code)

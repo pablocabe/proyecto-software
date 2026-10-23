@@ -46,7 +46,7 @@ def list_requests():
         status = OrderService.get_order_status(o)
         if status_filter and status.lower() != status_filter.lower():
             continue
-            
+
         reqs = o.requests
         if s_date:
             reqs = [r for r in reqs if r.meal_date >= s_date]
@@ -123,6 +123,8 @@ def create_request():
     body = request.get_json(silent=True)
     if body is None:
         return _api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
+    if not isinstance(body, dict):
+        return _api_error("validation_error", "Datos de entrada inválidos.", 422)
 
     user = g.api_user
     if not user.sector_id:
@@ -132,7 +134,7 @@ def create_request():
         start_date, end_date, meal_data = _extract_meal_data_and_dates(body)
 
         if not start_date or not end_date:
-            return _api_error("validation_error", "Las fechas del pedido son requeridas.", 400)
+            return _api_error("validation_error", "Las fechas del pedido son requeridas.", 422)
 
         load_date = parse_optional_date(body.get("load_date")) or start_date or date.today()
         order_dto = OrderCreateDTO(load_date=load_date, service_chief_id=user.id, sector_id=user.sector_id)
@@ -156,9 +158,9 @@ def create_request():
     except OrderNotFoundError as e:
         return _api_error("not_found", str(e), 404)
     except OrderValidationError as e:
-        return _api_error("validation_error", str(e), 400, e.errors if isinstance(e.errors, dict) else {"general": str(e)})
+        return _api_error("validation_error", str(e), 422, e.errors if isinstance(e.errors, dict) else {"general": str(e)})
     except (ValueError, KeyError) as e:
-        return _api_error("validation_error", str(e), 400)
+        return _api_error("validation_error", str(e), 422)
     except Exception as e:
         return _api_error("internal_error", f"Error interno: {str(e)}", 500)
 
@@ -186,12 +188,14 @@ def update_request(request_id):
     body = request.get_json(silent=True)
     if body is None:
         return _api_error("invalid_json", "Datos JSON requeridos.", 400)
+    if not isinstance(body, dict):
+        return _api_error("validation_error", "Datos de entrada inválidos.", 422)
 
     try:
         start_date, end_date, meal_data = _extract_meal_data_and_dates(body)
 
         if not start_date or not end_date:
-            return _api_error("validation_error", "Las fechas del pedido son requeridas.", 400)
+            return _api_error("validation_error", "Las fechas del pedido son requeridas.", 422)
 
         order = OrderService.update_order(
             order_id=request_id,
@@ -212,9 +216,9 @@ def update_request(request_id):
     except OrderConflictError as e:
         return _api_error("conflict", str(e), 409)
     except OrderValidationError as e:
-        return _api_error("validation_error", str(e), 400, e.errors if isinstance(e.errors, dict) else {"general": str(e)})
+        return _api_error("validation_error", str(e), 422, e.errors if isinstance(e.errors, dict) else {"general": str(e)})
     except (ValueError, KeyError) as e:
-        return _api_error("validation_error", str(e), 400)
+        return _api_error("validation_error", str(e), 422)
     except Exception as e:
         return _api_error("internal_error", str(e), 500)
 

@@ -68,7 +68,7 @@ def _dto_validation_error(error: ValidationError):
             "message": "Los datos enviados no son válidos.",
             "fields": fields,
         }
-    }), 400
+    }), 422
 
 
 def _business_validation_error(error: QuotaValidationError):
@@ -78,7 +78,7 @@ def _business_validation_error(error: QuotaValidationError):
         for field, code in error.errors.items()
     }
 
-    status = 400
+    status = 422
 
     if "quota_already_exists" in error.errors.values():
         status = 409
@@ -195,13 +195,20 @@ def create_quota():
 
     payload = request.get_json(silent=True)
 
+    if payload is None:
+        return jsonify({
+            "error": {
+                "code": "invalid_json",
+                "message": "Se esperaba un cuerpo JSON.",
+            }
+        }), 400
     if not isinstance(payload, dict):
         return jsonify({
             "error": {
                 "code": "validation_error",
                 "message": "Los datos enviados no son válidos.",
             }
-        }), 400
+        }), 422
 
     # Validación del DTO (capa 1)
     try:
@@ -231,13 +238,20 @@ def update_quota(quota_id: int):
 
     payload = request.get_json(silent=True)
 
+    if payload is None:
+        return jsonify({
+            "error": {
+                "code": "invalid_json",
+                "message": "Se esperaba un cuerpo JSON.",
+            }
+        }), 400
     if not isinstance(payload, dict):
         return jsonify({
             "error": {
                 "code": "validation_error",
                 "message": "Los datos enviados no son válidos.",
             }
-        }), 400
+        }), 422
 
     # Validación del DTO (capa 1)
     try:

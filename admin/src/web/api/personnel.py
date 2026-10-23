@@ -52,13 +52,13 @@ def _validation_error(error: ValidationError):
     for item in error.errors():
         campo = str(item["loc"][0]) if item["loc"] else "body"
         fields.setdefault(campo, []).append(item.get("msg", "Campo inválido"))
-    return _error("validation_error", "Datos de entrada inválidos.", 400, fields)
+    return _error("validation_error", "Datos de entrada inválidos.", 422, fields)
 
 
 def _business_error(error: PersonnelValidationError):
     if error.errors.get("dni") == "dni_taken":
         return _error("dni_taken", "Ya existe una persona con ese DNI.", 409, {"dni": ["dni_taken"]})
-    return _error("validation_error", "Datos de entrada inválidos.", 400, {k: [v] for k, v in error.errors.items()})
+    return _error("validation_error", "Datos de entrada inválidos.", 422, {k: [v] for k, v in error.errors.items()})
 
 
 def _person_dict(person: Personnel) -> dict:
@@ -151,8 +151,10 @@ def get_personnel(person_id: int):
 def create_personnel():
     """Crea una persona a partir del JSON recibido."""
     payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
+    if payload is None:
         return _error("invalid_json", "Se esperaba un cuerpo JSON con los datos de la persona.")
+    if not isinstance(payload, dict):
+        return _error("validation_error", "Datos de entrada inválidos.", 422)
     payload.setdefault("is_active", True)
 
     try:
@@ -177,8 +179,10 @@ def update_personnel(person_id: int):
         return _error("not_found", "La persona no existe.", 404)
 
     payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
+    if payload is None:
         return _error("invalid_json", "Se esperaba un cuerpo JSON con los datos de la persona.")
+    if not isinstance(payload, dict):
+        return _error("validation_error", "Datos de entrada inválidos.", 422)
     payload.setdefault("is_active", existing.is_active)
 
     try:
