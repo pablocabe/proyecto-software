@@ -8,7 +8,7 @@ PUT  /api/quotas/<quota_id>
 DELETE /api/quotas/<quota_id>
 """
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify, request, url_for
 from pydantic import ValidationError
 
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
@@ -212,7 +212,7 @@ def create_quota():
 
     return jsonify({
         "data": _quota_dict(quota)
-    }), 201
+    }), 201, {"Location": url_for("api_quotas.get_quota", quota_id=quota.id)}
 
 
 # --------------------------------------------------

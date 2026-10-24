@@ -1,7 +1,7 @@
 """API REST de pedidos (solicitudes de viandas)."""
 
 from datetime import date
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify, request, url_for
 
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.exceptions.order import (
@@ -168,7 +168,7 @@ def create_request():
             "message": "Pedido creado exitosamente.",
             "id": order.id,
             "status": OrderService.get_order_status(order)
-        }), 201
+        }), 201, {"Location": url_for("request_api.get_request", request_id=order.id)}
 
     except OrderConflictError as e:
         return _api_error("conflict", str(e), 409)

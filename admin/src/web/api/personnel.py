@@ -11,7 +11,7 @@ GET    /api/sectors/<sector_id>/personnel
 from __future__ import annotations
 
 from math import ceil
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify, request, url_for
 from pydantic import ValidationError
 
 from core.models.personnel import Personnel
@@ -153,7 +153,9 @@ def create_personnel():
     try:
         dto = PersonnelFormDTO(**payload)
         person = PersonnelService.create_for_actor(g.api_user, dto)
-        return jsonify(_person_dict(person)), 201
+        return jsonify(_person_dict(person)), 201, {
+            "Location": url_for("api_personnel.get_personnel", person_id=person.id),
+        }
     except ValidationError as error:
         return _validation_error(error)
     except PersonnelForbiddenError:

@@ -8,7 +8,7 @@ Endpoints:
 """
 
 from datetime import date
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify, request, url_for
 from pydantic import ValidationError
 
 from core.exceptions.delivery import (
@@ -127,10 +127,16 @@ def create_delivery():
             meal_type_id=dto.meal_type_id,
             meal_date=dto.meal_date,
         )
+        headers = {}
+        if results:
+            headers["Location"] = url_for(
+                "api_deliveries.get_delivery",
+                delivery_id=results[0]["id"],
+            )
         return jsonify({
             "message": f"Se registraron {len(results)} entrega(s) exitosamente.",
             "deliveries": results,
-        }), 201
+        }), 201, headers
     except ValidationError as e:
         return _api_error("validation_error", "Datos de entrega inválidos.", 422, fields={"details": e.errors()})
     except DeliveryValidationError as e:
