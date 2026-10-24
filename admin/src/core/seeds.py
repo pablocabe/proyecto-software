@@ -99,6 +99,24 @@ SETTING_PERMISSION_NAMES = (
     "setting_update",
 )
 
+# Lectura de catálogos fijos (tipos de menú, personal y comida).
+CATALOG_PERMISSION_NAMES = (
+    "catalog_index",
+)
+
+# Entregas registradas por el Sector Comedor.
+DELIVERY_PERMISSION_NAMES = (
+    "delivery_index",
+    "delivery_show",
+    "delivery_new",
+)
+
+# Consulta de comidas ya autorizadas (Comedor y Alimentación).
+AUTHORIZED_MEAL_PERMISSION_NAMES = (
+    "authorized_meal_index",
+    "authorized_meal_show",
+)
+
 # Sectores/servicios del enunciado [*2]. Todos, activos, para desarrollo.
 _SEED_SECTOR_NAMES = (
     "Medicos Internos",
@@ -317,6 +335,24 @@ def seed_authorization_permissions() -> list[Permission]:
     return [_get_or_create_permission(name) for name in AUTHORIZATION_PERMISSION_NAMES]
 
 
+def seed_catalog_permissions() -> list[Permission]:
+    """Carga el permiso de lectura de catálogos fijos."""
+    _log("Permisos de catálogos...")
+    return [_get_or_create_permission(name) for name in CATALOG_PERMISSION_NAMES]
+
+
+def seed_delivery_permissions() -> list[Permission]:
+    """Carga los permisos del módulo entregas."""
+    _log("Permisos de entregas...")
+    return [_get_or_create_permission(name) for name in DELIVERY_PERMISSION_NAMES]
+
+
+def seed_authorized_meal_permissions() -> list[Permission]:
+    """Carga los permisos de consulta de comidas autorizadas."""
+    _log("Permisos de comidas autorizadas...")
+    return [_get_or_create_permission(name) for name in AUTHORIZED_MEAL_PERMISSION_NAMES]
+
+
 def seed_admin_permissions(
     roles: dict[str, Role],
     permissions: list[Permission],
@@ -409,6 +445,53 @@ def seed_quota_role_permissions(
         # Sector Comedor solo puede consultar
         if permission.name in ("quota_index", "quota_show"):
             _ensure_role_permission(comedor_role, permission)
+
+
+def seed_catalog_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Asigna catalog_index a los tres roles operativos.
+
+    El Administrador ya lo recibe en seed_admin_permissions.
+    """
+    _log("Permisos de catálogos por rol...")
+    role_names = (
+        ROLE_JEFE_DE_SERVICIO,
+        ROLE_SERVICIO_ALIMENTACION,
+        ROLE_SECTOR_COMEDOR,
+    )
+    for role_name in role_names:
+        role = roles[role_name]
+        for permission in permissions:
+            _ensure_role_permission(role, permission)
+
+
+def seed_delivery_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Comedor lee y registra entregas. Alimentación solo lee."""
+    _log("Permisos de entregas por rol...")
+    alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
+    comedor_role = roles[ROLE_SECTOR_COMEDOR]
+    for permission in permissions:
+        if permission.name in ("delivery_index", "delivery_show"):
+            _ensure_role_permission(alimentacion_role, permission)
+        _ensure_role_permission(comedor_role, permission)
+
+
+def seed_authorized_meal_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Comedor y Alimentación consultan las comidas ya autorizadas."""
+    _log("Permisos de comidas autorizadas por rol...")
+    for role_name in (ROLE_SERVICIO_ALIMENTACION, ROLE_SECTOR_COMEDOR):
+        role = roles[role_name]
+        for permission in permissions:
+            _ensure_role_permission(role, permission)
+
 
 def seed_sectors() -> list[Sector]:
     """Instancia todos los sectores/servicios del listado [*2] del enunciado."""
@@ -812,6 +895,9 @@ def run(
     setting_permissions = seed_setting_permissions()
     quota_permissions = seed_quota_permissions()
     authorization_permissions = seed_authorization_permissions()
+    catalog_permissions = seed_catalog_permissions()
+    delivery_permissions = seed_delivery_permissions()
+    authorized_meal_permissions = seed_authorized_meal_permissions()
 
     seed_admin_permissions(
         roles,
@@ -821,7 +907,10 @@ def run(
         + order_permissions
         + quota_permissions
         + setting_permissions
-        + authorization_permissions,
+        + authorization_permissions
+        + catalog_permissions
+        + delivery_permissions
+        + authorized_meal_permissions,
     )
 
     seed_personnel_role_permissions(roles, personnel_permissions)
@@ -829,6 +918,9 @@ def run(
     seed_order_role_permissions(roles, order_permissions)
     seed_quota_role_permissions(roles, quota_permissions)
     seed_authorization_role_permissions(roles, authorization_permissions)
+    seed_catalog_role_permissions(roles, catalog_permissions)
+    seed_delivery_role_permissions(roles, delivery_permissions)
+    seed_authorized_meal_role_permissions(roles, authorized_meal_permissions)
     seed_sectors()
     seed_personnel_types()
     seed_menu_types()
