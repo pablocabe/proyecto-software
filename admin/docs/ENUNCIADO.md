@@ -219,7 +219,7 @@ El layout deberá implementarse mediante una plantilla base de Jinja, que será 
 
 ### Descripción
 
-Implementar el módulo de usuarios de la aplicación privada, accesible únicamente para usuarios con rol Administrador. Este módulo permitirá crear, consultar, actualizar y eliminar usuarios del sistema, asignarles un rol y, cuando corresponda, asociarlos a un sector del hospital.
+Implementar el módulo de usuarios de la aplicación privada, accesible únicamente para usuarios con rol Administrador. Este módulo permitirá crear, consultar, actualizar y eliminar usuarios del sistema y asignarles un rol. En la carga no se pide ni se valida un sector: la asociación entre un Jefe de Servicio y su sector se hace en el módulo de sectores.
 
 ### Requerimientos funcionales
 
@@ -237,17 +237,12 @@ Implementar el módulo de usuarios de la aplicación privada, accesible únicame
     - Jefe de Servicio.
     - Servicio de Alimentación.
     - Sector Comedor.
-  - Sector, obligatorio únicamente para usuarios con rol Jefe de Servicio.
   - Fecha de creación.
   - Fecha de última modificación.
-- Reglas para la asignación de sectores:
-  - Un usuario con rol Jefe de Servicio deberá estar asociado a un único sector.
-  - Un sector podrá tener uno o más usuarios con rol Jefe de Servicio.
-  - Todos los Jefes asociados a un mismo sector podrán cargar y consultar pedidos correspondientes a dicho sector.
-  - Los usuarios con rol Administrador, Servicio de Alimentación o Sector Comedor no tendrán un sector asociado.
-  - Si se modifica el rol de un Jefe de Servicio, deberá eliminarse su asociación con el sector.
-  - No se podrá asociar un usuario a un sector inactivo.
-  - No se podrá desactivar un sector con usuarios activos.
+- Este módulo no asocia al usuario con un sector. No hay campo de sector en el alta ni en la modificación, y el servidor no lo valida ni lo persiste desde acá.
+- Si se modifica el rol de un Jefe de Servicio y deja de serlo, se elimina la asociación que tuviera con un sector.
+- Los usuarios con rol Administrador, Servicio de Alimentación o Sector Comedor no tienen sector asociado.
+- La búsqueda por sector sigue disponible: filtra por el sector que ya se asignó desde el módulo de sectores.
 - Funcionalidad de búsqueda por:
   - Correo electrónico.
   - Nombre o apellido.
@@ -275,7 +270,6 @@ Implementar el módulo de usuarios de la aplicación privada, accesible únicame
   - Formato de correo electrónico.
   - Formato y longitud de nombre y apellido.
   - Longitud mínima y confirmación de contraseña.
-  - Selección obligatoria de un sector cuando el rol sea Jefe de Servicio.
 - Validar en el servidor:
   - Campos requeridos.
   - Formato y longitud de los campos.
@@ -371,10 +365,11 @@ Implementar el módulo de sectores del hospital. Este módulo permitirá crear, 
   - Activo: Sí | No.
   - Fecha de creación.
   - Fecha de última modificación.
-- Permitir asociar uno o más usuarios con rol Jefe de Servicio a un sector.
-- Cada Jefe de Servicio podrá estar asociado a un único sector.
-- Un sector podrá tener varios Jefes de Servicio.
-- Los Jefes de Servicio asociados a un mismo sector podrán cargar y consultar pedidos de ese sector.
+- Al crear o modificar un sector se asocia el Jefe de Servicio. Es el único lugar donde ocurre esa asociación: el formulario muestra solo usuarios con rol Jefe de Servicio, y no ofrece el resto de los roles.
+- Se puede asociar uno o más Jefes de Servicio a un sector.
+- Cada Jefe de Servicio queda asociado a un único sector. Un jefe recién creado no tiene sector hasta que se lo asigna acá.
+- Un sector puede tener varios Jefes de Servicio.
+- Los Jefes de Servicio asociados a un mismo sector pueden cargar y consultar los pedidos de ese sector.
 - Funcionalidad de búsqueda por:
   - Nombre.
   - Estado: Activo | Inactivo.
