@@ -24,7 +24,7 @@ def _sector_dict(sector) -> dict:
 
 @sectors_api_bp.get("")
 @sectors_api_bp.get("/")
-@api_permission_required("sector_index")
+@api_permission_required("sector_show")
 def list_sectors():
     """Lista sectores. Por defecto solo activos; estado=todos incluye inactivos."""
     estado = (request.args.get("estado") or "activo").strip().lower()

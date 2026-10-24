@@ -60,7 +60,7 @@ def _parse_common_filters():
 
 
 @summaries_api_bp.route("/requests", methods=["GET"])
-@api_permission_required("order_index")
+@api_permission_required("summary_request_index")
 def get_requests_summary():
     """GET /api/summaries/requests — resumen de viandas solicitadas."""
     user = g.api_user
@@ -127,7 +127,7 @@ def get_authorizations_summary():
 
 
 @summaries_api_bp.route("/deliveries", methods=["GET"])
-@api_permission_required("delivery_index")
+@api_permission_required("summary_delivery_index")
 def get_deliveries_summary():
     """GET /api/summaries/deliveries — resumen autorizados vs. entregados."""
     sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))

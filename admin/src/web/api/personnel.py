@@ -94,7 +94,7 @@ def _paginated_response(items: list[Personnel], total: int, page: int, per_page:
 
 @personnel_api_bp.get("")
 @personnel_api_bp.get("/")
-@api_permission_required("personnel_index")
+@api_permission_required("personnel_show")
 def list_personnel():
     """Buscar y listar personal con scoping automático por rol."""
     page, per_page = _get_pagination_args()
@@ -205,7 +205,7 @@ def delete_personnel(person_id: int):
 
 
 @sector_personnel_api_bp.get("/<int:sector_id>/personnel")
-@api_permission_required("personnel_index")
+@api_permission_required("personnel_show")
 def list_sector_personnel(sector_id: int):
     """Personal activo de un sector (Jefe: solo su propio sector_id)."""
     page, per_page = _get_pagination_args()

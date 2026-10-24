@@ -14,7 +14,7 @@ from core.services.system_setting_service import (
     SettingNotFoundError,
     SystemSettingService,
 )
-from web.helpers.jwt_auth import api_permission_required
+from web.helpers.jwt_auth import api_auth_required, api_permission_required
 
 catalog_api_bp = Blueprint("api_catalog", __name__, url_prefix="/api")
 
@@ -51,7 +51,7 @@ def list_meal_types():
 
 
 @catalog_api_bp.get("/configuration")
-@api_permission_required("setting_show")
+@api_auth_required
 def get_configuration():
     """Parámetros generales útiles para las interfaces operativas."""
     try:

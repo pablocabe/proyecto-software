@@ -14,11 +14,10 @@ from core.models.authorization import Authorization
 from core.models.order import Order
 from core.models.request_detail import RequestDetail
 from core.repositories.authorization_repository import AuthorizationRepository
+from core.services.auth_service import AuthService
 from core.services.order_service import OrderService
 from core.services.personnel_service import PersonnelService
 from core.services.user_service import UserService
-from core.services.role_service import RoleService
-from core.constants.roles import ROLE_ADMINISTRADOR, ROLE_SERVICIO_ALIMENTACION
 from core.constants.authorizations import (
     AUTHORIZATION_STATUS_AUTORIZADA,
     AUTHORIZATION_STATUS_RECHAZADA,
@@ -47,15 +46,18 @@ class AuthorizationService:
         return AuthorizationRepository.exists_for_authorizer(user_id)
 
     @staticmethod
-    def _validate_authorizer(authorizer_id: int) -> None:
-        """Valida que el usuario exista, esté activo y posea rol autorizado."""
+    def _validate_authorizer(authorizer_id: int, permission: str) -> None:
+        """Valida que el usuario exista, esté activo y tenga el permiso de la ruta.
+
+        Autorizar pide ``authorization_update``. Rechazar pide
+        ``authorization_reject``. No se compara el nombre del rol.
+        """
         user = UserService.find_by_id(authorizer_id)
         if not user or not user.is_active:
             raise AuthorizationForbiddenError("El usuario autorizador no existe o se encuentra inactivo.")
 
-        role = RoleService.get(user.role_id)
-        if not role or role.name not in (ROLE_SERVICIO_ALIMENTACION, ROLE_ADMINISTRADOR):
-            raise AuthorizationForbiddenError("Solo usuarios del Servicio de Alimentación pueden autorizar pedidos.")
+        if permission not in AuthService.permission_names_for(user):
+            raise AuthorizationForbiddenError("No tenés permiso para esta operación.")
 
     @staticmethod
     def get_by_id(authorization_id: int) -> Authorization | None:
@@ -205,7 +207,7 @@ class AuthorizationService:
         - 409 si una solicitud ya tiene entrega física registrada.
         - Mantiene trazabilidad nominada registrando autorizador y marca temporal UTC.
         """
-        AuthorizationService._validate_authorizer(authorizer_id)
+        AuthorizationService._validate_authorizer(authorizer_id, "authorization_update")
 
         order = OrderService.get_with_full_details(order_id)
         if not order:
@@ -294,7 +296,7 @@ class AuthorizationService:
         - 409 si el pedido ya estaba previamente autorizado o tiene entregas físicas.
         - Marca todas las solicitudes del pedido como 'Rechazada'.
         """
-        AuthorizationService._validate_authorizer(authorizer_id)
+        AuthorizationService._validate_authorizer(authorizer_id, "authorization_reject")
 
         order = OrderService.get_with_full_details(order_id)
         if not order:
