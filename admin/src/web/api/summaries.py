@@ -8,26 +8,12 @@ Endpoints:
 
 from flask import Blueprint, g, jsonify, request
 
-from core.constants.roles import (
-    ROLE_JEFE_DE_SERVICIO,
-    ROLE_SERVICIO_ALIMENTACION,
-)
+from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.services.summary_service import SummaryService
 from core.utils.dates import parse_optional_date
-from web.helpers.jwt_auth import api_roles_required, role_name_of
+from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 summaries_api_bp = Blueprint("api_summaries", __name__, url_prefix="/api/summaries")
-
-_SUMMARY_REQUEST_ROLES = (
-    ROLE_SERVICIO_ALIMENTACION,
-    ROLE_JEFE_DE_SERVICIO,
-)
-_SUMMARY_AUTH_ROLES = (
-    ROLE_SERVICIO_ALIMENTACION,
-)
-_SUMMARY_DELIVERY_ROLES = (
-    ROLE_SERVICIO_ALIMENTACION,
-)
 
 _VALID_AGRUPAMIENTOS = frozenset({"dia", "semana", "mes", "sector", "comida", "menu"})
 
@@ -74,14 +60,20 @@ def _parse_common_filters():
 
 
 @summaries_api_bp.route("/requests", methods=["GET"])
-@api_roles_required(*_SUMMARY_REQUEST_ROLES)
+@api_permission_required("order_index")
 def get_requests_summary():
     """GET /api/summaries/requests — resumen de viandas solicitadas."""
     user = g.api_user
     role_name = role_name_of(user)
 
-    # Regla: Si es Jefe de Servicio, se fuerza su propio sector
+    # El permiso ya dejó entrar. Si es jefe, el resumen es solo de su sector.
     if role_name == ROLE_JEFE_DE_SERVICIO:
+        if not user.sector_id:
+            return _api_error(
+                "forbidden",
+                "El Jefe de Servicio no tiene sector asignado.",
+                403,
+            )
         sector_id = user.sector_id
     else:
         sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
@@ -108,7 +100,7 @@ def get_requests_summary():
 
 
 @summaries_api_bp.route("/authorizations", methods=["GET"])
-@api_roles_required(*_SUMMARY_AUTH_ROLES)
+@api_permission_required("authorization_index")
 def get_authorizations_summary():
     """GET /api/summaries/authorizations — resumen solicitados vs. autorizados."""
     sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
@@ -135,7 +127,7 @@ def get_authorizations_summary():
 
 
 @summaries_api_bp.route("/deliveries", methods=["GET"])
-@api_roles_required(*_SUMMARY_DELIVERY_ROLES)
+@api_permission_required("delivery_index")
 def get_deliveries_summary():
     """GET /api/summaries/deliveries — resumen autorizados vs. entregados."""
     sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))

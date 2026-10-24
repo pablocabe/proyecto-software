@@ -6,13 +6,10 @@ GET /api/sectors/<sector_id>
 
 from flask import Blueprint, jsonify, request
 
-from core.constants.roles import ROLE_SECTOR_COMEDOR, ROLE_SERVICIO_ALIMENTACION
 from core.services.sector_service import SectorNotFoundError, SectorService
-from web.helpers.jwt_auth import api_roles_required
+from web.helpers.jwt_auth import api_permission_required
 
 sectors_api_bp = Blueprint("api_sectors", __name__, url_prefix="/api/sectors")
-
-_SECTOR_READ_ROLES = (ROLE_SERVICIO_ALIMENTACION, ROLE_SECTOR_COMEDOR)
 
 
 def _sector_dict(sector) -> dict:
@@ -27,7 +24,7 @@ def _sector_dict(sector) -> dict:
 
 @sectors_api_bp.get("")
 @sectors_api_bp.get("/")
-@api_roles_required(*_SECTOR_READ_ROLES)
+@api_permission_required("sector_index")
 def list_sectors():
     """Lista sectores. Por defecto solo activos; estado=todos incluye inactivos."""
     estado = (request.args.get("estado") or "activo").strip().lower()
@@ -60,7 +57,7 @@ def list_sectors():
 
 
 @sectors_api_bp.get("/<int:sector_id>")
-@api_roles_required(*_SECTOR_READ_ROLES)
+@api_permission_required("sector_show")
 def get_sector(sector_id: int):
     """Detalle de un sector (activo o inactivo) para trazabilidad."""
     try:

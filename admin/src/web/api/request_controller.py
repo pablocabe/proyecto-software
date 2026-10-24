@@ -14,7 +14,7 @@ from core.services.order_service import OrderService
 from core.services.system_setting_service import SystemSettingService
 from core.utils.dates import parse_api_date, parse_optional_date
 from core.validators.order_validator import OrderCreateDTO
-from web.helpers.jwt_auth import api_roles_required
+from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 request_api_bp = Blueprint('request_api', __name__, url_prefix='/api/requests')
 
@@ -26,14 +26,33 @@ def _api_error(code: str, message: str, status: int, fields: dict | None = None)
     return jsonify(payload), status
 
 
+def _jefe_sector_id():
+    """Sector del jefe, o None si el usuario no es jefe.
+
+    El permiso ya dejó entrar. Acá solo se recorta el recurso: un jefe
+    sin sector no puede operar, y el resto ve el pedido que el permiso
+    le habilita.
+    """
+    user = g.api_user
+    if role_name_of(user) != ROLE_JEFE_DE_SERVICIO:
+        return None, None
+    if not user.sector_id:
+        return None, _api_error(
+            "forbidden",
+            "El Jefe de Servicio no tiene sector asignado.",
+            403,
+        )
+    return user.sector_id, None
+
+
 @request_api_bp.route('', methods=['GET'])
 @request_api_bp.route('/', methods=['GET'])
-@api_roles_required(ROLE_JEFE_DE_SERVICIO)
+@api_permission_required("order_index")
 def list_requests():
     """GET /api/requests — listar pedidos con filtros y paginación."""
-    sector_id = g.api_user.sector_id
-    if not sector_id:
-        return _api_error("forbidden", "El Jefe de Servicio no tiene sector asignado.", 403)
+    sector_id, error = _jefe_sector_id()
+    if error is not None:
+        return error
 
     status_filter = request.args.get("status")
     s_date = parse_optional_date(request.args.get("start_date"))
@@ -117,7 +136,7 @@ def _extract_meal_data_and_dates(body: dict):
 
 @request_api_bp.route('', methods=['POST'])
 @request_api_bp.route('/', methods=['POST'])
-@api_roles_required(ROLE_JEFE_DE_SERVICIO)
+@api_permission_required("order_new")
 def create_request():
     """POST /api/requests — crear un pedido atómico con sus viandas."""
     body = request.get_json(silent=True)
@@ -166,14 +185,17 @@ def create_request():
 
 
 @request_api_bp.route('/<int:request_id>', methods=['GET'])
-@api_roles_required(ROLE_JEFE_DE_SERVICIO)
+@api_permission_required("order_show")
 def get_request(request_id):
     """GET /api/requests/{request_id} — detalle completo de un pedido."""
+    sector_id, error = _jefe_sector_id()
+    if error is not None:
+        return error
     try:
         order = OrderService.get_with_full_details(request_id)
         if not order:
             return _api_error("not_found", "Pedido no encontrado.", 404)
-        if g.api_user.sector_id and order.sector_id != g.api_user.sector_id:
+        if sector_id is not None and order.sector_id != sector_id:
             return _api_error("forbidden", "No tiene permisos para ver pedidos de otro sector.", 403)
 
         return jsonify(OrderService.serialize_order_detail(order)), 200
@@ -182,7 +204,7 @@ def get_request(request_id):
 
 
 @request_api_bp.route('/<int:request_id>', methods=['PUT'])
-@api_roles_required(ROLE_JEFE_DE_SERVICIO)
+@api_permission_required("order_update")
 def update_request(request_id):
     """PUT /api/requests/{request_id} — modificar viandas de un pedido Confirmado."""
     body = request.get_json(silent=True)
@@ -197,9 +219,13 @@ def update_request(request_id):
         if not start_date or not end_date:
             return _api_error("validation_error", "Las fechas del pedido son requeridas.", 422)
 
+        sector_id, error = _jefe_sector_id()
+        if error is not None:
+            return error
+
         order = OrderService.update_order(
             order_id=request_id,
-            sector_id=g.api_user.sector_id,
+            sector_id=sector_id,
             start_date=start_date,
             end_date=end_date,
             meal_data=meal_data
@@ -224,11 +250,14 @@ def update_request(request_id):
 
 
 @request_api_bp.route('/<int:request_id>', methods=['DELETE'])
-@api_roles_required(ROLE_JEFE_DE_SERVICIO)
+@api_permission_required("order_destroy")
 def delete_request(request_id):
     """DELETE /api/requests/{request_id} — eliminar un pedido Confirmado."""
+    sector_id, error = _jefe_sector_id()
+    if error is not None:
+        return error
     try:
-        OrderService.delete_order(request_id, g.api_user.sector_id)
+        OrderService.delete_order(request_id, sector_id)
         return jsonify({}), 200
     except OrderNotFoundError as e:
         return _api_error("not_found", str(e), 404)
@@ -241,7 +270,7 @@ def delete_request(request_id):
 
 
 @request_api_bp.route('/availability', methods=['GET'])
-@api_roles_required(ROLE_JEFE_DE_SERVICIO)
+@api_permission_required("order_index")
 def check_availability():
     """GET /api/requests/availability — consultar viandas ocupadas por rango de fechas."""
     s_date = parse_optional_date(request.args.get("start_date"))

@@ -13,10 +13,6 @@ from datetime import date
 from flask import Blueprint, g, jsonify, request
 from pydantic import ValidationError
 
-from core.constants.roles import (
-    ROLE_SECTOR_COMEDOR,
-    ROLE_SERVICIO_ALIMENTACION,
-)
 from core.exceptions.authorization import (
     AuthorizationConflictError,
     AuthorizationForbiddenError,
@@ -30,12 +26,9 @@ from core.validators.authorization_validator import (
     OrderRejectDTO,
 )
 from core.utils.dates import parse_optional_date, format_api_date
-from web.helpers.jwt_auth import api_roles_required
+from web.helpers.jwt_auth import api_permission_required
 
 authorizations_api_bp = Blueprint("api_authorizations", __name__, url_prefix="/api")
-
-_AUTH_MANAGEMENT_ROLES = (ROLE_SERVICIO_ALIMENTACION,)
-_AUTH_MEALS_ROLES = (ROLE_SECTOR_COMEDOR, ROLE_SERVICIO_ALIMENTACION)
 
 
 def _api_error(code: str, message: str, status: int, fields: dict | None = None):
@@ -53,7 +46,7 @@ def _parse_int(value: str | None) -> int | None:
 
 @authorizations_api_bp.route("/authorizations", methods=["GET"])
 @authorizations_api_bp.route("/authorizations/", methods=["GET"])
-@api_roles_required(*_AUTH_MANAGEMENT_ROLES)
+@api_permission_required("authorization_index")
 def list_authorizations():
     """GET /api/authorizations — listar pedidos pendientes o autorizados."""
     try:
@@ -90,7 +83,7 @@ def list_authorizations():
 
 
 @authorizations_api_bp.route("/authorizations/<int:request_id>", methods=["GET"])
-@api_roles_required(*_AUTH_MANAGEMENT_ROLES)
+@api_permission_required("authorization_show")
 def get_authorization_detail(request_id: int):
     """GET /api/authorizations/{request_id} — obtener el detalle de un pedido para su autorización."""
     try:
@@ -103,7 +96,7 @@ def get_authorization_detail(request_id: int):
 
 
 @authorizations_api_bp.route("/authorizations/<int:request_id>", methods=["PUT"])
-@api_roles_required(*_AUTH_MANAGEMENT_ROLES)
+@api_permission_required("authorization_update")
 def authorize_order(request_id: int):
     """PUT /api/authorizations/{request_id} — autorizar un pedido de forma nominada."""
     body = request.get_json(silent=True)
@@ -141,7 +134,7 @@ def authorize_order(request_id: int):
 
 
 @authorizations_api_bp.route("/authorizations/<int:request_id>/reject", methods=["POST"])
-@api_roles_required(*_AUTH_MANAGEMENT_ROLES)
+@api_permission_required("authorization_reject")
 def reject_order(request_id: int):
     """POST /api/authorizations/{request_id}/reject — rechazar un pedido completo."""
     # El motivo es opcional: sin cuerpo se rechaza igual. Un cuerpo ilegible no.
@@ -180,7 +173,7 @@ def reject_order(request_id: int):
 
 @authorizations_api_bp.route("/authorized-meals", methods=["GET"])
 @authorizations_api_bp.route("/authorized-meals/", methods=["GET"])
-@api_roles_required(*_AUTH_MEALS_ROLES)
+@api_permission_required("authorized_meal_index")
 def list_authorized_meals():
     """GET /api/authorized-meals — consultar comidas autorizadas por fecha, DNI, sector o comida."""
     fecha_str = request.args.get("fecha") or request.args.get("date")
@@ -216,7 +209,7 @@ def list_authorized_meals():
 
 
 @authorizations_api_bp.route("/authorized-meals/<int:person_id>", methods=["GET"])
-@api_roles_required(*_AUTH_MEALS_ROLES)
+@api_permission_required("authorized_meal_show")
 def get_authorized_meals_for_person(person_id: int):
     """GET /api/authorized-meals/{person_id} — consultar comidas autorizadas para una persona en una fecha."""
     try:

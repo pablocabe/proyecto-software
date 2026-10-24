@@ -11,10 +11,6 @@ from datetime import date
 from flask import Blueprint, g, jsonify, request
 from pydantic import ValidationError
 
-from core.constants.roles import (
-    ROLE_SECTOR_COMEDOR,
-    ROLE_SERVICIO_ALIMENTACION,
-)
 from core.exceptions.delivery import (
     DeliveryConflictError,
     DeliveryForbiddenError,
@@ -25,12 +21,9 @@ from core.services.delivery_service import DeliveryService
 from core.services.system_setting_service import SystemSettingService
 from core.validators.delivery_validator import DeliveryCreateDTO
 from core.utils.dates import parse_optional_date
-from web.helpers.jwt_auth import api_roles_required
+from web.helpers.jwt_auth import api_permission_required
 
 deliveries_api_bp = Blueprint("api_deliveries", __name__, url_prefix="/api/deliveries")
-
-_DELIVERY_READ_ROLES = (ROLE_SECTOR_COMEDOR, ROLE_SERVICIO_ALIMENTACION)
-_DELIVERY_WRITE_ROLES = (ROLE_SECTOR_COMEDOR,)
 
 
 def _api_error(code: str, message: str, status: int, fields: dict | None = None):
@@ -48,7 +41,7 @@ def _parse_int(value: str | None) -> int | None:
 
 @deliveries_api_bp.route("", methods=["GET"])
 @deliveries_api_bp.route("/", methods=["GET"])
-@api_roles_required(*_DELIVERY_READ_ROLES)
+@api_permission_required("delivery_index")
 def list_deliveries():
     """GET /api/deliveries — listar entregas registradas."""
     try:
@@ -80,7 +73,7 @@ def list_deliveries():
 
 
 @deliveries_api_bp.route("/summary", methods=["GET"])
-@api_roles_required(*_DELIVERY_READ_ROLES)
+@api_permission_required("delivery_index")
 def get_deliveries_summary():
     """GET /api/deliveries/summary — resumen de comidas autorizadas vs. entregadas."""
     try:
@@ -103,7 +96,7 @@ def get_deliveries_summary():
 
 
 @deliveries_api_bp.route("/<int:delivery_id>", methods=["GET"])
-@api_roles_required(*_DELIVERY_READ_ROLES)
+@api_permission_required("delivery_show")
 def get_delivery(delivery_id: int):
     """GET /api/deliveries/{delivery_id} — detalle completo de una entrega."""
     try:
@@ -117,7 +110,7 @@ def get_delivery(delivery_id: int):
 
 @deliveries_api_bp.route("", methods=["POST"])
 @deliveries_api_bp.route("/", methods=["POST"])
-@api_roles_required(*_DELIVERY_WRITE_ROLES)
+@api_permission_required("delivery_new")
 def create_delivery():
     """POST /api/deliveries — registrar la entrega de una o varias comidas autorizadas."""
     body = request.get_json(silent=True)

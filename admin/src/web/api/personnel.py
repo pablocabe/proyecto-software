@@ -14,11 +14,6 @@ from math import ceil
 from flask import Blueprint, g, jsonify, request
 from pydantic import ValidationError
 
-from core.constants.roles import (
-    ROLE_JEFE_DE_SERVICIO,
-    ROLE_SECTOR_COMEDOR,
-    ROLE_SERVICIO_ALIMENTACION,
-)
 from core.models.personnel import Personnel
 from core.services.personnel_service import (
     PersonnelForbiddenError,
@@ -29,14 +24,12 @@ from core.services.personnel_service import (
 from core.services.sector_service import SectorNotFoundError
 from core.services.system_setting_service import SystemSettingService
 from core.validators.personnel_validator import PersonnelFormDTO
-from web.helpers.jwt_auth import api_roles_required
+from web.helpers.jwt_auth import api_permission_required
 from core.utils.dates import parse_optional_date
 
 personnel_api_bp = Blueprint("api_personnel", __name__, url_prefix="/api/personnel")
 sector_personnel_api_bp = Blueprint("api_sector_personnel", __name__, url_prefix="/api/sectors")
 
-_READ_ROLES = (ROLE_JEFE_DE_SERVICIO, ROLE_SERVICIO_ALIMENTACION, ROLE_SECTOR_COMEDOR)
-_WRITE_ROLES = (ROLE_JEFE_DE_SERVICIO, ROLE_SERVICIO_ALIMENTACION)
 _SORT_FIELDS = frozenset({"name", "dni", "created_at"})
 
 
@@ -101,7 +94,7 @@ def _paginated_response(items: list[Personnel], total: int, page: int, per_page:
 
 @personnel_api_bp.get("")
 @personnel_api_bp.get("/")
-@api_roles_required(*_READ_ROLES)
+@api_permission_required("personnel_index")
 def list_personnel():
     """Buscar y listar personal con scoping automático por rol."""
     page, per_page = _get_pagination_args()
@@ -133,7 +126,7 @@ def list_personnel():
 
 
 @personnel_api_bp.get("/<int:person_id>")
-@api_roles_required(*_READ_ROLES)
+@api_permission_required("personnel_show")
 def get_personnel(person_id: int):
     """Devuelve una persona por ID."""
     try:
@@ -147,7 +140,7 @@ def get_personnel(person_id: int):
 
 @personnel_api_bp.post("")
 @personnel_api_bp.post("/")
-@api_roles_required(*_WRITE_ROLES)
+@api_permission_required("personnel_new")
 def create_personnel():
     """Crea una persona a partir del JSON recibido."""
     payload = request.get_json(silent=True)
@@ -170,7 +163,7 @@ def create_personnel():
 
 
 @personnel_api_bp.put("/<int:person_id>")
-@api_roles_required(*_WRITE_ROLES)
+@api_permission_required("personnel_update")
 def update_personnel(person_id: int):
     """Actualiza una persona existente."""
     try:
@@ -198,7 +191,7 @@ def update_personnel(person_id: int):
 
 
 @personnel_api_bp.delete("/<int:person_id>")
-@api_roles_required(*_WRITE_ROLES)
+@api_permission_required("personnel_destroy")
 def delete_personnel(person_id: int):
     """Elimina una persona, o la desactiva si tiene historial."""
     try:
@@ -212,7 +205,7 @@ def delete_personnel(person_id: int):
 
 
 @sector_personnel_api_bp.get("/<int:sector_id>/personnel")
-@api_roles_required(*_READ_ROLES)
+@api_permission_required("personnel_index")
 def list_sector_personnel(sector_id: int):
     """Personal activo de un sector (Jefe: solo su propio sector_id)."""
     page, per_page = _get_pagination_args()

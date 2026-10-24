@@ -8,11 +8,7 @@ from core.constants.personnel_types import (
     PERSONNEL_TYPE_PERSONAL_FIJO,
     PERSONNEL_TYPE_RESIDENTE,
 )
-from core.constants.roles import (
-    ROLE_JEFE_DE_SERVICIO,
-    ROLE_SECTOR_COMEDOR,
-    ROLE_SERVICIO_ALIMENTACION,
-)
+from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.constants.menu_types import MENU_TYPE_GENERAL
 from core.exceptions.personnel import (
     PersonnelForbiddenError,
@@ -63,23 +59,24 @@ class PersonnelService:
 
     @staticmethod
     def actor_can_view(actor: User, person: Personnel) -> bool:
-        """True si el actor tiene permiso para ver a la persona."""
-        role = PersonnelService._role_name(actor)
-        if role in (ROLE_SERVICIO_ALIMENTACION, ROLE_SECTOR_COMEDOR):
+        """Alcance de lectura. El permiso de entrar ya lo resolvió el decorator.
+
+        El jefe ve su sector y los residentes. El resto ve a cualquiera.
+        """
+        if PersonnelService._role_name(actor) != ROLE_JEFE_DE_SERVICIO:
             return True
-        if role == ROLE_JEFE_DE_SERVICIO and actor.sector_id:
-            return person.sector_id == actor.sector_id or PersonnelService.is_resident(person)
-        return False
+        if not actor.sector_id:
+            return False
+        return person.sector_id == actor.sector_id or PersonnelService.is_resident(person)
 
     @staticmethod
     def actor_can_mutate(actor: User, person: Personnel) -> bool:
-        """True si el actor puede modificar o eliminar a la persona."""
-        role = PersonnelService._role_name(actor)
-        if role == ROLE_SERVICIO_ALIMENTACION:
+        """Alcance de escritura. El jefe solo toca Personal fijo de su sector."""
+        if PersonnelService._role_name(actor) != ROLE_JEFE_DE_SERVICIO:
             return True
-        if role == ROLE_JEFE_DE_SERVICIO and actor.sector_id:
-            return not PersonnelService.is_resident(person) and person.sector_id == actor.sector_id
-        return False
+        if not actor.sector_id:
+            return False
+        return not PersonnelService.is_resident(person) and person.sector_id == actor.sector_id
 
     @staticmethod
     def get_for_actor(actor: User, person_id: int) -> Personnel:
@@ -116,8 +113,6 @@ class PersonnelService:
             if not residente:
                 raise PersonnelValidationError({"personnel_type_id": "personnel_type_not_found"})
             sector_or_resident_type = (actor.sector_id, residente.id)
-        elif role not in (ROLE_SERVICIO_ALIMENTACION, ROLE_SECTOR_COMEDOR):
-            raise PersonnelForbiddenError()
 
         return PersonnelRepository.list_paginated(
             dni=dni,
@@ -142,11 +137,9 @@ class PersonnelService:
         sort_by: str = "name",
         sort_dir: str = "asc",
     ) -> tuple[list[Personnel], int]:
-        """Lista el personal activo de un sector, según el rol del actor."""
+        """Lista el personal activo de un sector. El jefe solo el propio."""
         role = PersonnelService._role_name(actor)
         if role == ROLE_JEFE_DE_SERVICIO and actor.sector_id != sector_id:
-            raise PersonnelForbiddenError()
-        elif role not in (ROLE_JEFE_DE_SERVICIO, ROLE_SERVICIO_ALIMENTACION, ROLE_SECTOR_COMEDOR):
             raise PersonnelForbiddenError()
 
         SectorService.get(sector_id)
@@ -171,8 +164,6 @@ class PersonnelService:
             if ptype.name != PERSONNEL_TYPE_PERSONAL_FIJO:
                 raise PersonnelForbiddenError()
             return dto.model_copy(update={"sector_id": actor.sector_id})
-        elif role != ROLE_SERVICIO_ALIMENTACION:
-            raise PersonnelForbiddenError()
         return dto
 
     @staticmethod

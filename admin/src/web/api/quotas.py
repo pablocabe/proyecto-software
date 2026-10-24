@@ -11,11 +11,7 @@ DELETE /api/quotas/<quota_id>
 from flask import Blueprint, g, jsonify, request
 from pydantic import ValidationError
 
-from core.constants.roles import (
-    ROLE_JEFE_DE_SERVICIO,
-    ROLE_SECTOR_COMEDOR,
-    ROLE_SERVICIO_ALIMENTACION,
-)
+from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.exceptions.quota import (
     QuotaForbiddenError,
     QuotaNotFoundError,
@@ -26,21 +22,13 @@ from core.services.system_setting_service import SystemSettingService
 
 from core.validators.quota_validator import QuotaFormDTO
 
-from web.helpers.jwt_auth import api_roles_required, role_name_of
+from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 
 quotas_api_bp = Blueprint(
     "api_quotas",
     __name__,
     url_prefix="/api/quotas",
-)
-
-
-# Roles que pueden consultar cupos
-_QUOTA_READ_ROLES = (
-    ROLE_SERVICIO_ALIMENTACION,
-    ROLE_JEFE_DE_SERVICIO,
-    ROLE_SECTOR_COMEDOR,
 )
 
 
@@ -98,7 +86,7 @@ def _business_validation_error(error: QuotaValidationError):
 
 @quotas_api_bp.get("")
 @quotas_api_bp.get("/")
-@api_roles_required(*_QUOTA_READ_ROLES)
+@api_permission_required("quota_index")
 def list_quotas():
     """Lista cupos con filtros y paginación."""
 
@@ -148,7 +136,7 @@ def list_quotas():
 # --------------------------------------------------
 
 @quotas_api_bp.get("/<int:quota_id>")
-@api_roles_required(*_QUOTA_READ_ROLES)
+@api_permission_required("quota_show")
 def get_quota(quota_id: int):
     """Consulta un cupo por ID."""
 
@@ -189,7 +177,7 @@ def get_quota(quota_id: int):
 
 @quotas_api_bp.post("")
 @quotas_api_bp.post("/")
-@api_roles_required(ROLE_SERVICIO_ALIMENTACION)
+@api_permission_required("quota_new")
 def create_quota():
     """Crea un nuevo cupo."""
 
@@ -232,7 +220,7 @@ def create_quota():
 # --------------------------------------------------
 
 @quotas_api_bp.put("/<int:quota_id>")
-@api_roles_required(ROLE_SERVICIO_ALIMENTACION)
+@api_permission_required("quota_update")
 def update_quota(quota_id: int):
     """Modifica un cupo existente."""
 
@@ -283,7 +271,7 @@ def update_quota(quota_id: int):
 # --------------------------------------------------
 
 @quotas_api_bp.delete("/<int:quota_id>")
-@api_roles_required(ROLE_SERVICIO_ALIMENTACION)
+@api_permission_required("quota_destroy")
 def delete_quota(quota_id: int):
     """Elimina un cupo existente."""
 

@@ -164,19 +164,21 @@ class OrderService:
             return "Autorizado"
 
     @staticmethod
-    def delete_order(order_id: int, sector_id: int) -> None:
+    def delete_order(order_id: int, sector_id: int | None = None) -> None:
         """
         Elimina un pedido si cumple las reglas de negocio:
         - El pedido debe existir (404 si no existe).
-        - El pedido debe pertenecer al sector indicado (403 si es de otro sector).
+        - Si sector_id viene, el pedido debe ser de ese sector (alcance del jefe).
         - El estado debe ser 'Confirmado' (409 si ya fue autorizado o rechazado).
         """
         order = OrderRepository.get_by_id(order_id)
         if not order:
             raise OrderNotFoundError("El pedido no existe.")
-            
-        if order.sector_id != sector_id:
-            raise OrderForbiddenError("No tiene permisos para eliminar un pedido de otro sector.")
+
+        if sector_id is not None and order.sector_id != sector_id:
+            raise OrderForbiddenError(
+                "No tiene permisos para eliminar un pedido de otro sector."
+            )
             
         status = OrderService.get_order_status(order)
         if status != "Confirmado":
@@ -187,17 +189,26 @@ class OrderService:
         OrderRepository.delete(order)
 
     @staticmethod
-    def update_order(order_id: int, sector_id: int, start_date: date, end_date: date, meal_data: dict) -> Order:
+    def update_order(
+        order_id: int,
+        sector_id: int | None,
+        start_date: date,
+        end_date: date,
+        meal_data: dict,
+    ) -> Order:
         """
-        Modifica un pedido si está en estado 'Confirmado' y pertenece al sector.
+        Modifica un pedido si está en estado 'Confirmado'.
+        Si sector_id viene, el pedido tiene que ser de ese sector (alcance del jefe).
         Reemplaza completamente el detalle de viandas de este pedido y recalcula la condición
         Regular/Excepción según el cupo vigente del sector, sin tocar otros pedidos.
         """
         order = OrderRepository.get_by_id(order_id)
         if not order:
             raise OrderNotFoundError("Pedido no encontrado.")
-        if order.sector_id != sector_id:
-            raise OrderForbiddenError("No tiene permisos para modificar pedidos de otro sector.")
+        if sector_id is not None and order.sector_id != sector_id:
+            raise OrderForbiddenError(
+                "No tiene permisos para modificar pedidos de otro sector."
+            )
         status = OrderService.get_order_status(order)
         if status != "Confirmado":
             raise OrderConflictError(

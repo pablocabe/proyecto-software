@@ -152,20 +152,29 @@ def api_auth_required(view: Callable):
 
 
 def role_name_of(user: User) -> str | None:
-    """Nombre del rol del usuario, o None si no tiene rol cargable."""
+    """Nombre del rol del usuario, para acotar un recurso (el sector del jefe).
+
+    No decide si la operación está permitida: eso lo pregunta
+    ``api_permission_required`` contra el catálogo.
+    """
     role = RoleService.get(user.role_id)
     return role.name if role else None
 
 
-def api_roles_required(*allowed_roles: str):
-    """Exige Bearer + que el rol del usuario esté en allowed_roles (403 si no)."""
+def api_permission_required(permission: str):
+    """Exige Bearer y un permiso del catálogo (403 si no está).
+
+    El nombre es el mismo que usa la web (``personnel_index``, ``order_new``).
+    Quién lo tiene sale de la tabla de permisos del rol, releída en cada
+    request. No se escribe una lista de roles en el controlador.
+    """
 
     def decorator(view: Callable):
         @wraps(view)
         @api_auth_required
         def wrapped(*args, **kwargs):
-            role_name = role_name_of(g.api_user)
-            if role_name not in allowed_roles:
+            names = AuthService.permission_names_for(g.api_user)
+            if permission not in names:
                 return (
                     jsonify(
                         {
