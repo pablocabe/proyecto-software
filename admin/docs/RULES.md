@@ -9,10 +9,7 @@ Convenciones para trabajar en grupo en la **Etapa 1** (aplicación privada Flask
 
 ## Merge Request: "Delete source branch"
 
-Al aceptar un MR, GitLab muestra la casilla **Delete source branch when merge request is accepted**. Si queda tildada, borra la rama de origen en el servidor.
-
-- **Tildar** al mergear `feat/…` o `fix/…` hacia `development`, cuando esa rama ya no se va a usar.
-- **Destildar** al mergear `development` hacia `main`, y también si el MR adelanta trabajo pero la rama se sigue usando.
+Al mergear, tildar **Delete source branch** en `feat/…` y `fix/…` hacia `development`. Destildarla al mergear `development` hacia `main`, o si la rama se sigue usando.
 
 ---
 
@@ -107,32 +104,13 @@ UsersController → UserCreateDTO → UserService → UserRepository
                                  SectorService → SectorRepository
 ```
 
-
-
-### Atención con los nombres (teoría)
-
-- Flask llama **view function** a la función asociada a una ruta.
-- En el mapa MVC de la materia, esa función es principalmente el **controlador**.
-- Jinja produce la presentación: eso es la **vista**.
-- **No confundir el nombre de la API del framework con la responsabilidad del código.**
-
-
-
-### Criterio mental (sin sumar capas extra)
-
-No adoptamos Clean Architecture formal. Como chequeo rápido al ubicar una regla de negocio:
-
-> ¿Puedo probar esta regla sin levantar Flask ni la base de datos?
-
-Si la respuesta es sí, la regla está bien separada del framework. Lectura opcional: [Clean Architecture — Santiago Roldán](https://medium.com/@_sroldan/clean-architecture-la-forma-de-crear-c%C3%B3digo-limpio-testable-y-escalable-9af26ccf2028).
-
 Estructura de referencia del proyecto:
 
 ```text
 admin/
 ├── src/
-│   ├── __init__.py
 │   ├── core/                      # Dominio, reglas y persistencia
+│   │   ├── constants/             # Nombres de rol, tipos de menú y personal, autorizaciones
 │   │   ├── exceptions/            # Excepciones de dominio tipadas por módulo
 │   │   ├── models/                # Tablas SQLAlchemy (sin lógica de consulta)
 │   │   ├── validators/            # DTOs Pydantic (capa 1)
@@ -146,30 +124,20 @@ admin/
 │       ├── api/                   # Controladores REST API (JSON + JWT)
 │       ├── controllers/           # Controladores Web (HTML Jinja + Session)
 │       ├── handlers/              # Manejo centralizado de errores (register_error_handlers)
-│       ├── helpers/               # form_errors, http (wants_json), jinja_filters (hora_ar)
+│       ├── helpers/               # auth, form_errors, http (wants_json), jinja_filters, jwt_auth
+│       ├── validators/            # DTOs Pydantic de la capa web (solicitudes)
 │       ├── templates/             # Plantillas Jinja2
-│       └── static/                # CSS, JS, imágenes
+│       ├── config.py              # Configuración por entorno
+│       └── logging_config.py      # Logger de la app
+├── static/                        # CSS, JS, fuentes y Bootstrap vendoreado
 └── pyproject.toml
 ```
 
 - Usar **Application Factory** (`create_app`) y **Blueprints** por módulo (tanto para web como para `/api`).
-- **Manejo de errores en dos capas:** Los servicios lanzan excepciones de dominio (`src/core/exceptions/`). Los controladores gestionan el feedback contextual al usuario (mensajes `flash` y respuestas `422` en modales web; mapeo HTTP específico en API). Como red de contención global, `src/web/handlers/error.py` captura cualquier error no atrapado o HTTP (404, 500) respondiendo según el canal (sobre JSON en `/api/*` garantizando que la API nunca devuelva HTML, y plantilla `error.html` en la web privada). Ver detalle completo en `[EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md)`.
-- **Cruce entre dominios:** Cada servicio habla únicamente con **su** repositorio. Si se requiere acceder a datos o lógica de otro dominio, se inyecta/utiliza el **Servicio** correspondiente, **nunca su repositorio**.
-- Templates heredan de un `layout.html` con `{% extends %}` / `{% block %}`.
-- Decisiones de la cáscara (nav, flashes, bloques): [LAYOUT.md](./LAYOUT.md).
+- Errores, códigos HTTP y el JSON de los modales: [EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md).
+- Cáscara y herencia de templates: [LAYOUT.md](./LAYOUT.md).
 - Enlaces con `url_for('blueprint.endpoint')`, no rutas hardcodeadas al disco.
-
-
-
-### Escape de datos en templates (Jinja)
-
-```html
-<p>{{ observacion }}</p>
-```
-
-- En templates HTML de Flask, Jinja **escapa solo** los valores (`<`, `>`, etc.).
-- **No** usar `|safe` en contenido aportado por usuarios para “arreglar cómo se ve”.
-- El escape **no reemplaza** permisos, CSRF ni otras defensas.
+- No usar `|safe` con datos del usuario. El proyecto no usa token CSRF.
 
 ---
 
@@ -182,7 +150,7 @@ Seguimos **PEP 8** como base. Podemos aplicar docstrings en el código.
 
 | Tema                  | Convención                                                                          |
 | --------------------- | ----------------------------------------------------------------------------------- |
-| Indentación           | **4 espacios** en todos los archivos (Python, HTML, CSS, JS, etc.). Ver nota abajo. |
+| Indentación           | **4 espacios** (`.editorconfig` en la raíz). Instalar la extensión EditorConfig. |
 | Longitud de línea     | Preferir ≤ 88–100 caracteres                                                        |
 | Archivos / módulos    | `snake_case.py`                                                                     |
 | Funciones y variables | `snake_case`                                                                        |
@@ -195,25 +163,6 @@ Seguimos **PEP 8** como base. Podemos aplicar docstrings en el código.
 
 
 
-
-### Indentación: Tab en el teclado
-
-**Se debe utilizar la tecla Tab.**
-
-
-| Forma de trabajar                                          | ¿OK?                                                                             |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Apretás **Tab** y el editor inserta espacios (“soft tabs”) | ✅ Así hay que trabajar                                                           |
-| Apretás Space varias veces                                 | ✅ Válido, pero más incómodo y propenso a errores|
-
-
-La regla del equipo está en el `.editorconfig` de la raíz del repo (`code/`):
-
-- **Todos los archivos:** `indent_style = space` e `indent_size = 4` (Python, HTML, CSS, JS, templates, etc.)
-
-**Obligatorio en Cursor / VS Code:** instalar la extensión **EditorConfig**. Sin esa extensión el archivo no se aplica solo.
-
-No usamos `.vscode/settings.json` para esto: alcanza con EditorConfig y las reglas funcionan aunque alguien abra `admin/` o `code/` como carpeta de trabajo.
 
 ### Nombres en código vs. UI
 
@@ -242,69 +191,27 @@ Permisos (requisito del enunciado): patrón `modulo_accion`, ej. `user_index`, `
 
 ## 5. Mensajes de commit — Conventional Commits
 
-Especificación: [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).
-
-### Formato
-
-```text
-<type obligatorio en ingles>[alcance opcional en ingles]: <descripción obligatoria en español>
-
-[cuerpo opcional en español]
-
-[footer opcional en español]
-```
-
-
-
-### Regla del grupo
-
-
-| Parte                                    | Idioma      | Ejemplo                                |
-| ---------------------------------------- | ----------- | -------------------------------------- |
-| `type` (y `scope/alcance` si hay)        | **inglés**  | `feat`, `fix`, `docs`                  |
-| Descripción, cuerpo y footers narrativos | **español** | `agregar listado paginado de usuarios` |
-
-
-
+[Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): `<type en inglés>(alcance opcional): descripción en español`.
 
 ### Types que usamos
 
 
-| Type       | Cuándo                                                                         |
-| ---------- | ------------------------------------------------------------------------------ |
-| `feat`     | Nueva funcionalidad                                                            |
-| `fix`      | Corrección de bug                                                              |
-| `docs`     | Solo documentación                                                             |
-| `style`    | Formato (sin cambio de lógica)                                                 |
+| Type       | Cuándo                                                                          |
+| ---------- | ------------------------------------------------------------------------------- |
+| `feat`     | Nueva funcionalidad                                                             |
+| `fix`      | Corrección de bug                                                               |
+| `docs`     | Solo documentación                                                              |
+| `style`    | Formato (sin cambio de lógica)                                                  |
 | `refactor` | Cambio interno sin feat/fix. La funcionalidad se mantiene pero se refactorizó. |
-| `test`     | Tests                                                                          |
-| `chore`    | Mantenimiento (deps, config, ignore)                                           |
-| `ci`       | Pipeline / CI                                                                  |
-| `perf`     | Mejoras de rendimiento                                                         |
+| `test`     | Tests                                                                           |
+| `chore`    | Mantenimiento (deps, config, ignore)                                            |
+| `ci`       | Pipeline / CI                                                                   |
+| `perf`     | Mejoras de rendimiento                                                          |
 
-
-Breaking change: `!` después del type/scope, o footer `BREAKING CHANGE: …`.
-
-### Ejemplos correctos
 
 ```text
-feat(users): agregar CRUD de usuarios para el administrador
-
-fix(auth): impedir login de usuarios bloqueados
-
-docs: aclarar convención MVC de view function vs controlador
-
-chore(poetry): agregar dependencia Flask-Session
-```
-
-
-
-### Ejemplos incorrectos
-
-```text
-feat: Add user CRUD          # descripción en inglés
-Added users module           # sin type
-FEAT(users): algo            # type en mayúsculas (evitar)
+feat(users): agregar CRUD de usuarios para el administrador   # bien
+feat: Add user CRUD                                           # mal: descripción en inglés
 ```
 
 ---
@@ -323,19 +230,7 @@ En la práctica de la materia:
 - JSON es una **representación**; el objeto ORM no cruza la red.
 - No pretendemos HATEOAS / hipermedia completa: somos conscientes de que no es “REST al 100 %”.
 
-### Errores HTTP (contrato de la API)
-
-Códigos de `/api/*`. Cada situación tiene su estado y su `error.code`:
-
-- **400** `bad_request` — query mal formada: `estado`, fecha, paginación o falta de filtro. El enunciado pide 400 para el filtro, y no es un cuerpo JSON.
-- **400** `invalid_json` — el cuerpo no se pudo leer como JSON.
-- **422** `validation_error` — el JSON se leyó y no cumple el contrato. Cubre el fallo de Pydantic y la `ValidationError` de dominio: faltan campos, el tipo no cierra o una regla sobre esos datos no se cumple.
-- **401** — falta de autenticación o token inválido/expirado.
-- **403** — autenticado pero sin permisos para la operación.
-- **404** — recurso inexistente.
-- **409** — conflicto con el estado actual (duplicados, estado incompatible, etc.).
-
-Los modales de la app privada también responden **422** cuando falla la validación, con otro sobre: `{"success": false, "errors": ...}`. Ese JSON no es el de la API.
+Códigos HTTP de `/api/*` y el JSON de los modales: [EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md).
 
 ---
 
@@ -352,16 +247,3 @@ Resumen operativo; el glosario completo está en `DOMAIN.md`.
 5. Login de la app privada: obligatorio.
 6. Roles y permisos pueden sembrarse por migración/seed; no hace falta UI de ABM de permisos en esta etapa.
 7. **Usuario** ≠ **Personal** (ver dominio): no mezclar tablas ni conceptos.
-
----
-
-
-
-## 8. Cómo sumar reglas nuevas
-
-Cuando salga algo en una clase de teoría/práctica:
-
-1. Anotar en la sección correcta de este archivo (o en `DOMAIN.md` si es del negocio).
-2. Incluir un ejemplo ✅ / ❌ si evita confusiones.
-3. Avisar al grupo en el canal del equipo.
-
