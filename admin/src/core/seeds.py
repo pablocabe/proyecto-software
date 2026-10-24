@@ -117,6 +117,12 @@ AUTHORIZED_MEAL_PERMISSION_NAMES = (
     "authorized_meal_show",
 )
 
+# Resúmenes que no comparten público con la ruta operativa.
+SUMMARY_PERMISSION_NAMES = (
+    "summary_request_index",
+    "summary_delivery_index",
+)
+
 # Sectores/servicios del enunciado [*2]. Todos, activos, para desarrollo.
 _SEED_SECTOR_NAMES = (
     "Medicos Internos",
@@ -287,6 +293,19 @@ def _ensure_role_permission(role: Role, permission: Permission) -> None:
         _log(f"  + {role.name} <- {permission.name}")
 
 
+def _drop_role_permission(role: Role, permission: Permission) -> None:
+    """Quita un permiso que un seed anterior asignó de más. Idempotente."""
+    link = db.session.scalar(
+        select(RolePermission).filter_by(
+            role_id=role.id,
+            permission_id=permission.id,
+        )
+    )
+    if link is not None:
+        db.session.delete(link)
+        _log(f"  - {role.name} <- {permission.name}")
+
+
 def seed_roles() -> dict[str, Role]:
     """Carga los cuatro roles del enunciado."""
     _log("Roles...")
@@ -353,6 +372,12 @@ def seed_authorized_meal_permissions() -> list[Permission]:
     return [_get_or_create_permission(name) for name in AUTHORIZED_MEAL_PERMISSION_NAMES]
 
 
+def seed_summary_permissions() -> list[Permission]:
+    """Carga los permisos de los resúmenes con público propio."""
+    _log("Permisos de resúmenes...")
+    return [_get_or_create_permission(name) for name in SUMMARY_PERMISSION_NAMES]
+
+
 def seed_admin_permissions(
     roles: dict[str, Role],
     permissions: list[Permission],
@@ -368,10 +393,10 @@ def seed_personnel_role_permissions(
     roles: dict[str, Role],
     permissions: list[Permission],
 ) -> None:
-    """Asigna permisos personnel_* a quien gestiona personal (enunciado §6).
+    """Asigna personnel_* a quien gestiona personal en la app privada.
 
-    Administrador, Jefe de Servicio y Servicio de Alimentación.
-    Sector Comedor no gestiona personal desde la app privada.
+    Administrador, Jefe y Alimentación. Comedor solo recibe personnel_show:
+    consulta por la API y no abre el módulo privado, que mira personnel_index.
     """
     _log("Permisos de personal por rol...")
     role_names = (
@@ -384,32 +409,48 @@ def seed_personnel_role_permissions(
         for permission in permissions:
             _ensure_role_permission(role, permission)
 
+    comedor_role = roles[ROLE_SECTOR_COMEDOR]
+    for permission in permissions:
+        if permission.name == "personnel_show":
+            _ensure_role_permission(comedor_role, permission)
+
 
 def seed_sector_role_permissions(
     roles: dict[str, Role],
     permissions: list[Permission],
 ) -> None:
-    """Asigna permisos de lectura de sectores al Jefe de Servicio."""
+    """Lectura de sectores por la API: sector_show.
+
+    Alimentación y Comedor consultan el listado. El Jefe no: su sector
+    sale de /api/auth/me. sector_index queda en el Administrador, que es
+    quien ve el módulo privado.
+    """
     _log("Permisos de sectores por rol...")
     jefe_role = roles[ROLE_JEFE_DE_SERVICIO]
+    alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
+    comedor_role = roles[ROLE_SECTOR_COMEDOR]
     for permission in permissions:
         if permission.name in ("sector_index", "sector_show"):
-            _ensure_role_permission(jefe_role, permission)
+            _drop_role_permission(jefe_role, permission)
+        if permission.name == "sector_show":
+            _ensure_role_permission(alimentacion_role, permission)
+            _ensure_role_permission(comedor_role, permission)
+
 
 def seed_order_role_permissions(
     roles: dict[str, Role],
     permissions: list[Permission],
 ) -> None:
-    """Asigna permisos de pedidos al Jefe de Servicio y Servicio de Alimentación."""
+    """Los pedidos de la API son del Jefe. Alimentación los ve por autorizaciones."""
     _log("Permisos de pedidos por rol...")
     jefe_role = roles[ROLE_JEFE_DE_SERVICIO]
     alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
-    
+
     for permission in permissions:
         if permission.name in ("order_index", "order_show", "order_new", "order_update", "order_destroy"):
             _ensure_role_permission(jefe_role, permission)
         if permission.name in ("order_index", "order_show", "order_update"):
-            _ensure_role_permission(alimentacion_role, permission)
+            _drop_role_permission(alimentacion_role, permission)
 
 
 def seed_authorization_role_permissions(
@@ -479,6 +520,22 @@ def seed_delivery_role_permissions(
         if permission.name in ("delivery_index", "delivery_show"):
             _ensure_role_permission(alimentacion_role, permission)
         _ensure_role_permission(comedor_role, permission)
+
+
+def seed_summary_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Pedidos: Jefe y Alimentación. Entregas: solo Alimentación."""
+    _log("Permisos de resúmenes por rol...")
+    jefe_role = roles[ROLE_JEFE_DE_SERVICIO]
+    alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
+    for permission in permissions:
+        if permission.name == "summary_request_index":
+            _ensure_role_permission(jefe_role, permission)
+            _ensure_role_permission(alimentacion_role, permission)
+        if permission.name == "summary_delivery_index":
+            _ensure_role_permission(alimentacion_role, permission)
 
 
 def seed_authorized_meal_role_permissions(
@@ -898,6 +955,7 @@ def run(
     catalog_permissions = seed_catalog_permissions()
     delivery_permissions = seed_delivery_permissions()
     authorized_meal_permissions = seed_authorized_meal_permissions()
+    summary_permissions = seed_summary_permissions()
 
     seed_admin_permissions(
         roles,
@@ -910,7 +968,8 @@ def run(
         + authorization_permissions
         + catalog_permissions
         + delivery_permissions
-        + authorized_meal_permissions,
+        + authorized_meal_permissions
+        + summary_permissions,
     )
 
     seed_personnel_role_permissions(roles, personnel_permissions)
@@ -921,6 +980,7 @@ def run(
     seed_catalog_role_permissions(roles, catalog_permissions)
     seed_delivery_role_permissions(roles, delivery_permissions)
     seed_authorized_meal_role_permissions(roles, authorized_meal_permissions)
+    seed_summary_role_permissions(roles, summary_permissions)
     seed_sectors()
     seed_personnel_types()
     seed_menu_types()
