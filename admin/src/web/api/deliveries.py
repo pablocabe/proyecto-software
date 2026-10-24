@@ -104,8 +104,6 @@ def get_delivery(delivery_id: int):
         return jsonify(detail), 200
     except DeliveryNotFoundError as e:
         return _api_error("not_found", str(e), 404)
-    except Exception as e:
-        return _api_error("internal_error", f"Error interno: {str(e)}", 500)
 
 
 @deliveries_api_bp.route("", methods=["POST"])
@@ -141,6 +139,4 @@ def create_delivery():
         return _api_error("conflict", str(e), 409)
     except DeliveryForbiddenError as e:
         return _api_error("forbidden", str(e), 403)
-    except Exception as e:
-        return _api_error("internal_error", f"Error interno: {str(e)}", 500)
 

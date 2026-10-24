@@ -180,8 +180,6 @@ def create_request():
         return _api_error("validation_error", str(e), 422, e.errors if isinstance(e.errors, dict) else {"general": str(e)})
     except (ValueError, KeyError) as e:
         return _api_error("validation_error", str(e), 422)
-    except Exception as e:
-        return _api_error("internal_error", f"Error interno: {str(e)}", 500)
 
 
 @request_api_bp.route('/<int:request_id>', methods=['GET'])
@@ -191,16 +189,13 @@ def get_request(request_id):
     sector_id, error = _jefe_sector_id()
     if error is not None:
         return error
-    try:
-        order = OrderService.get_with_full_details(request_id)
-        if not order:
-            return _api_error("not_found", "Pedido no encontrado.", 404)
-        if sector_id is not None and order.sector_id != sector_id:
-            return _api_error("forbidden", "No tiene permisos para ver pedidos de otro sector.", 403)
+    order = OrderService.get_with_full_details(request_id)
+    if not order:
+        return _api_error("not_found", "Pedido no encontrado.", 404)
+    if sector_id is not None and order.sector_id != sector_id:
+        return _api_error("forbidden", "No tiene permisos para ver pedidos de otro sector.", 403)
 
-        return jsonify(OrderService.serialize_order_detail(order)), 200
-    except Exception as e:
-        return _api_error("internal_error", str(e), 500)
+    return jsonify(OrderService.serialize_order_detail(order)), 200
 
 
 @request_api_bp.route('/<int:request_id>', methods=['PUT'])
@@ -245,8 +240,6 @@ def update_request(request_id):
         return _api_error("validation_error", str(e), 422, e.errors if isinstance(e.errors, dict) else {"general": str(e)})
     except (ValueError, KeyError) as e:
         return _api_error("validation_error", str(e), 422)
-    except Exception as e:
-        return _api_error("internal_error", str(e), 500)
 
 
 @request_api_bp.route('/<int:request_id>', methods=['DELETE'])
@@ -265,8 +258,6 @@ def delete_request(request_id):
         return _api_error("forbidden", str(e), 403)
     except OrderConflictError as e:
         return _api_error("conflict", str(e), 409)
-    except Exception as e:
-        return _api_error("internal_error", str(e), 500)
 
 
 @request_api_bp.route('/availability', methods=['GET'])

@@ -91,8 +91,6 @@ def get_authorization_detail(request_id: int):
         return jsonify(detail), 200
     except AuthorizationNotFoundError as e:
         return _api_error("not_found", str(e), 404)
-    except Exception as e:
-        return _api_error("internal_error", f"Error interno: {str(e)}", 500)
 
 
 @authorizations_api_bp.route("/authorizations/<int:request_id>", methods=["PUT"])
@@ -129,8 +127,6 @@ def authorize_order(request_id: int):
         return _api_error("validation_error", str(e), 422, fields=e.errors if isinstance(e.errors, dict) else None)
     except AuthorizationForbiddenError as e:
         return _api_error("forbidden", str(e), 403)
-    except Exception as e:
-        return _api_error("internal_error", f"Error interno: {str(e)}", 500)
 
 
 @authorizations_api_bp.route("/authorizations/<int:request_id>/reject", methods=["POST"])
@@ -167,8 +163,6 @@ def reject_order(request_id: int):
         return _api_error("conflict", str(e), 409)
     except AuthorizationForbiddenError as e:
         return _api_error("forbidden", str(e), 403)
-    except Exception as e:
-        return _api_error("internal_error", f"Error interno: {str(e)}", 500)
 
 
 @authorizations_api_bp.route("/authorized-meals", methods=["GET"])
@@ -232,6 +226,4 @@ def get_authorized_meals_for_person(person_id: int):
         }), 200
     except AuthorizationNotFoundError as e:
         return _api_error("not_found", str(e), 404)
-    except Exception as e:
-        return _api_error("internal_error", f"Error interno: {str(e)}", 500)
 
