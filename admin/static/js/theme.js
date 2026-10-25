@@ -5,30 +5,30 @@
  */
 
 (function () {
-    const storageKey = "admin-theme";
-    const root = document.documentElement;
+  const storageKey = 'admin-theme';
+  const root = document.documentElement;
 
-    function applyTheme(theme) {
-        const next = theme === "dark" ? "dark" : "light";
-        root.setAttribute("data-theme", next);
-        root.setAttribute("data-bs-theme", next);
-        try {
-            localStorage.setItem(storageKey, next);
-        } catch (error) {
-            // localStorage puede fallar en modo privado; el tema de la sesión igual aplica.
-        }
+  function applyTheme(theme) {
+    const next = theme === 'dark' ? 'dark' : 'light';
+    root.setAttribute('data-theme', next);
+    root.setAttribute('data-bs-theme', next);
+    try {
+      localStorage.setItem(storageKey, next);
+    } catch (error) {
+      // localStorage puede fallar en modo privado; el tema de la sesión igual aplica.
     }
+  }
 
-    function currentTheme() {
-        return root.getAttribute("data-theme") === "dark" ? "dark" : "light";
-    }
+  function currentTheme() {
+    return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  }
 
-    const toggle = document.getElementById("theme-toggle");
-    if (!toggle) {
-        return;
-    }
+  const toggle = document.getElementById('theme-toggle');
+  if (!toggle) {
+    return;
+  }
 
-    toggle.addEventListener("click", function () {
-        applyTheme(currentTheme() === "dark" ? "light" : "dark");
-    });
+  toggle.addEventListener('click', function () {
+    applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+  });
 })();
