@@ -31,8 +31,9 @@ Versiones del **servidor de la cátedra** (entrega se evalúa ahí). Desarrollar
 | flask-sqlalchemy-lite       | versión **fijada** en Poetry                          | Acceso a BD. SQLAlchemy entra por esta librería, no como dependencia directa |
 | Flask-Session               | versión **fijada** en Poetry                          | Sesiones en servidor                                                       |
 | Hash de contraseñas         | bcrypt                                                | Versión fijada en Poetry                                                   |
-| Frontend Etapa 2            | Vue.js **3** + `package.json` con versiones definidas | Fuera de alcance de Etapa 1                                                |
-| CSS                         | **Bootstrap 5.3.8** (vendor local)                    | Un solo framework como recomendó el profe. Ver [LAYOUT.md](./LAYOUT.md). |
+| Frontend Etapa 2            | Vue.js **3** + `package.json` con versiones definidas | Fuera de alcance de Etapa 1.                                               |
+| Node.js                     | **^24.12.0**                                          | Línea 24, desde 24.12.0. Va en `portal/package.json`, `.nvmrc` y `.npmrc`. |
+| CSS                         | **Bootstrap 5.3.8** (vendor local)                    | Un solo framework como recomendó el profe. Ver [LAYOUT.md](./LAYOUT.md).   |
 
 
 Reglas de dependencias:
@@ -143,14 +144,16 @@ admin/
 
 
 
-## 3. Estilo de código Python
+## 3. Estilo de código
+
+### Python
 
 Seguimos **PEP 8** como base. Podemos aplicar docstrings en el código.
 
 
 | Tema                  | Convención                                                                          |
 | --------------------- | ----------------------------------------------------------------------------------- |
-| Indentación           | **4 espacios** (`.editorconfig` en la raíz). Instalar la extensión EditorConfig. |
+| Indentación           | **4 espacios** (`.editorconfig` en la raíz). Instalar la extensión EditorConfig.    |
 | Longitud de línea     | Preferir ≤ 88–100 caracteres                                                        |
 | Archivos / módulos    | `snake_case.py`                                                                     |
 | Funciones y variables | `snake_case`                                                                        |
@@ -172,6 +175,39 @@ Seguimos **PEP 8** como base. Podemos aplicar docstrings en el código.
 - **Comentarios y docstrings:** español, breves, solo cuando aportan contexto.
 
 Permisos (requisito del enunciado): patrón `modulo_accion`, ej. `user_index`, `user_new`, `user_update`.
+
+### JavaScript
+
+Guía de estilo: [Google JavaScript Style Guide](https://google.github.io/styleguide/jsguide.html) (la clase 7 exige elegir un estilo). Vale para `admin/static/js/` y para el frontend Vue 3 de la etapa 2.
+
+| Tema | Convención |
+| --- | --- |
+| Indentación | 2 espacios |
+| Punto y coma | siempre |
+| Strings | comillas simples. Si el texto lleva una variable, template literal |
+| Variables | `const`. `let` solo si el valor cambia. Prohibido `var` |
+| Igualdad | `===` y `!==` |
+| Funciones | flecha en callbacks y funciones cortas |
+| Componentes Vue | Composition API, con `<script setup>`. Una sola forma en todo `portal/`. |
+
+En Cursor o VS Code hace falta la extensión [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar). Sin ella el editor no entiende los archivos `.vue`.
+
+En el navegador, la clase 9 pide [Vue DevTools](https://devtools.vuejs.org/): [Chrome, Edge o Brave](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd) y [Firefox](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/). En las herramientas del navegador, activar el formateador de objetos propio.
+
+`.editorconfig` aplica 2 espacios a `*.js`, `*.mjs`, `*.cjs` y `*.vue`. Python y el resto del repositorio siguen en 4 espacios. Las comillas las aplica Prettier.
+
+ESLint y Prettier viven en `portal/`, no en `admin/`.
+
+Desde `portal/`, cada vez que se cambia `src/` y antes de commitear:
+
+```bash
+npx prettier --write src/
+npx eslint src/
+```
+
+Prettier reescribe `src/`: espacios, comillas y punto y coma, según `portal/.prettierrc.json` (estilo Google). ESLint revisa errores y malas prácticas (`var`, `==`, variables sin usar) y no formatea. Ninguno de los dos mira `admin/static/js/`.
+
+Node del frontend: `^24.12.0`, fijado en `portal/package.json`.
 
 ---
 
@@ -202,7 +238,7 @@ Permisos (requisito del enunciado): patrón `modulo_accion`, ej. `user_index`, `
 | `fix`      | Corrección de bug                                                               |
 | `docs`     | Solo documentación                                                              |
 | `style`    | Formato (sin cambio de lógica)                                                  |
-| `refactor` | Cambio interno sin feat/fix. La funcionalidad se mantiene pero se refactorizó. |
+| `refactor` | Cambio interno sin feat/fix. La funcionalidad se mantiene pero se refactorizó.  |
 | `test`     | Tests                                                                           |
 | `chore`    | Mantenimiento (deps, config, ignore)                                            |
 | `ci`       | Pipeline / CI                                                                   |
