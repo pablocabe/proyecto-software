@@ -251,7 +251,7 @@ def delete_request(request_id):
         return error
     try:
         OrderService.delete_order(request_id, sector_id)
-        return jsonify({}), 200
+        return "", 204
     except OrderNotFoundError as e:
         return _api_error("not_found", str(e), 404)
     except OrderForbiddenError as e:

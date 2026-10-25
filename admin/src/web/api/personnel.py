@@ -197,9 +197,8 @@ def update_personnel(person_id: int):
 def delete_personnel(person_id: int):
     """Elimina una persona, o la desactiva si tiene historial."""
     try:
-        action = PersonnelService.destroy_for_actor(g.api_user, person_id)
-        msg = "Persona eliminada." if action == "deleted" else "Persona desactivada porque tiene historial asociado."
-        return jsonify({"message": msg, "action": action}), 200
+        PersonnelService.destroy_for_actor(g.api_user, person_id)
+        return "", 204
     except PersonnelNotFoundError:
         return _error("not_found", "La persona no existe.", 404)
     except PersonnelForbiddenError:
