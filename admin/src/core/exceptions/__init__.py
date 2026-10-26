@@ -22,6 +22,7 @@ from core.exceptions.delivery import (
 )
 from core.exceptions.order import (
     OrderConflictError,
+    OrderCutoffError,
     OrderForbiddenError,
     OrderNotFoundError,
     OrderValidationError,
@@ -59,6 +60,7 @@ __all__ = [
     "OrderNotFoundError",
     "OrderConflictError",
     "OrderForbiddenError",
+    "OrderCutoffError",
     "PersonnelValidationError",
     "PersonnelNotFoundError",
     "PersonnelForbiddenError",

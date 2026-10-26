@@ -6,6 +6,7 @@ from flask import Blueprint, g, jsonify, request, url_for
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.exceptions.order import (
     OrderConflictError,
+    OrderCutoffError,
     OrderForbiddenError,
     OrderNotFoundError,
     OrderValidationError,
@@ -24,6 +25,16 @@ def _api_error(code: str, message: str, status: int, fields: dict | None = None)
     if fields:
         payload["error"]["fields"] = fields
     return jsonify(payload), status
+
+
+def _cutoff_error(dates: list[date]):
+    """400 con las fechas cuyo corte ya pasó. No se guarda ningún día del lote."""
+    return _api_error(
+        "bad_request",
+        "Hay fechas cuyo horario de corte ya pasó.",
+        400,
+        {"dates": [day.isoformat() for day in dates]},
+    )
 
 
 def _jefe_sector_id():
@@ -170,6 +181,8 @@ def create_request():
             "status": OrderService.get_order_status(order)
         }), 201, {"Location": url_for("request_api.get_request", request_id=order.id)}
 
+    except OrderCutoffError as e:
+        return _cutoff_error(e.dates)
     except OrderConflictError as e:
         return _api_error("conflict", str(e), 409)
     except OrderForbiddenError as e:
@@ -230,6 +243,8 @@ def update_request(request_id):
             "id": order.id,
             "status": OrderService.get_order_status(order)
         }), 200
+    except OrderCutoffError as e:
+        return _cutoff_error(e.dates)
     except OrderNotFoundError as e:
         return _api_error("not_found", str(e), 404)
     except OrderForbiddenError as e:
@@ -252,6 +267,8 @@ def delete_request(request_id):
     try:
         OrderService.delete_order(request_id, sector_id)
         return "", 204
+    except OrderCutoffError as e:
+        return _cutoff_error(e.dates)
     except OrderNotFoundError as e:
         return _api_error("not_found", str(e), 404)
     except OrderForbiddenError as e:

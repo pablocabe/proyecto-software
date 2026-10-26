@@ -1,6 +1,8 @@
 """Excepciones del módulo de pedidos (Orders)."""
 
-from core.exceptions.base import ConflictError, ForbiddenError, NotFoundError, ValidationError
+from datetime import date
+
+from core.exceptions.base import AppException, ConflictError, ForbiddenError, NotFoundError, ValidationError
 
 
 class OrderValidationError(ValidationError):
@@ -28,6 +30,18 @@ class OrderForbiddenError(ForbiddenError):
     """El usuario no posee permisos para esta operación sobre el pedido (HTTP 403)."""
 
     def __init__(self, message: str = "No posee permisos para operar sobre este pedido.") -> None:
+        super().__init__(message)
+
+
+class OrderCutoffError(AppException):
+    """Alguna fecha ya superó el horario de corte (HTTP 400). No se guarda ningún día."""
+
+    def __init__(
+        self,
+        dates: list[date],
+        message: str = "Hay fechas cuyo horario de corte ya pasó.",
+    ) -> None:
+        self.dates = dates
         super().__init__(message)
 
 

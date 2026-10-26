@@ -1,10 +1,12 @@
 """Servicio de lógica de negocio de pedidos."""
 
-from datetime import date
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from core.database import db
 from core.exceptions.order import (
     OrderConflictError,
+    OrderCutoffError,
     OrderForbiddenError,
     OrderNotFoundError,
     OrderValidationError,
@@ -16,14 +18,54 @@ from core.services.user_service import UserService
 from core.services.sector_service import SectorService
 from core.services.role_service import RoleService
 from core.services.request_detail_service import RequestDetailService
+from core.services.system_setting_service import SystemSettingService
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
+from core.utils.dates import generate_date_range
 from core.validators.order_validator import OrderCreateDTO
+
+# Misma zona que hora_ar usa para mostrar created_at. Acá es la hora de pared del corte.
+ZONA_AR = ZoneInfo("America/Argentina/Buenos_Aires")
 
 
 class OrderService:
     """
     Servicio encargado de la lógica de negocio y orquestación de Pedidos (Orders).
     """
+
+    @staticmethod
+    def closed_dates(dates: list[date], *, cutoff: time | None = None) -> list[date]:
+        """Fechas que ya superaron el horario de corte.
+
+        El corte de Ajustes es la hora límite del día anterior. Con corte a
+        las 18:00, el pedido del jueves sigue abierto el miércoles a las
+        18:00 en punto y cierra en el instante siguiente. Se compara contra
+        el reloj en hora de Argentina.
+        """
+        if not dates:
+            return []
+        limit = cutoff if cutoff is not None else SystemSettingService.get().order_cutoff
+        moment = datetime.now(ZONA_AR)
+        closed: list[date] = []
+        for day in sorted(set(dates)):
+            deadline = datetime.combine(day - timedelta(days=1), limit, tzinfo=ZONA_AR)
+            if moment > deadline:
+                closed.append(day)
+        return closed
+
+    @staticmethod
+    def _reject_if_closed(dates: list[date]) -> None:
+        """No guarda ningún día si alguna fecha de la lista ya superó el corte."""
+        closed = OrderService.closed_dates(dates)
+        if closed:
+            raise OrderCutoffError(closed)
+
+    @staticmethod
+    def dates_of(order: Order) -> list[date]:
+        """Días del pedido. Si no tiene viandas, queda la fecha de carga."""
+        days = {detail.meal_date for detail in order.requests}
+        if not days:
+            days.add(order.load_date)
+        return sorted(days)
 
     @staticmethod
     def user_has_orders(user_id: int) -> bool:
@@ -63,8 +105,11 @@ class OrderService:
         Servicio orquestador atómico: crea el Pedido y todas sus viandas asociadas.
         Garantiza consistencia transaccional: confirma con commit si todo tiene éxito,
         o revierte con rollback si ocurre algún error en cualquiera de los pasos.
+        Si alguna fecha del rango ya superó el corte, no se registra ningún día.
         """
         try:
+            OrderService._reject_if_closed(generate_date_range(start_date, end_date))
+
             # Paso 1: Validar que no exista ya un pedido para el sector en las fechas indicadas
             if OrderRepository.exists_for_sector_in_range(order_dto.sector_id, start_date, end_date):
                 raise OrderConflictError("Ya existe un pedido cargado para este sector en la fecha indicada.")
@@ -169,6 +214,7 @@ class OrderService:
         Elimina un pedido si cumple las reglas de negocio:
         - El pedido debe existir (404 si no existe).
         - Si sector_id viene, el pedido debe ser de ese sector (alcance del jefe).
+        - Si alguna fecha del pedido ya superó el corte, no se elimina.
         - El estado debe ser 'Confirmado' (409 si ya fue autorizado o rechazado).
         """
         order = OrderRepository.get_by_id(order_id)
@@ -179,7 +225,9 @@ class OrderService:
             raise OrderForbiddenError(
                 "No tiene permisos para eliminar un pedido de otro sector."
             )
-            
+
+        OrderService._reject_if_closed(OrderService.dates_of(order))
+
         status = OrderService.get_order_status(order)
         if status != "Confirmado":
             raise OrderConflictError(
@@ -199,7 +247,8 @@ class OrderService:
         """
         Modifica un pedido si está en estado 'Confirmado'.
         Si sector_id viene, el pedido tiene que ser de ese sector (alcance del jefe).
-        Reemplaza completamente el detalle de viandas de este pedido y recalcula la condición
+        Si alguna fecha del pedido o del rango nuevo ya superó el corte, no se
+        modifica ninguna. Reemplaza el detalle de viandas y recalcula la condición
         Regular/Excepción según el cupo vigente del sector, sin tocar otros pedidos.
         """
         order = OrderRepository.get_by_id(order_id)
@@ -209,6 +258,9 @@ class OrderService:
             raise OrderForbiddenError(
                 "No tiene permisos para modificar pedidos de otro sector."
             )
+        OrderService._reject_if_closed(
+            OrderService.dates_of(order) + generate_date_range(start_date, end_date)
+        )
         status = OrderService.get_order_status(order)
         if status != "Confirmado":
             raise OrderConflictError(
