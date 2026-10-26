@@ -94,9 +94,10 @@ def create_app(env="development", static_folder="../../static"):
         # El perfil es una pantalla autenticada y sí queda bloqueada.
         if endpoint in ("auth.login", "auth.logout"):
             return None
-        # Login de API sigue disponible para que un admin pueda autenticarse
-        # por otros canales; el resto de /api responde JSON 503.
-        if endpoint == "api_auth.login":
+        # El login de la API sigue abierto. GET /api/configuration tampoco
+        # pide token y no entra al 503: el portal lee ahí el mensaje de
+        # mantenimiento antes de iniciar sesión. El resto de /api responde 503.
+        if endpoint in ("api_auth.login", "api_catalog.get_configuration"):
             return None
         if not SystemSettingService.is_maintenance():
             return None

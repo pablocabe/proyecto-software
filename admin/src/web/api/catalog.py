@@ -14,7 +14,7 @@ from core.services.system_setting_service import (
     SettingNotFoundError,
     SystemSettingService,
 )
-from web.helpers.jwt_auth import api_auth_required, api_permission_required
+from web.helpers.jwt_auth import api_permission_required
 
 catalog_api_bp = Blueprint("api_catalog", __name__, url_prefix="/api")
 
@@ -51,9 +51,8 @@ def list_meal_types():
 
 
 @catalog_api_bp.get("/configuration")
-@api_auth_required
 def get_configuration():
-    """Parámetros generales útiles para las interfaces operativas."""
+    """Parámetros para el portal. No pide token: el mantenimiento se muestra antes del login."""
     try:
         settings = SystemSettingService.get()
     except SettingNotFoundError:
@@ -69,13 +68,4 @@ def get_configuration():
             404,
         )
 
-    return (
-        jsonify(
-            {
-                "items_per_page": settings.items_per_page,
-                "is_maintenance": settings.is_maintenance,
-                "maintenance_message": settings.maintenance_message or "",
-            }
-        ),
-        200,
-    )
+    return jsonify(SystemSettingService.configuration_payload(settings)), 200
