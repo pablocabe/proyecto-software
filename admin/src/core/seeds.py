@@ -12,6 +12,7 @@ import os
 
 from sqlalchemy import select
 
+from core.constants.meal_hours import DEFAULT_ORDER_CUTOFF, MEAL_WINDOW_DEFAULTS
 from core.constants.menu_types import MENU_TYPE_NAMES
 from core.constants.personnel_types import PERSONNEL_TYPE_NAMES
 from core.constants.roles import (
@@ -603,17 +604,28 @@ def seed_system_settings() -> SystemSetting:
         _log("  = ya existe: system_settings id=1")
         return existing
 
+    hours = {window.key: window for window in MEAL_WINDOW_DEFAULTS}
     settings = SystemSetting(
         id=1,
         items_per_page=_DEFAULT_ITEMS_PER_PAGE,
         is_maintenance=False,
         maintenance_message=_DEFAULT_MAINTENANCE_MESSAGE,
+        breakfast_start=hours["breakfast"].start,
+        breakfast_end=hours["breakfast"].end,
+        lunch_start=hours["lunch"].start,
+        lunch_end=hours["lunch"].end,
+        snack_start=hours["snack"].start,
+        snack_end=hours["snack"].end,
+        dinner_start=hours["dinner"].start,
+        dinner_end=hours["dinner"].end,
+        order_cutoff=DEFAULT_ORDER_CUTOFF,
     )
     db.session.add(settings)
     db.session.flush()
     _log(
         f"  + items_per_page={_DEFAULT_ITEMS_PER_PAGE}, "
-        "is_maintenance=False"
+        f"is_maintenance=False, horarios de comida y corte "
+        f"{DEFAULT_ORDER_CUTOFF.strftime('%H:%M')}"
     )
     return settings
 

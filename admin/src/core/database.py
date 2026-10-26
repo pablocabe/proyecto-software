@@ -37,8 +37,9 @@ def create_tables():
     from core.models import Delivery       # pyright: ignore[reportUnusedImport]
     BaseModel.metadata.create_all(db.engine)
     _ensure_user_token_version()
+    _ensure_system_setting_hours()
 
-
+# Más adelante lo borramos cuando todos corramos la app
 def _ensure_user_token_version() -> None:
     """Agrega users.token_version si la tabla ya existía sin esa columna.
 
@@ -60,6 +61,38 @@ def _ensure_user_token_version() -> None:
                 "ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0"
             )
         )
+
+# Este también más adelante lo borramos
+def _ensure_system_setting_hours() -> None:
+    """Agrega horarios de comida y corte si la tabla ya existía sin esas columnas.
+
+    create_all no altera tablas viejas. Sin estas columnas Ajustes no puede
+    guardar el inicio y el fin de cada comida ni la hora límite del día anterior.
+    """
+    from sqlalchemy import inspect, text
+
+    from core.constants.meal_hours import DEFAULT_ORDER_CUTOFF, MEAL_WINDOW_DEFAULTS
+
+    inspector = inspect(db.engine)
+    if "system_settings" not in inspector.get_table_names():
+        return
+    existing = {column["name"] for column in inspector.get_columns("system_settings")}
+    pending: list[tuple[str, str]] = []
+    for window in MEAL_WINDOW_DEFAULTS:
+        pending.append((f"{window.key}_start", window.start.strftime("%H:%M:%S")))
+        pending.append((f"{window.key}_end", window.end.strftime("%H:%M:%S")))
+    pending.append(("order_cutoff", DEFAULT_ORDER_CUTOFF.strftime("%H:%M:%S")))
+    missing = [(name, clock) for name, clock in pending if name not in existing]
+    if not missing:
+        return
+    with db.engine.begin() as connection:
+        for name, clock in missing:
+            connection.execute(
+                text(
+                    f"ALTER TABLE system_settings "
+                    f"ADD COLUMN {name} TIME NOT NULL DEFAULT '{clock}'"
+                )
+            )
 
 # Utilizar solo cuando se quiere resetear la base de datos
 def reset_db():
