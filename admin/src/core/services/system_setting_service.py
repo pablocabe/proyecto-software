@@ -1,8 +1,11 @@
 """Servicio de configuración del sistema."""
 
+from core.constants.meal_hours import MEAL_WINDOW_DEFAULTS
 from core.exceptions.system_setting import SettingNotFoundError
 from core.models.system_setting import SystemSetting
 from core.repositories.system_setting_repository import SystemSettingRepository
+from core.services.meal_type_service import MealTypeService
+from core.utils.dates import format_clock
 from core.validators.system_setting_validator import SystemSettingUpdateDTO
 
 _DEFAULT_ITEMS_PER_PAGE = 25
@@ -50,4 +53,39 @@ class SystemSettingService:
             items_per_page=dto.items_per_page,
             is_maintenance=dto.is_maintenance,
             maintenance_message=dto.maintenance_message,
+            breakfast_start=dto.breakfast_start,
+            breakfast_end=dto.breakfast_end,
+            lunch_start=dto.lunch_start,
+            lunch_end=dto.lunch_end,
+            snack_start=dto.snack_start,
+            snack_end=dto.snack_end,
+            dinner_start=dto.dinner_start,
+            dinner_end=dto.dinner_end,
+            order_cutoff=dto.order_cutoff,
         )
+
+    @staticmethod
+    def configuration_payload(settings: SystemSetting) -> dict:
+        """Salida de GET /api/configuration, con horarios en HH:MM.
+
+        El nombre sale del catálogo de comidas. Si falta una fila, queda el
+        nombre del default para no ocultar el horario.
+        """
+        names = {meal.id: meal.type for meal in MealTypeService.list_all()}
+        meal_hours = []
+        for window in MEAL_WINDOW_DEFAULTS:
+            meal_hours.append(
+                {
+                    "id": window.meal_type_id,
+                    "name": names.get(window.meal_type_id, window.name),
+                    "start": format_clock(getattr(settings, f"{window.key}_start")),
+                    "end": format_clock(getattr(settings, f"{window.key}_end")),
+                }
+            )
+        return {
+            "items_per_page": settings.items_per_page,
+            "is_maintenance": settings.is_maintenance,
+            "maintenance_message": settings.maintenance_message or "",
+            "order_cutoff": format_clock(settings.order_cutoff),
+            "meal_hours": meal_hours,
+        }

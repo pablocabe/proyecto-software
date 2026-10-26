@@ -1,6 +1,6 @@
 """Utilidades para parseo y formateo de fechas."""
 
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, time, timedelta
 
 
 def parse_api_date(date_string: str) -> date:
@@ -18,6 +18,11 @@ def parse_optional_date(date_string: str | None, default: date | None = None) ->
     if not date_string or not str(date_string).strip():
         return default
     return datetime.strptime(str(date_string).strip(), "%Y-%m-%d").date()
+
+
+def format_clock(value: time) -> str:
+    """Hora de reloj en HH:MM, sin segundos. La usan Ajustes y la API."""
+    return value.strftime("%H:%M")
 
 
 def format_api_date(date_obj: date | None) -> str | None:
