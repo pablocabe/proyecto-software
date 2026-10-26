@@ -11,20 +11,36 @@ from core.services.system_setting_service import (
     SettingNotFoundError,
     SystemSettingService,
 )
+from core.utils.dates import format_clock
 from core.validators.system_setting_validator import SystemSettingUpdateDTO
 
 from ..helpers.auth import has_permission, permission_required
 from ..helpers.form_errors import mensajes_en_espanol
 
+_CLOCK_FIELDS = (
+    "breakfast_start",
+    "breakfast_end",
+    "lunch_start",
+    "lunch_end",
+    "snack_start",
+    "snack_end",
+    "dinner_start",
+    "dinner_end",
+    "order_cutoff",
+)
+
 settings_bp = Blueprint("settings", __name__, url_prefix="/settings")
 
 
 def _settings_to_form(settings) -> dict:
-    return {
+    form = {
         "items_per_page": str(settings.items_per_page),
         "is_maintenance": "1" if settings.is_maintenance else "0",
         "maintenance_message": settings.maintenance_message or "",
     }
+    for field in _CLOCK_FIELDS:
+        form[field] = format_clock(getattr(settings, field))
+    return form
 
 
 def _form_context(form=None, errores=None):
@@ -59,6 +75,8 @@ def edit():
         "is_maintenance": request.form.get("is_maintenance", "0"),
         "maintenance_message": request.form.get("maintenance_message", ""),
     }
+    for field in _CLOCK_FIELDS:
+        form_data[field] = request.form.get(field, "")
 
     try:
         data = SystemSettingUpdateDTO(**form_data)
