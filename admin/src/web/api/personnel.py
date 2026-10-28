@@ -25,7 +25,6 @@ from core.services.sector_service import SectorNotFoundError
 from core.services.system_setting_service import SystemSettingService
 from core.validators.personnel_validator import PersonnelFormDTO
 from web.helpers.jwt_auth import api_permission_required
-from core.utils.dates import parse_optional_date
 
 personnel_api_bp = Blueprint("api_personnel", __name__, url_prefix="/api/personnel")
 sector_personnel_api_bp = Blueprint("api_sector_personnel", __name__, url_prefix="/api/sectors")
@@ -210,9 +209,6 @@ def delete_personnel(person_id: int):
 def list_sector_personnel(sector_id: int):
     """Personal activo de un sector (Jefe: solo su propio sector_id)."""
     page, per_page = _get_pagination_args()
-    fecha_raw = request.args.get("fecha")
-    if fecha_raw and not parse_optional_date(fecha_raw):
-        return _error("bad_request", "Parámetro fecha inválido.", 400, {"fecha": ["Usá el formato YYYY-MM-DD."]})
 
     try:
         items, total = PersonnelService.list_by_sector_for_actor(
