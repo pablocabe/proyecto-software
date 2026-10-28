@@ -1,14 +1,11 @@
 """Servicio de lógica de negocio de cupos. Sin Flask."""
 
-from datetime import date
-
 from core.exceptions.quota import (
     QuotaForbiddenError,
     QuotaNotFoundError,
     QuotaValidationError,
 )
 from core.models.quota import Quota
-from core.repositories.delivery_repository import DeliveryRepository
 from core.repositories.quota_repository import QuotaRepository
 from core.services.sector_service import SectorService
 from core.services.meal_type_service import MealTypeService
@@ -116,15 +113,6 @@ class QuotaService:
             quota_id=quota_id,
             current_quota=quota,
         )
-
-        # No bajar el cupo por debajo de lo ya entregado en el día actual (sector + comida).
-        delivered_today = DeliveryRepository.count_for_sector_and_meal(
-            dto.sector_id,
-            dto.meal_type_id,
-            meal_date=date.today(),
-        )
-        if dto.amount < delivered_today:
-            errors["amount"] = "below_delivered"
 
         if errors:
             raise QuotaValidationError(errors)
