@@ -27,6 +27,39 @@ class QuotaRepository:
         return db.session.scalar(stmt)
 
     @staticmethod
+    def get_amount_locked(sector_id: int, meal_type_id: int) -> int:
+        """Retorna el cupo de un sector para una comida bloqueando la fila."""
+        stmt = (
+            select(Quota)
+            .where(
+                Quota.sector_id == sector_id,
+                Quota.meal_type_id == meal_type_id,
+            )
+            .with_for_update()
+        )
+        quota = db.session.scalar(stmt)
+        return quota.amount if quota else 0
+
+    @staticmethod
+    def get_amounts_locked(sector_id: int, meal_type_ids: list[int] | set[int]) -> dict[int, int]:
+        """Retorna un mapa {meal_type_id: amount} bloqueando las filas en orden ascendente."""
+        if not meal_type_ids:
+            return {}
+
+        sorted_ids = sorted(meal_type_ids)
+        stmt = (
+            select(Quota)
+            .where(
+                Quota.sector_id == sector_id,
+                Quota.meal_type_id.in_(sorted_ids),
+            )
+            .order_by(Quota.meal_type_id.asc())
+            .with_for_update()
+        )
+        quotas = db.session.scalars(stmt).all()
+        return {q.meal_type_id: q.amount for q in quotas}
+
+    @staticmethod
     def exists_for_sector(sector_id: int) -> bool:
         """True si el sector tiene al menos un cupo."""
         return db.session.scalar(

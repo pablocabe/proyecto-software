@@ -1,6 +1,7 @@
 """Acceso a BD de la entidad Personnel. Sin reglas de negocio."""
 
 from sqlalchemy import Select, asc, desc, func, or_, select
+from sqlalchemy.orm import selectinload
 
 from core.database import db
 from core.models.personnel import Personnel
@@ -176,6 +177,12 @@ class PersonnelRepository:
 
     @staticmethod
     def get_by_ids(personnel_ids: set[int]) -> list[Personnel]:
-        """Obtiene una lista de personas filtrada por sus IDs."""
-        query = select(Personnel).where(Personnel.id.in_(personnel_ids))
-        return db.session.execute(query).scalars().all()
+        """Obtiene personas por sus IDs con su tipo de personal cargado."""
+        if not personnel_ids:
+            return []
+        query = (
+            select(Personnel)
+            .options(selectinload(Personnel.personnel_type))
+            .where(Personnel.id.in_(personnel_ids))
+        )
+        return list(db.session.execute(query).scalars().all())
