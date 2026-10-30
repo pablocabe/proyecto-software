@@ -12,12 +12,19 @@ import logging
 from flask import Blueprint, g, jsonify, request
 from pydantic import ValidationError
 
+from core.constants.roles import (
+    ROLE_ADMINISTRADOR,
+    ROLE_JEFE_DE_SERVICIO,
+    ROLE_SECTOR_COMEDOR,
+    ROLE_SERVICIO_ALIMENTACION,
+)
 from core.services.auth_service import AuthError, AuthService
 from core.services.user_service import UserService
 from core.validators.auth_validators import LoginDTO
 from web.helpers.jwt_auth import (
     api_auth_required,
     create_access_token,
+    role_name_of,
     user_public_dict,
 )
 from web.logging_config import safe_email
@@ -30,6 +37,15 @@ _AUTH_MESSAGES = {
     "invalid_credentials": "Email o contraseña incorrectos.",
     "user_blocked": "Tu usuario está bloqueado. Contactá a un administrador.",
 }
+
+# El portal solo lo usan estos tres roles. El Administrador sigue en Flask.
+_PORTAL_ROLES = frozenset(
+    {
+        ROLE_JEFE_DE_SERVICIO,
+        ROLE_SERVICIO_ALIMENTACION,
+        ROLE_SECTOR_COMEDOR,
+    }
+)
 
 
 def _validation_error_payload(error: ValidationError) -> dict:
@@ -48,7 +64,10 @@ def _validation_error_payload(error: ValidationError) -> dict:
 
 @auth_api_bp.post("/login")
 def login():
-    """Inicia sesión operativa y devuelve un access_token Bearer."""
+    """Inicia sesión operativa y devuelve un access_token Bearer.
+
+    No emite token para el rol Administrador: ese usuario entra por Flask.
+    """
     body = request.get_json(silent=True)
     if body is None:
         logger.warning("Login API rechazado: cuerpo no es JSON")
@@ -107,6 +126,33 @@ def login():
                 }
             ),
             401,
+        )
+
+    # No va en AuthService.authenticate: ese método también lo usa el login
+    # de Flask, y el Administrador tiene que seguir entrando a la aplicación privada.
+    role_name = role_name_of(user)
+    if role_name not in _PORTAL_ROLES:
+        logger.warning(
+            "Login API rechazado: rol no habilitado email=%s",
+            safe_email(data.email),
+        )
+        if role_name == ROLE_ADMINISTRADOR:
+            message = (
+                "El rol Administrador ingresa por la aplicación privada, "
+                "no por el portal."
+            )
+        else:
+            message = "Tu rol no puede ingresar al portal."
+        return (
+            jsonify(
+                {
+                    "error": {
+                        "code": "forbidden",
+                        "message": message,
+                    }
+                }
+            ),
+            403,
         )
 
     token = create_access_token(user)
