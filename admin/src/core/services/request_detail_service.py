@@ -3,15 +3,16 @@
 from datetime import date
 from sqlalchemy.exc import IntegrityError
 
-from core.exceptions.order import OrderConflictError, OrderValidationError
+from core.exceptions.order import (
+    OrderBadRequestError,
+    OrderConflictError,
+    OrderValidationError,
+)
 from core.models.request_detail import RequestDetail
 from core.services.personnel_service import PersonnelService
 from core.services.quota_service import QuotaService
 from core.repositories.request_detail_repository import RequestDetailRepository
-from core.constants.personnel_types import (
-    PERSONNEL_TYPE_PERSONAL_FIJO,
-    PERSONNEL_TYPE_RESIDENTE,
-)
+from core.constants.personnel_types import PERSONNEL_TYPE_PERSONAL_FIJO
 from core.utils.dates import generate_date_range
 
 
@@ -114,49 +115,71 @@ class RequestDetailService:
                 normalized_meal_data[meal_type_id] = valid_person_ids
 
         if not all_person_ids or not normalized_meal_data:
-            raise OrderValidationError("No se seleccionó ninguna persona para el pedido.")
+            raise OrderBadRequestError("No se seleccionó ninguna persona para el pedido.")
 
         if start_date > end_date:
-            raise OrderValidationError("La fecha de inicio no puede ser posterior a la fecha de fin.")
+            raise OrderBadRequestError("La fecha de inicio no puede ser posterior a la fecha de fin.")
         fechas = generate_date_range(start_date, end_date)
 
-        # Validar existencia y reglas de personal
+        # Validar existencia y reglas de personal (HTTP 400 para inactivos o personal fijo de otro sector)
         personas_db = PersonnelService.get_by_ids(all_person_ids)
         personas_dict = {p.id: p for p in personas_db}
 
         if len(personas_dict) != len(all_person_ids):
-            raise OrderValidationError("Algunas de las personas seleccionadas no existen en la base de datos.")
+            raise OrderBadRequestError("Algunas de las personas seleccionadas no existen en la base de datos.")
 
         for p in personas_db:
             if not p.is_active:
-                raise OrderValidationError(f"La persona con ID {p.id} ({p.first_name} {p.last_name}) no está activa.")
+                raise OrderBadRequestError(
+                    {"personnel_id": f"La persona con ID {p.id} ({p.first_name} {p.last_name}) se encuentra inactiva."}
+                )
             if p.personnel_type.name == PERSONNEL_TYPE_PERSONAL_FIJO and p.sector_id != sector_id:
-                raise OrderValidationError(f"No se puede solicitar comida para Personal Fijo de otro sector (Persona ID: {p.id}).")
-            if p.personnel_type.name == PERSONNEL_TYPE_RESIDENTE and p.sector_id is not None and p.sector_id != sector_id:
-                raise OrderValidationError(f"No se puede solicitar comida para un Residente asignado a otro sector (Persona ID: {p.id}).")
+                raise OrderBadRequestError(
+                    {"personnel_id": f"No se puede solicitar comida para Personal Fijo de otro sector (Persona ID: {p.id})."}
+                )
             if not p.menu_type_id:
-                raise OrderValidationError(f"La persona {p.first_name} {p.last_name} no tiene un tipo de menú asignado.")
+                raise OrderBadRequestError(
+                    {"personnel_id": f"La persona {p.first_name} {p.last_name} no tiene un tipo de menú asignado."}
+                )
 
-        # Verificar viandas preexistentes en otros pedidos
-        existing_other_keys = RequestDetailRepository.get_existing_assigned_keys(
+        # Verificar viandas preexistentes en otros pedidos (incluyendo Residentes y almuerzos de Residentes)
+        existing_assignments = RequestDetailRepository.get_existing_assignments_with_sector(
             personnel_ids=all_person_ids,
-            start_date=start_date,
-            end_date=end_date,
+            dates=fechas,
             exclude_order_id=order_id if is_update else None,
         )
 
         for meal_type_id, person_ids in normalized_meal_data.items():
             for fecha_actual in fechas:
                 for p_id in person_ids:
-                    if (p_id, fecha_actual, meal_type_id) in existing_other_keys:
+                    conflict = existing_assignments.get((p_id, fecha_actual, meal_type_id))
+                    if conflict is not None:
                         p = personas_dict.get(p_id)
                         p_name = f"{p.first_name} {p.last_name}" if p else f"ID {p_id}"
+                        meal_name = conflict["meal_type"]
+                        assigned_sector_name = conflict["sector_name"]
                         raise OrderConflictError(
-                            f"La persona {p_name} ya tiene una vianda asignada para la fecha {fecha_actual} y comida {meal_type_id}."
+                            f"La persona {p_name} ya tiene asignada la comida '{meal_name}' "
+                            f"en la fecha {fecha_actual.isoformat()} para el sector '{assigned_sector_name}'.",
+                            fields={
+                                "person_id": p_id,
+                                "person_name": p_name,
+                                "date": fecha_actual.isoformat(),
+                                "meal_type_id": meal_type_id,
+                                "meal_type": meal_name,
+                                "sector_id": conflict["sector_id"],
+                                "sector_name": assigned_sector_name,
+                                "request_id": conflict["order_id"],
+                            },
                         )
 
-        # En modificación, limpiar viandas previas del pedido
+        # En modificación, recuperar primero el orden original de incorporación y luego limpiar viandas previas
+        previous_order_map: dict[tuple[date, int], list[int]] = {}
         if is_update:
+            for prev_req in RequestDetailRepository.get_by_order_id(order_id):
+                previous_order_map.setdefault(
+                    (prev_req.meal_date, prev_req.meal_type_id), []
+                ).append(prev_req.personnel_id)
             RequestDetailRepository.delete_by_order_id(order_id)
 
         # Bloquear cupos en orden ascendente para prevenir bloqueos mutuos
@@ -165,7 +188,7 @@ class RequestDetailService:
 
         for m_id in meal_type_ids_sorted:
             if quota_limits.get(m_id, 0) <= 0:
-                raise OrderValidationError(
+                raise OrderBadRequestError(
                     f"No hay cupo configurado para la comida (ID {m_id}) en el sector (ID {sector_id}). "
                     "Configurá un cupo antes de realizar el pedido."
                 )
@@ -179,7 +202,7 @@ class RequestDetailService:
             exclude_order_id=order_id,
         )
 
-        # Asignar viandas evaluando cupo disponible por fecha y comida
+        # Asignar viandas evaluando cupo disponible por fecha y comida respetando el orden de incorporación
         current_regular_counts: dict[tuple[date, int], int] = dict(existing_regular_counts)
         requests_to_save = []
 
@@ -191,7 +214,17 @@ class RequestDetailService:
                 key = (fecha_actual, meal_type_id)
                 reg_count = current_regular_counts.get(key, 0)
 
-                for p_id in person_ids:
+                if is_update and key in previous_order_map:
+                    prev_pids = previous_order_map[key]
+                    incoming_set = set(person_ids)
+                    kept_pids = [pid for pid in prev_pids if pid in incoming_set]
+                    kept_set = set(kept_pids)
+                    added_pids = [pid for pid in person_ids if pid not in kept_set]
+                    ordered_person_ids = kept_pids + added_pids
+                else:
+                    ordered_person_ids = person_ids
+
+                for p_id in ordered_person_ids:
                     if reg_count < quota_limit:
                         condition = "Regular"
                         reg_count += 1
