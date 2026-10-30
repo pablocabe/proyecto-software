@@ -1,10 +1,11 @@
 """Servicio de lógica de negocio de pedidos."""
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from core.database import db
 from core.exceptions.order import (
+    OrderBadRequestError,
     OrderConflictError,
     OrderCutoffError,
     OrderForbiddenError,
@@ -87,54 +88,123 @@ class OrderService:
         errors = OrderService._validate_references(dto.service_chief_id, dto.sector_id)
         if errors:
             raise OrderValidationError(errors)
-            
-        if OrderRepository.exists_for_sector_and_date(dto.sector_id, dto.load_date):
-            raise OrderConflictError("Ya existe un pedido cargado para este sector en la fecha indicada.")
-        
+
+        existing = OrderRepository.find_by_sector_and_date(dto.sector_id, dto.load_date)
+        if existing is not None:
+            raise OrderConflictError(
+                "Ya existe un pedido cargado para este sector en la fecha indicada.",
+                fields={"dates": [{"date": dto.load_date.isoformat(), "request_id": existing.id}]},
+            )
+
         new_order = Order(
             load_date=dto.load_date,
             service_chief_id=dto.service_chief_id,
-            sector_id=dto.sector_id
+            sector_id=dto.sector_id,
+            updated_at=datetime.now(timezone.utc),
         )
 
         return OrderRepository.save_with_flush(new_order)
 
     @staticmethod
-    def create_full_order(order_dto: OrderCreateDTO, start_date: date, end_date: date, meal_data: dict) -> Order:
+    def create_orders_for_period(
+        order_dto: OrderCreateDTO,
+        start_date: date,
+        end_date: date,
+        meal_data: dict,
+        excluded_dates: set[date] | None = None,
+    ) -> list[Order]:
         """
-        Servicio orquestador atómico: crea el Pedido y todas sus viandas asociadas.
-        Garantiza consistencia transaccional: confirma con commit si todo tiene éxito,
-        o revierte con rollback si ocurre algún error en cualquiera de los pasos.
-        Si alguna fecha del rango ya superó el corte, no se registra ningún día.
+        Servicio orquestador atómico para la regla 'Un pedido por sector y fecha':
+        - En cargas diarias, semanales o mensuales, genera un Pedido (Order) independiente
+          por cada día del período (excluyendo días puntuales si se indicaron).
+        - Si alguna fecha del rango ya superó el horario de corte, no registra ningún día (400).
+        - Si alguna fecha del rango ya posee un pedido en el sector, aborta toda la carga
+          e informa en `fields.dates` cada fecha en conflicto junto con el `request_id` existente (409).
         """
-        try:
-            OrderService._reject_if_closed(generate_date_range(start_date, end_date))
+        if start_date > end_date:
+            raise OrderBadRequestError("La fecha de inicio no puede ser posterior a la fecha de fin.")
 
-            # Paso 1: Validar que no exista ya un pedido para el sector en las fechas indicadas
-            if OrderRepository.exists_for_sector_in_range(order_dto.sector_id, start_date, end_date):
-                raise OrderConflictError("Ya existe un pedido cargado para este sector en la fecha indicada.")
-
-            # Paso 2: Crear encabezado del pedido y obtener ID sincronizado
-            new_order = OrderService.create_order(order_dto)
-            
-            # Paso 3: Crear lote de viandas vinculadas al pedido generado
-            RequestDetailService.create_batch_requests(
-                order_id=new_order.id,
-                sector_id=new_order.sector_id,
-                start_date=start_date,
-                end_date=end_date,
-                meal_data=meal_data
+        exclusions = excluded_dates or set()
+        target_dates = [
+            day for day in generate_date_range(start_date, end_date) if day not in exclusions
+        ]
+        if not target_dates:
+            raise OrderBadRequestError(
+                "El período seleccionado no contiene fechas válidas luego de aplicar las exclusiones."
             )
-            
-            # Paso 4: Confirmar transacción completa
+
+        try:
+            OrderService._reject_if_closed(target_dates)
+
+            errors = OrderService._validate_references(
+                order_dto.service_chief_id, order_dto.sector_id
+            )
+            if errors:
+                raise OrderValidationError(errors)
+
+            # Paso 1: Validar que ninguna fecha del período tenga ya un pedido para el sector
+            conflicts = OrderRepository.find_conflicts_for_sector_in_dates(
+                order_dto.sector_id, target_dates
+            )
+            if conflicts:
+                conflict_summary = ", ".join(
+                    f"{c['date']} (pedido #{c['request_id']})" for c in conflicts
+                )
+                raise OrderConflictError(
+                    f"Ya existen pedidos registrados para este sector en la(s) fecha(s): {conflict_summary}.",
+                    fields={"dates": conflicts},
+                )
+
+            # Paso 2: Crear un Pedido y sus viandas por cada día del período en una única transacción
+            created_orders: list[Order] = []
+            now_utc = datetime.now(timezone.utc)
+            for day in target_dates:
+                day_order = Order(
+                    load_date=day,
+                    service_chief_id=order_dto.service_chief_id,
+                    sector_id=order_dto.sector_id,
+                    updated_at=now_utc,
+                )
+                OrderRepository.save_with_flush(day_order)
+
+                RequestDetailService.create_batch_requests(
+                    order_id=day_order.id,
+                    sector_id=day_order.sector_id,
+                    start_date=day,
+                    end_date=day,
+                    meal_data=meal_data,
+                )
+                created_orders.append(day_order)
+
+            # Paso 3: Confirmar transacción completa
             OrderRepository.commit()
-            db.session.refresh(new_order)
-            return new_order
-            
+            for o in created_orders:
+                db.session.refresh(o)
+            return created_orders
+
         except Exception:
-            # Reversión total ante cualquier excepción
             OrderRepository.rollback()
             raise
+
+    @staticmethod
+    def create_full_order(
+        order_dto: OrderCreateDTO,
+        start_date: date,
+        end_date: date,
+        meal_data: dict,
+        excluded_dates: set[date] | None = None,
+    ) -> Order:
+        """
+        Crea los pedidos del período (uno por fecha) y retorna el primer pedido generado.
+        """
+        created_orders = OrderService.create_orders_for_period(
+            order_dto=order_dto,
+            start_date=start_date,
+            end_date=end_date,
+            meal_data=meal_data,
+            excluded_dates=excluded_dates,
+        )
+        return created_orders[0]
 
 
     @staticmethod
@@ -182,23 +252,26 @@ class OrderService:
         
     @staticmethod
     def get_order_status(order: Order) -> str:
-        """Calcula el estado del pedido en base a sus autorizaciones."""
+        """Calcula el estado del pedido en base a su motivo de rechazo y autorizaciones."""
+        if order.rejection_reason:
+            return "Rechazado"
+
         if not order.requests:
             return "Vacío"
-            
+
         autorizadas = 0
         rechazadas = 0
-        
+
         for req in order.requests:
             if req.authorization:
                 if req.authorization.status == "Autorizada":
                     autorizadas += 1
                 elif req.authorization.status == "Rechazada":
                     rechazadas += 1
-                    
+
         total_procesadas = autorizadas + rechazadas
         total_viandas = len(order.requests)
-        
+
         if total_procesadas == 0:
             return "Confirmado"
         elif total_procesadas < total_viandas:
@@ -233,7 +306,7 @@ class OrderService:
             raise OrderConflictError(
                 f"No se puede eliminar un pedido con estado '{status}'. Solo se pueden eliminar pedidos en estado 'Confirmado'."
             )
-            
+
         OrderRepository.delete(order)
 
     @staticmethod
@@ -246,10 +319,12 @@ class OrderService:
     ) -> Order:
         """
         Modifica un pedido si está en estado 'Confirmado'.
-        Si sector_id viene, el pedido tiene que ser de ese sector (alcance del jefe).
-        Si alguna fecha del pedido o del rango nuevo ya superó el corte, no se
-        modifica ninguna. Reemplaza el detalle de viandas y recalcula la condición
-        Regular/Excepción según el cupo vigente del sector, sin tocar otros pedidos.
+        - Si sector_id viene, el pedido tiene que ser de ese sector (alcance del jefe).
+        - Verifica que el pedido modificado siga correspondiendo a una única fecha.
+        - Si alguna fecha del pedido o del rango nuevo ya superó el corte, no se modifica.
+        - Conserva el orden original de incorporación de las personas que permanecen,
+          agrega las nuevas al final y promueve la primera excepción si se liberó un cupo regular.
+        - Actualiza `order.updated_at` para el control de concurrencia optimista.
         """
         order = OrderRepository.get_by_id(order_id)
         if not order:
@@ -258,6 +333,11 @@ class OrderService:
             raise OrderForbiddenError(
                 "No tiene permisos para modificar pedidos de otro sector."
             )
+        if start_date != end_date:
+            raise OrderBadRequestError(
+                "Cada pedido corresponde a una única fecha por sector; no puede abarcar múltiples días."
+            )
+
         OrderService._reject_if_closed(
             OrderService.dates_of(order) + generate_date_range(start_date, end_date)
         )
@@ -266,6 +346,16 @@ class OrderService:
             raise OrderConflictError(
                 f"Solo se pueden modificar pedidos en estado 'Confirmado'. El pedido se encuentra en estado '{status}'."
             )
+
+        if start_date != order.load_date:
+            conflicts = OrderRepository.find_conflicts_for_sector_in_dates(
+                order.sector_id, [start_date], exclude_order_id=order.id
+            )
+            if conflicts:
+                raise OrderConflictError(
+                    f"Ya existe otro pedido para el sector en la fecha {start_date.isoformat()}.",
+                    fields={"dates": conflicts},
+                )
 
         try:
             RequestDetailService.update_order_requests(
@@ -276,6 +366,7 @@ class OrderService:
                 meal_data=meal_data
             )
             order.load_date = start_date
+            order.updated_at = datetime.now(timezone.utc)
             OrderRepository.commit()
             db.session.refresh(order)
             return order
@@ -316,7 +407,9 @@ class OrderService:
             "sector_id": order.sector_id,
             "sector_name": order.sector.name if order.sector else None,
             "load_date": order.load_date.isoformat(),
+            "updated_at": order.updated_at.isoformat() if order.updated_at else None,
             "status": OrderService.get_order_status(order),
+            "rejection_reason": order.rejection_reason,
             "total_requests": len(reqs),
             "totals_by_meal": meals_count,
             "totals_by_menu": menus_count
@@ -334,8 +427,11 @@ class OrderService:
         total_authorized = 0
         has_reviews = False
 
+        # Ordenar por ID ascendente para reflejar siempre el orden de incorporación
+        sorted_requests = sorted(order.requests, key=lambda item: item.id or 0)
+
         details = []
-        for r in order.requests:
+        for r in sorted_requests:
             m_type = r.meal_type.type if r.meal_type else str(r.meal_type_id)
             menu_name = r.menu_type.name if r.menu_type else str(r.menu_type_id)
 
@@ -348,7 +444,7 @@ class OrderService:
                 auth_info = {
                     "id": r.authorization.id,
                     "status": r.authorization.status,
-                    "is_delivered": r.authorization.is_delivered
+                    "is_delivered": bool(r.authorization.delivery is not None),
                 }
                 if r.authorization.status == "Autorizada":
                     total_authorized += 1
@@ -358,9 +454,14 @@ class OrderService:
             details.append({
                 "id": r.id,
                 "personnel_id": r.personnel_id,
+                "personnel_dni": r.personnel.dni if r.personnel else None,
+                "personnel_first_name": r.personnel.first_name if r.personnel else None,
+                "personnel_last_name": r.personnel.last_name if r.personnel else None,
                 "personnel_name": f"{r.personnel.last_name}, {r.personnel.first_name}" if r.personnel else None,
                 "meal_date": r.meal_date.isoformat(),
+                "meal_type_id": r.meal_type_id,
                 "meal_type": m_type,
+                "menu_type_id": r.menu_type_id,
                 "menu_type": menu_name,
                 "condition": r.condition,
                 "authorization": auth_info
@@ -371,7 +472,9 @@ class OrderService:
             "sector_id": order.sector_id,
             "sector_name": order.sector.name if order.sector else None,
             "load_date": order.load_date.isoformat(),
+            "updated_at": order.updated_at.isoformat() if order.updated_at else None,
             "status": OrderService.get_order_status(order),
+            "rejection_reason": order.rejection_reason,
             "total_requested": len(order.requests),
             "requested_totals": {
                 "by_meal": requested_meals,

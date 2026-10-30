@@ -114,6 +114,20 @@ def _extract_meal_data_and_dates(body: dict):
     start_date = parse_optional_date(body.get("start_date")) or parse_optional_date(raw_date)
     end_date = parse_optional_date(body.get("end_date")) or parse_optional_date(raw_date) or start_date
 
+    raw_excluded = (
+        body.get("excluded_dates")
+        or body.get("exclude_dates")
+        or body.get("fechas_excluidas")
+        or []
+    )
+    excluded_dates: set[date] = set()
+    if isinstance(raw_excluded, list):
+        for item in raw_excluded:
+            if item is not None:
+                parsed = parse_optional_date(str(item))
+                if parsed:
+                    excluded_dates.add(parsed)
+
     meal_data = body.get("meal_data")
     raw_requests = body.get("requests")
 
@@ -142,57 +156,72 @@ def _extract_meal_data_and_dates(body: dict):
     if not meal_data:
         meal_data = {}
 
-    return start_date, end_date, meal_data
+    return start_date, end_date, meal_data, excluded_dates
 
 
 @request_api_bp.route('', methods=['POST'])
 @request_api_bp.route('/', methods=['POST'])
 @api_permission_required("order_new")
 def create_request():
-    """POST /api/requests — crear un pedido atómico con sus viandas."""
+    """POST /api/requests — crear uno o más pedidos atómicos (uno por fecha) con sus viandas."""
     body = request.get_json(silent=True)
     if body is None:
         return _api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
     if not isinstance(body, dict):
-        return _api_error("validation_error", "Datos de entrada inválidos.", 422)
+        return _api_error("bad_request", "Datos de entrada inválidos.", 400)
 
     user = g.api_user
     if not user.sector_id:
         return _api_error("forbidden", "El usuario no pertenece a un sector.", 403)
 
     try:
-        start_date, end_date, meal_data = _extract_meal_data_and_dates(body)
+        start_date, end_date, meal_data, excluded_dates = _extract_meal_data_and_dates(body)
 
         if not start_date or not end_date:
-            return _api_error("validation_error", "Las fechas del pedido son requeridas.", 422)
+            return _api_error("bad_request", "Las fechas del pedido son requeridas.", 400)
 
         load_date = parse_optional_date(body.get("load_date")) or start_date or date.today()
         order_dto = OrderCreateDTO(load_date=load_date, service_chief_id=user.id, sector_id=user.sector_id)
 
-        order = OrderService.create_full_order(
+        orders = OrderService.create_orders_for_period(
             order_dto=order_dto,
             start_date=start_date,
             end_date=end_date,
-            meal_data=meal_data
+            meal_data=meal_data,
+            excluded_dates=excluded_dates,
         )
+        first_order = orders[0]
         return jsonify({
-            "message": "Pedido creado exitosamente.",
-            "id": order.id,
-            "status": OrderService.get_order_status(order)
-        }), 201, {"Location": url_for("request_api.get_request", request_id=order.id)}
+            "message": "Pedido creado exitosamente." if len(orders) == 1 else f"Se crearon {len(orders)} pedidos exitosamente.",
+            "id": first_order.id,
+            "ids": [o.id for o in orders],
+            "orders": [
+                {
+                    "id": o.id,
+                    "date": o.load_date.isoformat(),
+                    "status": OrderService.get_order_status(o),
+                    "updated_at": o.updated_at.isoformat() if o.updated_at else None,
+                }
+                for o in orders
+            ],
+            "status": OrderService.get_order_status(first_order),
+            "updated_at": first_order.updated_at.isoformat() if first_order.updated_at else None,
+        }), 201, {"Location": url_for("request_api.get_request", request_id=first_order.id)}
 
     except OrderCutoffError as e:
         return _cutoff_error(e.dates)
     except OrderConflictError as e:
-        return _api_error("conflict", str(e), 409)
+        return _api_error("conflict", str(e), 409, fields=e.fields)
     except OrderForbiddenError as e:
         return _api_error("forbidden", str(e), 403)
     except OrderNotFoundError as e:
         return _api_error("not_found", str(e), 404)
     except OrderValidationError as e:
-        return _api_error("validation_error", str(e), 422, e.errors if isinstance(e.errors, dict) else {"general": str(e)})
+        status = getattr(e, "status_code", 422)
+        code = "bad_request" if status == 400 else "validation_error"
+        return _api_error(code, str(e), status, e.errors if isinstance(e.errors, dict) else {"general": str(e)})
     except (ValueError, KeyError) as e:
-        return _api_error("validation_error", str(e), 422)
+        return _api_error("bad_request", str(e), 400)
 
 
 @request_api_bp.route('/<int:request_id>', methods=['GET'])
@@ -219,17 +248,23 @@ def update_request(request_id):
     if body is None:
         return _api_error("invalid_json", "Datos JSON requeridos.", 400)
     if not isinstance(body, dict):
-        return _api_error("validation_error", "Datos de entrada inválidos.", 422)
+        return _api_error("bad_request", "Datos de entrada inválidos.", 400)
 
     try:
-        start_date, end_date, meal_data = _extract_meal_data_and_dates(body)
-
-        if not start_date or not end_date:
-            return _api_error("validation_error", "Las fechas del pedido son requeridas.", 422)
+        start_date, end_date, meal_data, _ = _extract_meal_data_and_dates(body)
 
         sector_id, error = _jefe_sector_id()
         if error is not None:
             return error
+
+        if not start_date or not end_date:
+            existing = OrderService.get_by_id(request_id)
+            if existing is not None:
+                start_date = start_date or existing.load_date
+                end_date = end_date or start_date
+
+        if not start_date or not end_date:
+            return _api_error("bad_request", "Las fechas del pedido son requeridas.", 400)
 
         order = OrderService.update_order(
             order_id=request_id,
@@ -241,7 +276,8 @@ def update_request(request_id):
         return jsonify({
             "message": "Pedido modificado exitosamente.",
             "id": order.id,
-            "status": OrderService.get_order_status(order)
+            "status": OrderService.get_order_status(order),
+            "updated_at": order.updated_at.isoformat() if order.updated_at else None,
         }), 200
     except OrderCutoffError as e:
         return _cutoff_error(e.dates)
@@ -250,11 +286,13 @@ def update_request(request_id):
     except OrderForbiddenError as e:
         return _api_error("forbidden", str(e), 403)
     except OrderConflictError as e:
-        return _api_error("conflict", str(e), 409)
+        return _api_error("conflict", str(e), 409, fields=e.fields)
     except OrderValidationError as e:
-        return _api_error("validation_error", str(e), 422, e.errors if isinstance(e.errors, dict) else {"general": str(e)})
+        status = getattr(e, "status_code", 422)
+        code = "bad_request" if status == 400 else "validation_error"
+        return _api_error(code, str(e), status, e.errors if isinstance(e.errors, dict) else {"general": str(e)})
     except (ValueError, KeyError) as e:
-        return _api_error("validation_error", str(e), 422)
+        return _api_error("bad_request", str(e), 400)
 
 
 @request_api_bp.route('/<int:request_id>', methods=['DELETE'])
