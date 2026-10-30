@@ -62,16 +62,25 @@ def list_authorizations():
     except ValueError:
         return _api_error("bad_request", "Parámetros de filtro o paginación inválidos.", 400)
 
-    data, total = AuthorizationService.list_authorizations(
-        start_date=start_date,
-        end_date=end_date,
-        sector_id=sector_id,
-        meal_type_id=meal_type_id,
-        menu_type_id=menu_type_id,
-        status=request.args.get("status") or request.args.get("estado"),
-        page=page,
-        per_page=per_page,
-    )
+    try:
+        data, total = AuthorizationService.list_authorizations(
+            start_date=start_date,
+            end_date=end_date,
+            sector_id=sector_id,
+            meal_type_id=meal_type_id,
+            menu_type_id=menu_type_id,
+            condition=request.args.get("condition") or request.args.get("condicion"),
+            status=request.args.get("status") or request.args.get("estado"),
+            page=page,
+            per_page=per_page,
+        )
+    except AuthorizationValidationError as e:
+        return _api_error(
+            "bad_request",
+            str(e),
+            e.status_code,
+            fields=e.errors if isinstance(e.errors, dict) else None,
+        )
 
     return jsonify({
         "page": page,
@@ -96,35 +105,45 @@ def get_authorization_detail(request_id: int):
 @authorizations_api_bp.route("/authorizations/<int:request_id>", methods=["PUT"])
 @api_permission_required("authorization_update")
 def authorize_order(request_id: int):
-    """PUT /api/authorizations/{request_id} — autorizar un pedido de forma nominada."""
+    """PUT /api/authorizations/{request_id} — autorizar o corregir un pedido de forma nominada."""
     body = request.get_json(silent=True)
     if body is None:
         return _api_error("invalid_json", "Cuerpo JSON requerido.", 400)
+
+    raw_updated_at = None
     if isinstance(body, list):
         raw_list = body
     elif isinstance(body, dict):
         raw_list = body.get("authorizations")
+        raw_updated_at = body.get("updated_at")
     else:
-        return _api_error("validation_error", "Datos de autorización inválidos.", 422)
+        return _api_error("bad_request", "Datos de autorización inválidos.", 400)
+
     if not isinstance(raw_list, list) or not raw_list:
-        return _api_error("validation_error", "Debe proporcionar una lista de solicitudes a autorizar.", 422)
+        return _api_error("bad_request", "Debe proporcionar una lista de solicitudes a autorizar.", 400)
 
     try:
-        dto = OrderAuthorizationDTO(authorizations=raw_list)
+        dto = OrderAuthorizationDTO(authorizations=raw_list, updated_at=raw_updated_at)
         result = AuthorizationService.authorize_order(
             order_id=request_id,
             authorizer_id=g.api_user.id,
             items=dto.authorizations,
+            expected_updated_at=dto.updated_at,
         )
         return jsonify(result), 200
     except ValidationError as e:
-        return _api_error("validation_error", "Datos de autorización inválidos.", 422, fields={"authorizations": e.errors()})
+        return _api_error("bad_request", "Datos de autorización inválidos.", 400, fields={"authorizations": e.errors()})
     except AuthorizationNotFoundError as e:
         return _api_error("not_found", str(e), 404)
     except AuthorizationConflictError as e:
         return _api_error("conflict", str(e), 409)
     except AuthorizationValidationError as e:
-        return _api_error("validation_error", str(e), 422, fields=e.errors if isinstance(e.errors, dict) else None)
+        return _api_error(
+            "bad_request" if e.status_code == 400 else "validation_error",
+            str(e),
+            e.status_code,
+            fields=e.errors if isinstance(e.errors, dict) else None,
+        )
     except AuthorizationForbiddenError as e:
         return _api_error("forbidden", str(e), 403)
 
@@ -132,31 +151,33 @@ def authorize_order(request_id: int):
 @authorizations_api_bp.route("/authorizations/<int:request_id>/reject", methods=["POST"])
 @api_permission_required("authorization_reject")
 def reject_order(request_id: int):
-    """POST /api/authorizations/{request_id}/reject — rechazar un pedido completo."""
-    # El motivo es opcional: sin cuerpo se rechaza igual. Un cuerpo ilegible no.
+    """POST /api/authorizations/{request_id}/reject — rechazar un pedido completo con motivo obligatorio."""
     if not request.get_data(cache=True).strip():
-        body = {}
-    else:
-        body = request.get_json(silent=True)
-        if body is None:
-            return _api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
-        if not isinstance(body, dict):
-            return _api_error("validation_error", "Datos inválidos.", 422)
-    reason = body.get("reason")
+        return _api_error("bad_request", "El motivo del rechazo es obligatorio.", 400, fields={"reason": "Campo requerido."})
+
+    body = request.get_json(silent=True)
+    if body is None:
+        return _api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
+    if not isinstance(body, dict):
+        return _api_error("bad_request", "Datos inválidos.", 400)
 
     try:
-        if reason:
-            dto = OrderRejectDTO(reason=reason)
-            reason = dto.reason
-
+        dto = OrderRejectDTO(**body)
         result = AuthorizationService.reject_order(
             order_id=request_id,
             authorizer_id=g.api_user.id,
-            reason=reason,
+            reason=dto.reason,
         )
         return jsonify(result), 200
     except ValidationError as e:
-        return _api_error("validation_error", "Datos inválidos.", 422, fields={"reason": e.errors()})
+        return _api_error("bad_request", "El motivo del rechazo es obligatorio.", 400, fields={"reason": e.errors()})
+    except AuthorizationValidationError as e:
+        return _api_error(
+            "bad_request",
+            str(e),
+            e.status_code,
+            fields=e.errors if isinstance(e.errors, dict) else None,
+        )
     except AuthorizationNotFoundError as e:
         return _api_error("not_found", str(e), 404)
     except AuthorizationConflictError as e:
