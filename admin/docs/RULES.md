@@ -189,6 +189,7 @@ Guía de estilo: [Google JavaScript Style Guide](https://google.github.io/styleg
 | Igualdad | `===` y `!==` |
 | Funciones | flecha en callbacks y funciones cortas |
 | Componentes Vue | Composition API, con `<script setup>`. Una sola forma en todo `portal/`. |
+| Token del portal | `sessionStorage`. No `localStorage`. Definido en clase. |
 
 En Cursor o VS Code hace falta la extensión [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar). Sin ella el editor no entiende los archivos `.vue`.
 
@@ -208,6 +209,8 @@ npx eslint src/
 Prettier reescribe `src/`: espacios, comillas y punto y coma, según `portal/.prettierrc.json` (estilo Google). ESLint revisa errores y malas prácticas (`var`, `==`, variables sin usar) y no formatea. Ninguno de los dos mira `admin/static/js/`.
 
 Node del frontend: `^24.12.0`, fijado en `portal/package.json`.
+
+El access token del portal se guarda en `sessionStorage`. Sigue disponible si se recarga la pestaña y desaparece al cerrarla. No se imprime en la URL, en pantalla ni en la consola.
 
 ---
 
