@@ -22,6 +22,11 @@ class Authorization(BaseModel):
     
     # Una autorización tiene una sola entrega (0..1)
     delivery: Mapped["Delivery | None"] = relationship(back_populates="authorization", uselist=False)
-    
+
+    @property
+    def is_delivered(self) -> bool:
+        """Indica si la autorización ya cuenta con una entrega registrada."""
+        return self.delivery is not None
+
     def __repr__(self) -> str:
         return f"<Authorization ID: {self.id}, Status: {self.status}, RequestDetail: {self.request_detail_id}>"

@@ -38,6 +38,7 @@ def create_tables():
     BaseModel.metadata.create_all(db.engine)
     _ensure_user_token_version()
     _ensure_system_setting_hours()
+    _ensure_order_columns()
 
 # Más adelante lo borramos cuando todos corramos la app
 def _ensure_user_token_version() -> None:
@@ -91,6 +92,34 @@ def _ensure_system_setting_hours() -> None:
                 text(
                     f"ALTER TABLE system_settings "
                     f"ADD COLUMN {name} TIME NOT NULL DEFAULT '{clock}'"
+                )
+            )
+
+def _ensure_order_columns() -> None:
+    """Agrega updated_at y rejection_reason si la tabla ya existía sin esas columnas.
+
+    create_all no altera tablas viejas. Sin estas columnas la API no puede
+    hacer control de concurrencia optimista ni almacenar el motivo de rechazo.
+    """
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(db.engine)
+    if "orders" not in inspector.get_table_names():
+        return
+    existing = {column["name"] for column in inspector.get_columns("orders")}
+    with db.engine.begin() as connection:
+        if "updated_at" not in existing:
+            connection.execute(
+                text(
+                    "ALTER TABLE orders "
+                    "ADD COLUMN updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+                )
+            )
+        if "rejection_reason" not in existing:
+            connection.execute(
+                text(
+                    "ALTER TABLE orders "
+                    "ADD COLUMN rejection_reason VARCHAR(500) NULL"
                 )
             )
 
