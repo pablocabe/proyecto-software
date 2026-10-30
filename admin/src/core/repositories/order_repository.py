@@ -70,24 +70,73 @@ class OrderRepository:
         db.session.rollback()
 
     @staticmethod
+    def find_by_sector_and_date(sector_id: int, target_date: date) -> Order | None:
+        """Retorna el pedido existente para un sector y fecha (por load_date o meal_date)."""
+        order = db.session.scalar(
+            select(Order).filter_by(sector_id=sector_id, load_date=target_date).limit(1)
+        )
+        if order is not None:
+            return order
+
+        return db.session.scalar(
+            select(Order)
+            .join(Order.requests)
+            .filter(Order.sector_id == sector_id, RequestDetail.meal_date == target_date)
+            .limit(1)
+        )
+
+    @staticmethod
+    def find_conflicts_for_sector_in_dates(
+        sector_id: int,
+        dates: list[date],
+        exclude_order_id: int | None = None,
+    ) -> list[dict[str, str | int]]:
+        """
+        Busca pedidos existentes del sector para el conjunto de fechas indicado.
+        Devuelve una lista ordenada por fecha con formato [{"date": "YYYY-MM-DD", "request_id": id}].
+        """
+        if not dates:
+            return []
+
+        unique_dates = sorted(set(dates))
+        conflicts_by_date: dict[date, int] = {}
+
+        stmt_orders = select(Order.load_date, Order.id).where(
+            Order.sector_id == sector_id,
+            Order.load_date.in_(unique_dates),
+        )
+        if exclude_order_id is not None:
+            stmt_orders = stmt_orders.where(Order.id != exclude_order_id)
+
+        for row_date, row_id in db.session.execute(stmt_orders).all():
+            conflicts_by_date.setdefault(row_date, row_id)
+
+        stmt_requests = (
+            select(RequestDetail.meal_date, RequestDetail.order_id)
+            .join(RequestDetail.order)
+            .where(
+                Order.sector_id == sector_id,
+                RequestDetail.meal_date.in_(unique_dates),
+            )
+        )
+        if exclude_order_id is not None:
+            stmt_requests = stmt_requests.where(RequestDetail.order_id != exclude_order_id)
+
+        for row_date, row_order_id in db.session.execute(stmt_requests).all():
+            conflicts_by_date.setdefault(row_date, row_order_id)
+
+        return [
+            {"date": d.isoformat(), "request_id": conflicts_by_date[d]}
+            for d in sorted(conflicts_by_date)
+        ]
+
+    @staticmethod
     def exists_for_sector_and_date(sector_id: int, target_date: date) -> bool:
         """
         Verifica de forma atómica si ya existe un pedido registrado para el sector en una fecha.
         Comprueba tanto la fecha de carga (load_date) como las fechas de viandas asociadas (meal_date).
         """
-        has_order = db.session.scalar(
-            select(Order.id).filter_by(sector_id=sector_id, load_date=target_date).limit(1)
-        ) is not None
-        if has_order:
-            return True
-
-        has_requests = db.session.scalar(
-            select(RequestDetail.id)
-            .join(RequestDetail.order)
-            .filter(Order.sector_id == sector_id, RequestDetail.meal_date == target_date)
-            .limit(1)
-        ) is not None
-        return has_requests
+        return OrderRepository.find_by_sector_and_date(sector_id, target_date) is not None
 
     @staticmethod
     def exists_for_sector_in_range(

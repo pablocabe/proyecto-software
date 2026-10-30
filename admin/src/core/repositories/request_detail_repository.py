@@ -9,6 +9,8 @@ from core.models.request_detail import RequestDetail
 from core.models.order import Order
 from core.models.personnel import Personnel
 from core.models.authorization import Authorization
+from core.models.sector import Sector
+from core.models.meal_type import MealType
 
 
 class RequestDetailRepository:
@@ -69,6 +71,16 @@ class RequestDetailRepository:
     def get_by_id(request_id: int) -> RequestDetail | None:
         """Obtiene una vianda individual por su ID primario."""
         return db.session.get(RequestDetail, request_id)
+
+    @staticmethod
+    def get_by_order_id(order_id: int) -> list[RequestDetail]:
+        """Obtiene todas las viandas de un pedido en su orden original de incorporación (ID ascendente)."""
+        stmt = (
+            select(RequestDetail)
+            .where(RequestDetail.order_id == order_id)
+            .order_by(RequestDetail.id.asc())
+        )
+        return list(db.session.scalars(stmt).all())
 
     @staticmethod
     def count_regular_excluding_order(
@@ -149,6 +161,51 @@ class RequestDetailRepository:
 
         rows = db.session.execute(stmt).all()
         return {(r[0], r[1], r[2]) for r in rows}
+
+    @staticmethod
+    def get_existing_assignments_with_sector(
+        personnel_ids: set[int],
+        dates: list[date],
+        exclude_order_id: int | None = None,
+    ) -> dict[tuple[int, date, int], dict[str, int | str]]:
+        """
+        Retorna un mapa (personnel_id, meal_date, meal_type_id) -> {order_id, sector_id, sector_name, meal_type}
+        para detectar colisiones entre sectores (ej. Residentes o almuerzos preasignados).
+        """
+        if not personnel_ids or not dates:
+            return {}
+
+        stmt = (
+            select(
+                RequestDetail.personnel_id,
+                RequestDetail.meal_date,
+                RequestDetail.meal_type_id,
+                Order.id,
+                Order.sector_id,
+                Sector.name,
+                MealType.type,
+            )
+            .join(Order, RequestDetail.order_id == Order.id)
+            .join(Sector, Order.sector_id == Sector.id)
+            .join(MealType, RequestDetail.meal_type_id == MealType.id)
+            .where(
+                RequestDetail.personnel_id.in_(personnel_ids),
+                RequestDetail.meal_date.in_(sorted(set(dates))),
+            )
+        )
+        if exclude_order_id is not None:
+            stmt = stmt.where(RequestDetail.order_id != exclude_order_id)
+
+        rows = db.session.execute(stmt).all()
+        return {
+            (r[0], r[1], r[2]): {
+                "order_id": r[3],
+                "sector_id": r[4],
+                "sector_name": r[5],
+                "meal_type": r[6],
+            }
+            for r in rows
+        }
 
     @staticmethod
     def find_by_person_date_meal(personnel_id: int, meal_date: date, meal_type_id: int) -> RequestDetail | None:
