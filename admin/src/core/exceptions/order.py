@@ -1,6 +1,7 @@
 """Excepciones del módulo de pedidos (Orders)."""
 
 from datetime import date
+from typing import Any
 
 from core.exceptions.base import AppException, ConflictError, ForbiddenError, NotFoundError, ValidationError
 
@@ -8,8 +9,16 @@ from core.exceptions.base import AppException, ConflictError, ForbiddenError, No
 class OrderValidationError(ValidationError):
     """Errores de negocio/capa 2 para Order. `errors` mapea campo -> código de error en inglés o dict/str."""
 
-    def __init__(self, errors: dict[str, str] | str) -> None:
+    def __init__(self, errors: dict[str, Any] | str, status_code: int = 422) -> None:
+        self.status_code = status_code
         super().__init__(errors)
+
+
+class OrderBadRequestError(OrderValidationError):
+    """Datos o referencias inválidas de negocio que responden HTTP 400 (ej. persona inactiva o de otro sector)."""
+
+    def __init__(self, errors: dict[str, Any] | str) -> None:
+        super().__init__(errors, status_code=400)
 
 
 class OrderNotFoundError(NotFoundError):
@@ -22,7 +31,12 @@ class OrderNotFoundError(NotFoundError):
 class OrderConflictError(ConflictError):
     """Conflicto con el estado actual del pedido o duplicado (HTTP 409)."""
 
-    def __init__(self, message: str = "Conflicto con el pedido.") -> None:
+    def __init__(
+        self,
+        message: str = "Conflicto con el pedido.",
+        fields: dict[str, Any] | None = None,
+    ) -> None:
+        self.fields = fields
         super().__init__(message)
 
 
@@ -43,5 +57,6 @@ class OrderCutoffError(AppException):
     ) -> None:
         self.dates = dates
         super().__init__(message)
+
 
 
