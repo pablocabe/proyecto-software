@@ -8,8 +8,8 @@ const router = createRouter({
   // Historial del navegador. BASE_URL es el prefijo configurado en Vite.
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    // name permite navegar a esta ruta sin escribir la URL.
-    { path: '/', name: 'home', component: HomeView },
+    // Formulario de ingreso. name permite navegar sin escribir la URL.
+    { path: '/', name: 'login', component: HomeView },
   ],
 });
 

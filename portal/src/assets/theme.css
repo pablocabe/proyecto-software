@@ -1,0 +1,20 @@
+/* Paleta del admin (admin/static/css/styles.css), tema claro. */
+
+:root {
+  --bg: #f4f3f5;
+  --surface: #ffffff;
+  --fg: #140f16;
+  --fg-muted: #5c5663;
+  --border: #ddd8e0;
+  --accent: #37003c;
+  --accent-hover: #4d1a55;
+  --on-accent: #ffffff;
+  --danger: #b42318;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, sans-serif;
+}

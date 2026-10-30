@@ -12,4 +12,18 @@ const app = createApp(App);
 // El router se instala antes de montar para que RouterView resuelva la URL.
 app.use(createPinia());
 app.use(router);
+
+setUnauthorizedHandler(() => {
+  const session = useSessionStore(pinia);
+  const route = router.currentRoute.value;
+  session.clearLocal();
+  if (route.name === 'login') {
+    return;
+  }
+  router.push({
+    name: 'login',
+    query: route.fullPath ? { redirect: route.fullPath } : {},
+  });
+});
+
 app.mount('#app');
