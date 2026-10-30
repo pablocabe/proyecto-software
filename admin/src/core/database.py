@@ -39,6 +39,7 @@ def create_tables():
     _ensure_user_token_version()
     _ensure_system_setting_hours()
     _ensure_order_columns()
+    _ensure_authorization_columns()
 
 # Más adelante lo borramos cuando todos corramos la app
 def _ensure_user_token_version() -> None:
@@ -122,6 +123,25 @@ def _ensure_order_columns() -> None:
                     "ADD COLUMN rejection_reason VARCHAR(500) NULL"
                 )
             )
+
+
+def _ensure_authorization_columns() -> None:
+    """Agrega previous_status si la tabla authorizations ya existía sin esa columna."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(db.engine)
+    if "authorizations" not in inspector.get_table_names():
+        return
+    existing = {column["name"] for column in inspector.get_columns("authorizations")}
+    if "previous_status" in existing:
+        return
+    with db.engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE authorizations "
+                "ADD COLUMN previous_status VARCHAR(50) NULL"
+            )
+        )
 
 # Utilizar solo cuando se quiere resetear la base de datos
 def reset_db():
