@@ -1,6 +1,6 @@
 """Utilidades para parseo y formateo de fechas."""
 
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, time, timedelta, timezone
 
 
 def parse_api_date(date_string: str) -> date:
@@ -41,6 +41,51 @@ def format_iso_datetime(dt_obj: datetime | None) -> str | None:
     if dt_obj is None:
         return None
     return dt_obj.isoformat()
+
+
+def normalize_utc(dt_obj: datetime) -> datetime:
+    """Normaliza un objeto datetime a UTC con zona horaria explícita."""
+    if dt_obj.tzinfo is None:
+        return dt_obj.replace(tzinfo=timezone.utc)
+    return dt_obj.astimezone(timezone.utc)
+
+
+def parse_iso_datetime(value: str | datetime) -> datetime:
+    """
+    Convierte un string ISO 8601 (incluyendo sufijo 'Z') o un datetime en un datetime UTC.
+    Lanza ValueError si el formato es inválido.
+    """
+    if isinstance(value, datetime):
+        return normalize_utc(value)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Formato de fecha y hora ISO inválido.")
+    cleaned = value.strip()
+    if cleaned.endswith("Z"):
+        cleaned = f"{cleaned[:-1]}+00:00"
+    return normalize_utc(datetime.fromisoformat(cleaned))
+
+
+def same_instant_ms(first: datetime, second: datetime) -> bool:
+    """
+    Compara dos marcas de tiempo en UTC con resolución de milisegundos
+    (compatible con clientes JavaScript que serializan con Date.toISOString()).
+    """
+    first_ms = int(round(normalize_utc(first).timestamp() * 1000))
+    second_ms = int(round(normalize_utc(second).timestamp() * 1000))
+    return first_ms == second_ms
+
+
+def next_monotonic_utc(previous: datetime | None = None) -> datetime:
+    """
+    Retorna la fecha y hora actual en UTC garantizando un avance mínimo de 1 ms
+    respecto a `previous` para el control de concurrencia optimista.
+    """
+    now_utc = datetime.now(timezone.utc)
+    if previous is not None:
+        min_next = normalize_utc(previous) + timedelta(milliseconds=1)
+        if now_utc < min_next:
+            return min_next
+    return now_utc
 
 
 def generate_date_range(start_date: date, end_date: date) -> list[date]:
