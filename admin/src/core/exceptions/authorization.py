@@ -4,10 +4,20 @@ from core.exceptions.base import ConflictError, ForbiddenError, NotFoundError, V
 
 
 class AuthorizationValidationError(ValidationError):
-    """Errores de validación de negocio / datos inválidos (HTTP 422)."""
+    """Errores de validación de negocio / datos inválidos (HTTP 400 / 422)."""
+
+    status_code: int = 400
+
+    def __init__(self, errors: dict[str, str] | str, status_code: int = 400) -> None:
+        super().__init__(errors)
+        self.status_code = status_code
+
+
+class AuthorizationBadRequestError(AuthorizationValidationError):
+    """Solicitud inválida para una operación de autorización (HTTP 400)."""
 
     def __init__(self, errors: dict[str, str] | str) -> None:
-        super().__init__(errors)
+        super().__init__(errors, status_code=400)
 
 
 class AuthorizationNotFoundError(NotFoundError):

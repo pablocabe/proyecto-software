@@ -1,5 +1,6 @@
 """DTOs de autorización de pedidos y viandas."""
 
+from datetime import datetime
 from typing import Any
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -8,6 +9,7 @@ from core.constants.authorizations import (
     AUTHORIZATION_STATUS_RECHAZADA,
     AUTHORIZATION_STATUSES,
 )
+from core.utils.dates import parse_iso_datetime
 
 
 class AuthorizationItemDTO(BaseModel):
@@ -61,14 +63,38 @@ class OrderAuthorizationDTO(BaseModel):
         min_length=1,
         description="Lista de decisiones de autorización para las viandas del pedido",
     )
+    updated_at: datetime | None = Field(
+        default=None,
+        description="Marca de tiempo ISO de la última modificación del pedido (concurrencia optimista)",
+    )
+
+    @field_validator("updated_at", mode="before")
+    @classmethod
+    def validate_updated_at(cls, value: Any) -> datetime | None:
+        """Parsea y normaliza `updated_at` a UTC empleando el servicio de fechas."""
+        if value is None:
+            return None
+        return parse_iso_datetime(value)
 
 
 class OrderRejectDTO(BaseModel):
-    """DTO opcional para el rechazo de un pedido completo."""
+    """DTO para el rechazo de un pedido completo con motivo obligatorio."""
 
-    reason: str | None = Field(
-        default=None,
-        max_length=255,
-        description="Motivo del rechazo para fines de auditoría y trazabilidad",
+    reason: str = Field(
+        ...,
+        min_length=1,
+        max_length=500,
+        description="Motivo obligatorio del rechazo para trazabilidad",
     )
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason_not_blank(cls, value: str) -> str:
+        """Garantiza que el motivo no sea una cadena en blanco."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("El motivo del rechazo es obligatorio y no puede estar vacío.")
+        return cleaned
+
+
 
