@@ -1,4 +1,5 @@
-/* Paleta del admin (admin/static/css/styles.css), tema claro. */
+/* Paleta del admin (admin/static/css/styles.css), tema claro.
+   Se carga después de Bootstrap para que estos tokens y overrides ganen. */
 
 :root {
   --bg: #f4f3f5;
@@ -10,6 +11,16 @@
   --accent-hover: #4d1a55;
   --on-accent: #ffffff;
   --danger: #b42318;
+
+  /* Misma marca en utilidades de Bootstrap (.btn-primary, links, etc.). */
+  --bs-primary: #37003c;
+  --bs-primary-rgb: 55, 0, 60;
+  --bs-link-color: #37003c;
+  --bs-link-hover-color: #4d1a55;
+  --bs-body-bg: #f4f3f5;
+  --bs-body-color: #140f16;
+  --bs-border-color: #ddd8e0;
+  --bs-danger: #b42318;
 }
 
 body {

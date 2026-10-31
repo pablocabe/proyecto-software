@@ -7,6 +7,8 @@ import App from './App.vue';
 import router from './router';
 import { setUnauthorizedHandler } from './services/api.js';
 import { useSessionStore } from './stores/session.js';
+// Bootstrap primero; theme.css lo pisa con la paleta del admin (igual que layout.html).
+import 'bootstrap/dist/css/bootstrap.min.css';
 import './assets/theme.css';
 
 const app = createApp(App);
