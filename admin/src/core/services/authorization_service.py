@@ -97,16 +97,6 @@ class AuthorizationService:
             raise AuthorizationForbiddenError("No tenés permiso para esta operación.")
 
     @staticmethod
-    def get_by_id(authorization_id: int) -> Authorization | None:
-        """Recupera una autorización por su ID primario."""
-        return AuthorizationRepository.get_by_id(authorization_id)
-
-    @staticmethod
-    def get_by_request_detail_id(request_detail_id: int) -> Authorization | None:
-        """Recupera una autorización por el ID de la solicitud asociada."""
-        return AuthorizationRepository.get_by_request_detail_id(request_detail_id)
-
-    @staticmethod
     def calculate_order_totals(order: Order) -> dict[str, Any]:
         """Calcula de forma atómica los totales pedidos, autorizados y pendientes.
 

@@ -56,24 +56,6 @@ class AuthorizationRepository:
         db.session.rollback()
 
     @staticmethod
-    def get_by_id(authorization_id: int) -> Authorization | None:
-        """Recupera una autorización por su ID primario."""
-        return db.session.get(Authorization, authorization_id)
-
-    @staticmethod
-    def get_by_request_detail_id(request_detail_id: int) -> Authorization | None:
-        """Obtiene la autorización asociada a una vianda (RequestDetail)."""
-        stmt = (
-            select(Authorization)
-            .filter_by(request_detail_id=request_detail_id)
-            .options(
-                selectinload(Authorization.delivery),
-                selectinload(Authorization.authorizer),
-            )
-        )
-        return db.session.scalar(stmt)
-
-    @staticmethod
     def get_by_request_detail_ids(request_detail_ids: list[int]) -> list[Authorization]:
         """Recupera autorizaciones para una lista de IDs de RequestDetail."""
         if not request_detail_ids:
