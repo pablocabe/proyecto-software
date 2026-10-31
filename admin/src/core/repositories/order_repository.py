@@ -20,13 +20,6 @@ class OrderRepository:
     """
 
     @staticmethod
-    def save(order: Order) -> Order:
-        """Guarda un pedido en la base de datos realizando commit inmediato."""
-        db.session.add(order)
-        db.session.commit()
-        return order
-
-    @staticmethod
     def save_with_flush(order: Order) -> Order:
         """
         Sincroniza el pedido en Postgres (flush) para generar su ID primario
@@ -68,22 +61,6 @@ class OrderRepository:
     def rollback() -> None:
         """Revierte la transacción actual en caso de error para mantener la integridad."""
         db.session.rollback()
-
-    @staticmethod
-    def find_by_sector_and_date(sector_id: int, target_date: date) -> Order | None:
-        """Retorna el pedido existente para un sector y fecha (por load_date o meal_date)."""
-        order = db.session.scalar(
-            select(Order).filter_by(sector_id=sector_id, load_date=target_date).limit(1)
-        )
-        if order is not None:
-            return order
-
-        return db.session.scalar(
-            select(Order)
-            .join(Order.requests)
-            .filter(Order.sector_id == sector_id, RequestDetail.meal_date == target_date)
-            .limit(1)
-        )
 
     @staticmethod
     def find_conflicts_for_sector_in_dates(

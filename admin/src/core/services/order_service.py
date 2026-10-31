@@ -13,7 +13,6 @@ from core.exceptions.order import (
     OrderValidationError,
 )
 from core.models.order import Order
-from core.models.request_detail import RequestDetail
 from core.repositories.order_repository import OrderRepository
 from core.services.user_service import UserService
 from core.services.sector_service import SectorService
@@ -325,19 +324,6 @@ class OrderService:
         except Exception:
             OrderRepository.rollback()
             raise
-
-    @staticmethod
-    def get_taken_meals(start_date: date, end_date: date) -> list[dict]:
-        """Obtiene las viandas ocupadas por persona y tipo de comida en un rango."""
-        taken_records = db.session.query(
-            RequestDetail.personnel_id,
-            RequestDetail.meal_type_id
-        ).filter(
-            RequestDetail.meal_date >= start_date,
-            RequestDetail.meal_date <= end_date
-        ).distinct().all()
-
-        return [{"personnel_id": r[0], "meal_type_id": r[1]} for r in taken_records]
 
     @staticmethod
     def serialize_order_summary(order: Order, requests_list: list | None = None) -> dict:
