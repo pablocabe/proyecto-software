@@ -13,7 +13,7 @@ from core.exceptions.order import (
 )
 from core.services.order_service import OrderService
 from core.services.system_setting_service import SystemSettingService
-from core.utils.dates import parse_api_date, parse_optional_date
+from core.utils.dates import parse_optional_date
 from core.validators.order_validator import OrderCreateDTO
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
@@ -311,18 +311,3 @@ def delete_request(request_id):
         return _api_error("forbidden", str(e), 403)
     except OrderConflictError as e:
         return _api_error("conflict", str(e), 409)
-
-
-@request_api_bp.route('/availability', methods=['GET'])
-@api_permission_required("order_index")
-def check_availability():
-    """GET /api/requests/availability — consultar viandas ocupadas por rango de fechas."""
-    s_date = parse_optional_date(request.args.get("start_date"))
-    e_date = parse_optional_date(request.args.get("end_date"))
-
-    if not s_date or not e_date:
-        if request.args.get("start_date") or request.args.get("end_date"):
-            return _api_error("bad_request", "Formato de fechas inválido (YYYY-MM-DD).", 400)
-        return jsonify({"taken": []}), 200
-
-    return jsonify({"taken": OrderService.get_taken_meals(s_date, e_date)}), 200

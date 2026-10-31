@@ -50,29 +50,6 @@ class RequestDetailService:
         )
 
     @staticmethod
-    def create_request(order_id: int, personnel_id: int, meal_date: date, meal_type_id: int, menu_type_id: int, is_resident: bool = False) -> RequestDetail:
-        """
-        Valida las reglas de negocio y persiste una solicitud de vianda individual.
-        - Regla 1: Previene registros duplicados para una misma persona, fecha y tipo de comida.
-        - Regla 2: Asigna condición 'Regular' por defecto.
-        """
-        if RequestDetailRepository.exists(personnel_id, meal_date, meal_type_id):
-            raise OrderConflictError(f"La persona (ID {personnel_id}) ya tiene un pedido para la comida (ID {meal_type_id}) en la fecha {meal_date}.")
-
-        condition = "Regular" 
-        
-        new_request = RequestDetail(
-            order_id=order_id,
-            personnel_id=personnel_id,
-            meal_date=meal_date,
-            condition=condition,
-            meal_type_id=meal_type_id,
-            menu_type_id=menu_type_id
-        )
-
-        return RequestDetailRepository.save(new_request)
-
-    @staticmethod
     def _save_order_requests(
         order_id: int,
         sector_id: int,
@@ -280,28 +257,5 @@ class RequestDetailService:
             meal_data=meal_data,
             is_update=True
         )
-
-    @staticmethod
-    def get_sector_current_meals(
-        sector_id: int,
-        filter_type: str = "current",
-        custom_date: date | None = None
-    ) -> list[RequestDetail]:
-        """
-        Obtiene las viandas asignadas al personal de un sector según el filtro indicado:
-        - 'current': desde la fecha de hoy en adelante (vigentes).
-        - 'today': exclusivamente la fecha de hoy.
-        - 'all': todo el historial sin filtro de fecha.
-        - 'custom': una fecha específica provista en custom_date.
-        """
-        today = date.today()
-        if custom_date:
-            return RequestDetailRepository.get_meals_by_sector(sector_id, specific_date=custom_date)
-        elif filter_type == "today":
-            return RequestDetailRepository.get_meals_by_sector(sector_id, specific_date=today)
-        elif filter_type == "all":
-            return RequestDetailRepository.get_meals_by_sector(sector_id)
-        else:
-            return RequestDetailRepository.get_meals_by_sector(sector_id, date_from=today)
 
 
