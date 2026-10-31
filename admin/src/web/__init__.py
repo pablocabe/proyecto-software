@@ -96,8 +96,14 @@ def create_app(env="development", static_folder="../../static"):
             return None
         # El login de la API sigue abierto. GET /api/configuration tampoco
         # pide token y no entra al 503: el portal lee ahí el mensaje de
-        # mantenimiento antes de iniciar sesión. El resto de /api responde 503.
-        if endpoint in ("api_auth.login", "api_catalog.get_configuration"):
+        # mantenimiento antes de iniciar sesión. GET /api/health tampoco:
+        # el kiosco distingue “API caída” de “sitio en mantenimiento”.
+        # El resto de /api responde 503.
+        if endpoint in (
+            "api_auth.login",
+            "api_catalog.get_configuration",
+            "api_health.get_health",
+        ):
             return None
         if not SystemSettingService.is_maintenance():
             return None
