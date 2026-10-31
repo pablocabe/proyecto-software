@@ -114,12 +114,7 @@ def _extract_meal_data_and_dates(body: dict):
     start_date = parse_optional_date(body.get("start_date")) or parse_optional_date(raw_date)
     end_date = parse_optional_date(body.get("end_date")) or parse_optional_date(raw_date) or start_date
 
-    raw_excluded = (
-        body.get("excluded_dates")
-        or body.get("exclude_dates")
-        or body.get("fechas_excluidas")
-        or []
-    )
+    raw_excluded = body.get("excluded_dates") or []
     excluded_dates: set[date] = set()
     if isinstance(raw_excluded, list):
         for item in raw_excluded:
@@ -180,8 +175,11 @@ def create_request():
         if not start_date or not end_date:
             return _api_error("bad_request", "Las fechas del pedido son requeridas.", 400)
 
-        load_date = parse_optional_date(body.get("load_date")) or start_date or date.today()
-        order_dto = OrderCreateDTO(load_date=load_date, service_chief_id=user.id, sector_id=user.sector_id)
+        order_dto = OrderCreateDTO(
+            load_date=start_date,
+            service_chief_id=user.id,
+            sector_id=user.sector_id,
+        )
 
         orders = OrderService.create_orders_for_period(
             order_dto=order_dto,
