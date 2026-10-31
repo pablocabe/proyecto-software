@@ -37,11 +37,6 @@ class PersonnelService:
         return person
 
     @staticmethod
-    def find_by_dni(dni: str) -> Personnel | None:
-        """Persona por DNI, o None si no existe."""
-        return PersonnelRepository.get_by_dni(dni)
-
-    @staticmethod
     def get_by_ids(personnel_ids: set[int]) -> list[Personnel]:
         """Lista las personas cuyos ids están en el conjunto."""
         return PersonnelRepository.get_by_ids(personnel_ids)
