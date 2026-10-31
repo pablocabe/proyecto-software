@@ -3,13 +3,6 @@
 from datetime import datetime, date, time, timedelta, timezone
 
 
-def parse_api_date(date_string: str) -> date:
-    """
-    Convierte un string (ej. '2026-10-19') recibido del JSON en un objeto date de Python.
-    """
-    return datetime.strptime(date_string.strip(), "%Y-%m-%d").date()
-
-
 def parse_optional_date(date_string: str | None, default: date | None = None) -> date | None:
     """
     Convierte un string opcional en date. Si es None o vacío, retorna el default.
