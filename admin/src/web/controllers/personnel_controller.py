@@ -239,7 +239,11 @@ def import_csv():
         flash("El archivo debe tener formato .csv.", "error")
         return redirect(url_for("personnel.index"))
 
-    summary = PersonnelService.import_from_csv(file.stream)
+    try:
+        summary = PersonnelService.import_from_csv(file.stream)
+    except UnicodeDecodeError:
+        flash("El archivo debe estar codificado en UTF-8.", "error")
+        return redirect(url_for("personnel.index"))
 
     msg = (
         f"Importación completada: {summary['imported_count']} personas añadidas "

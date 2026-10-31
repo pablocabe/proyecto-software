@@ -6,52 +6,24 @@ from typing import Any, Iterable
 
 
 def read_csv(stream: Any) -> list[tuple[int, dict[str, str]]]:
-    """Lee un stream o archivo CSV genérico.
+    """Lee un CSV separado por comas en UTF-8, con o sin BOM.
 
-    Detecta automáticamente codificación (utf-8, utf-8-sig, latin-1) y
-    delimitador (coma, punto y coma, tab). Normaliza las cabeceras a minúsculas
-    con guiones bajos.
-
-    Retorna una lista de tuplas: (número_de_fila, diccionario_con_datos).
+    Devuelve (número de fila, datos) con los valores recortados. La fila 1 es
+    la cabecera. Si el archivo no es UTF-8, lanza UnicodeDecodeError.
     """
     raw_data = stream.read()
-    if isinstance(raw_data, bytes):
-        try:
-            text = raw_data.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            text = raw_data.decode("latin-1")
-    else:
-        text = str(raw_data)
-
+    text = raw_data.decode("utf-8-sig") if isinstance(raw_data, bytes) else str(raw_data)
     if not text.strip():
         return []
 
-    sample = text[:2048] if len(text) > 2048 else text
-    try:
-        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
-        delimiter = dialect.delimiter
-    except Exception:
-        delimiter = ","
-
-    reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
-
-    if reader.fieldnames:
-        reader.fieldnames = [
-            header.strip().lower().replace(" ", "_")
-            for header in reader.fieldnames
-            if header
-        ]
-
-    rows: list[tuple[int, dict[str, str]]] = []
-    for row_number, row in enumerate(reader, start=2):
-        cleaned_row = {
-            k: (v.strip() if isinstance(v, str) else v)
-            for k, v in row.items()
-            if k is not None
-        }
-        rows.append((row_number, cleaned_row))
-
-    return rows
+    reader = csv.DictReader(io.StringIO(text))
+    return [
+        (
+            row_number,
+            {key: (value or "").strip() for key, value in row.items() if key is not None},
+        )
+        for row_number, row in enumerate(reader, start=2)
+    ]
 
 
 def generate_csv_bytes(

@@ -334,7 +334,7 @@ class PersonnelService:
 
     @staticmethod
     def import_from_csv(stream: Any) -> dict[str, Any]:
-        """Importa personal desde CSV mapeando columnas en español e inglés."""
+        """Importa personal desde el CSV dni, first_name, last_name, personnel_type, sector, menu_type."""
         personnel_types = {pt.name.lower(): pt.id for pt in PersonnelTypeService.list_all()}
         menu_types = {mt.name.lower(): mt.id for mt in MenuTypeService.list_all()}
         sectors = {s.name.lower(): s.id for s in SectorService.list_active()}
@@ -344,15 +344,15 @@ class PersonnelService:
         for row_number, row in read_csv(stream):
             results["total_processed"] += 1
             dni = (row.get("dni") or "").strip()
-            pt_name = (row.get("personnel_type") or row.get("tipo_personal") or "").strip().lower()
+            pt_name = (row.get("personnel_type") or "").strip().lower()
             sector_name = (row.get("sector") or "").strip().lower()
-            mt_name = (row.get("menu_type") or row.get("menu") or row.get("tipo_menu") or "").strip().lower()
+            mt_name = (row.get("menu_type") or "").strip().lower()
 
             try:
                 dto = PersonnelFormDTO(
                     dni=dni,
-                    first_name=(row.get("first_name") or row.get("nombre") or "").strip(),
-                    last_name=(row.get("last_name") or row.get("apellido") or "").strip(),
+                    first_name=(row.get("first_name") or "").strip(),
+                    last_name=(row.get("last_name") or "").strip(),
                     personnel_type_id=personnel_types.get(pt_name, 0),
                     sector_id=sectors.get(sector_name) if sector_name else None,
                     menu_type_id=menu_types.get(mt_name, 0),
