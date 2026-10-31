@@ -30,11 +30,6 @@ class SectorService:
         return SectorRepository.list_active()
 
     @staticmethod
-    def list_all() -> list[Sector]:
-        """Lista todos los sectores."""
-        return SectorRepository.list_all()
-
-    @staticmethod
     def list(
         *,
         name: str | None = None,
