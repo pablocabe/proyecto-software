@@ -6,6 +6,7 @@ from sqlalchemy.orm import selectinload
 
 from core.database import db
 from core.models.authorization import Authorization
+from core.models.order import Order
 from core.models.request_detail import RequestDetail
 from core.models.personnel import Personnel
 from core.constants.authorizations import AUTHORIZATION_STATUS_AUTORIZADA
@@ -73,9 +74,14 @@ class AuthorizationRepository:
     @staticmethod
     def exists_for_authorizer(user_id: int) -> bool:
         """True si el usuario firmó al menos una autorización."""
-        return db.session.scalar(
-            select(Authorization.id).where(Authorization.authorizer_id == user_id).limit(1)
-        ) is not None
+        return (
+            db.session.scalar(
+                select(Authorization.id)
+                .where(Authorization.authorizer_id == user_id)
+                .limit(1)
+            )
+            is not None
+        )
 
     @staticmethod
     def list_by_order_id(order_id: int) -> list[Authorization]:
@@ -95,6 +101,8 @@ class AuthorizationRepository:
     def get_authorized_meals(
         *,
         specific_date: date | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
         dni: str | None = None,
         name: str | None = None,
         sector_id: int | None = None,
@@ -104,6 +112,7 @@ class AuthorizationRepository:
         """Consulta viandas que cuenten con autorización en estado 'Autorizada'.
 
         Utilizado para verificación en Comedor y Servicio de Alimentación (GET /api/authorized-meals).
+        `specific_date` es un día. `start_date` y `end_date` son el rango del CSV.
         Carga de forma anticipada las relaciones necesarias para evitar N+1 queries.
         """
         stmt = (
@@ -111,18 +120,28 @@ class AuthorizationRepository:
             .join(RequestDetail.authorization)
             .join(RequestDetail.personnel)
             .options(
-                selectinload(RequestDetail.personnel),
+                selectinload(RequestDetail.personnel).selectinload(Personnel.sector),
                 selectinload(RequestDetail.meal_type),
                 selectinload(RequestDetail.menu_type),
-                selectinload(RequestDetail.order),
-                selectinload(RequestDetail.authorization).selectinload(Authorization.delivery),
-                selectinload(RequestDetail.authorization).selectinload(Authorization.authorizer),
+                selectinload(RequestDetail.order).selectinload(Order.sector),
+                selectinload(RequestDetail.authorization).selectinload(
+                    Authorization.delivery
+                ),
+                selectinload(RequestDetail.authorization).selectinload(
+                    Authorization.authorizer
+                ),
             )
             .where(Authorization.status == AUTHORIZATION_STATUS_AUTORIZADA)
         )
 
         if specific_date is not None:
             stmt = stmt.where(RequestDetail.meal_date == specific_date)
+
+        if start_date is not None:
+            stmt = stmt.where(RequestDetail.meal_date >= start_date)
+
+        if end_date is not None:
+            stmt = stmt.where(RequestDetail.meal_date <= end_date)
 
         if person_id is not None:
             stmt = stmt.where(RequestDetail.personnel_id == person_id)
@@ -150,4 +169,3 @@ class AuthorizationRepository:
         )
 
         return list(db.session.scalars(stmt).all())
-

@@ -69,7 +69,9 @@ class AuthorizationService:
             expected_utc = parse_iso_datetime(expected_updated_at)
         except ValueError as exc:
             raise AuthorizationBadRequestError(
-                {"updated_at": "Formato de fecha y hora de última modificación inválido."}
+                {
+                    "updated_at": "Formato de fecha y hora de última modificación inválido."
+                }
             ) from exc
 
         if not same_instant_ms(order.updated_at, expected_utc):
@@ -91,7 +93,9 @@ class AuthorizationService:
         """
         user = UserService.find_by_id(authorizer_id)
         if not user or not user.is_active:
-            raise AuthorizationForbiddenError("El usuario autorizador no existe o se encuentra inactivo.")
+            raise AuthorizationForbiddenError(
+                "El usuario autorizador no existe o se encuentra inactivo."
+            )
 
         if permission not in AuthService.permission_names_for(user):
             raise AuthorizationForbiddenError("No tenés permiso para esta operación.")
@@ -131,8 +135,12 @@ class AuthorizationService:
             auth = req.authorization
             if auth is not None:
                 if auth.status == AUTHORIZATION_STATUS_AUTORIZADA:
-                    authorized_by_meal[meal_name] = authorized_by_meal.get(meal_name, 0) + 1
-                    authorized_by_menu[menu_name] = authorized_by_menu.get(menu_name, 0) + 1
+                    authorized_by_meal[meal_name] = (
+                        authorized_by_meal.get(meal_name, 0) + 1
+                    )
+                    authorized_by_menu[menu_name] = (
+                        authorized_by_menu.get(menu_name, 0) + 1
+                    )
                     if req.condition == "Regular":
                         authorized_regular += 1
                     else:
@@ -183,29 +191,41 @@ class AuthorizationService:
         nominated_requests: list[dict[str, Any]] = []
         for req in order.requests:
             auth = req.authorization
-            nominated_requests.append({
-                "request_detail_id": req.id,
-                "meal_date": format_api_date(req.meal_date),
-                "meal_type_id": req.meal_type_id,
-                "meal_type": req.meal_type.type if req.meal_type else None,
-                "menu_type_id": req.menu_type_id,
-                "menu_type": req.menu_type.name if req.menu_type else None,
-                "condition": req.condition,
-                "personnel": {
-                    "id": req.personnel.id if req.personnel else req.personnel_id,
-                    "dni": req.personnel.dni if req.personnel else None,
-                    "first_name": req.personnel.first_name if req.personnel else None,
-                    "last_name": req.personnel.last_name if req.personnel else None,
-                },
-                "authorization": {
-                    "id": auth.id if auth else None,
-                    "status": auth.status if auth else None,
-                    "previous_status": auth.previous_status if auth else None,
-                    "processed_at": format_iso_datetime(auth.processed_at) if auth else None,
-                    "authorizer_id": auth.authorizer_id if auth else None,
-                    "is_delivered": (auth.delivery is not None) if auth else False,
-                } if auth else None,
-            })
+            nominated_requests.append(
+                {
+                    "request_detail_id": req.id,
+                    "meal_date": format_api_date(req.meal_date),
+                    "meal_type_id": req.meal_type_id,
+                    "meal_type": req.meal_type.type if req.meal_type else None,
+                    "menu_type_id": req.menu_type_id,
+                    "menu_type": req.menu_type.name if req.menu_type else None,
+                    "condition": req.condition,
+                    "personnel": {
+                        "id": req.personnel.id if req.personnel else req.personnel_id,
+                        "dni": req.personnel.dni if req.personnel else None,
+                        "first_name": (
+                            req.personnel.first_name if req.personnel else None
+                        ),
+                        "last_name": req.personnel.last_name if req.personnel else None,
+                    },
+                    "authorization": (
+                        {
+                            "id": auth.id if auth else None,
+                            "status": auth.status if auth else None,
+                            "previous_status": auth.previous_status if auth else None,
+                            "processed_at": (
+                                format_iso_datetime(auth.processed_at) if auth else None
+                            ),
+                            "authorizer_id": auth.authorizer_id if auth else None,
+                            "is_delivered": (
+                                (auth.delivery is not None) if auth else False
+                            ),
+                        }
+                        if auth
+                        else None
+                    ),
+                }
+            )
 
         return {
             "order_id": order.id,
@@ -215,8 +235,16 @@ class AuthorizationService:
             "updated_at": format_iso_datetime(order.updated_at),
             "rejection_reason": order.rejection_reason,
             "service_chief": {
-                "id": order.service_chief.id if order.service_chief else order.service_chief_id,
-                "name": f"{order.service_chief.first_name} {order.service_chief.last_name}" if order.service_chief else None,
+                "id": (
+                    order.service_chief.id
+                    if order.service_chief
+                    else order.service_chief_id
+                ),
+                "name": (
+                    f"{order.service_chief.first_name} {order.service_chief.last_name}"
+                    if order.service_chief
+                    else None
+                ),
             },
             "status": totals["status"],
             "totals": totals,
@@ -259,7 +287,10 @@ class AuthorizationService:
             )
 
         # Invariante global del pedido: no modificar si alguna comida ya fue entregada
-        if any(req.authorization and req.authorization.delivery is not None for req in order.requests):
+        if any(
+            req.authorization and req.authorization.delivery is not None
+            for req in order.requests
+        ):
             raise AuthorizationConflictError(
                 "No se puede modificar la autorización porque una o más comidas del pedido ya fueron entregadas."
             )
@@ -268,26 +299,42 @@ class AuthorizationService:
         AuthorizationService._verify_optimistic_concurrency(order, expected_updated_at)
 
         if not items:
-            raise AuthorizationBadRequestError({"items": "Debe enviar al menos una solicitud para autorizar."})
+            raise AuthorizationBadRequestError(
+                {"items": "Debe enviar al menos una solicitud para autorizar."}
+            )
 
         # Mapeo de solicitudes legítimas del pedido
-        order_requests_map: dict[int, RequestDetail] = {req.id: req for req in order.requests}
+        order_requests_map: dict[int, RequestDetail] = {
+            req.id: req for req in order.requests
+        }
 
         now_utc = next_monotonic_utc(order.updated_at)
         authorizations_to_save: list[Authorization] = []
 
         for item in items:
-            req_id = item.request_detail_id if isinstance(item, AuthorizationItemDTO) else item.get("request_detail_id")
-            status = item.status if isinstance(item, AuthorizationItemDTO) else item.get("status")
+            req_id = (
+                item.request_detail_id
+                if isinstance(item, AuthorizationItemDTO)
+                else item.get("request_detail_id")
+            )
+            status = (
+                item.status
+                if isinstance(item, AuthorizationItemDTO)
+                else item.get("status")
+            )
 
             if not req_id or req_id not in order_requests_map:
                 raise AuthorizationBadRequestError(
-                    {"request_detail_id": f"La solicitud {req_id} no pertenece al pedido ID {order_id}."}
+                    {
+                        "request_detail_id": f"La solicitud {req_id} no pertenece al pedido ID {order_id}."
+                    }
                 )
 
             if status not in AUTHORIZATION_STATUSES:
                 raise AuthorizationBadRequestError(
-                    {"status": f"Estado de autorización inválido '{status}'. Valores permitidos: {', '.join(AUTHORIZATION_STATUSES)}."}
+                    {
+                        "status": f"Estado de autorización inválido '{status}'. Valores permitidos: {', '.join(AUTHORIZATION_STATUSES)}."
+                    }
                 )
 
             req = order_requests_map[req_id]
@@ -379,7 +426,9 @@ class AuthorizationService:
         # Verificar si alguna solicitud ya tiene entrega
         for req in order.requests:
             if req.authorization and req.authorization.delivery is not None:
-                raise AuthorizationConflictError("No se puede rechazar un pedido con comidas ya entregadas.")
+                raise AuthorizationConflictError(
+                    "No se puede rechazar un pedido con comidas ya entregadas."
+                )
 
         now_utc = next_monotonic_utc(order.updated_at)
         order.rejection_reason = cleaned_reason
@@ -453,7 +502,9 @@ class AuthorizationService:
                 normalized_condition = "Excepcion"
             elif cond_clean not in ("todas", "all", "todos"):
                 raise AuthorizationBadRequestError(
-                    {"condition": f"Condición inválida '{condition}'. Use 'regular', 'excepcion' o 'todas'."}
+                    {
+                        "condition": f"Condición inválida '{condition}'. Use 'regular', 'excepcion' o 'todas'."
+                    }
                 )
 
         # Obtenemos pedidos mediante OrderService
@@ -475,21 +526,29 @@ class AuthorizationService:
             # 2. Filtro por rango de fechas
             order_requests = o.requests
             if start_date is not None:
-                order_requests = [r for r in order_requests if r.meal_date >= start_date]
+                order_requests = [
+                    r for r in order_requests if r.meal_date >= start_date
+                ]
             if end_date is not None:
                 order_requests = [r for r in order_requests if r.meal_date <= end_date]
 
             # 3. Filtro por tipo de comida
             if meal_type_id is not None:
-                order_requests = [r for r in order_requests if r.meal_type_id == meal_type_id]
+                order_requests = [
+                    r for r in order_requests if r.meal_type_id == meal_type_id
+                ]
 
             # 4. Filtro por tipo de menú
             if menu_type_id is not None:
-                order_requests = [r for r in order_requests if r.menu_type_id == menu_type_id]
+                order_requests = [
+                    r for r in order_requests if r.menu_type_id == menu_type_id
+                ]
 
             # 5. Filtro por condición (Regular / Excepcion)
             if normalized_condition is not None:
-                order_requests = [r for r in order_requests if r.condition == normalized_condition]
+                order_requests = [
+                    r for r in order_requests if r.condition == normalized_condition
+                ]
 
             # Si el pedido no tiene viandas que cumplan los filtros de fecha/comida/menú/condición, se excluye
             if not order_requests and o.requests:
@@ -507,23 +566,25 @@ class AuthorizationService:
         results: list[dict[str, Any]] = []
         for o in paginated:
             totals = AuthorizationService.calculate_order_totals(o)
-            results.append({
-                "id": o.id,
-                "sector_id": o.sector_id,
-                "sector_name": o.sector.name if o.sector else None,
-                "load_date": format_api_date(o.load_date),
-                "updated_at": format_iso_datetime(o.updated_at),
-                "rejection_reason": o.rejection_reason,
-                "status": totals["status"],
-                "total_requested": totals["total_requested"],
-                "total_authorized": totals["total_authorized"],
-                "requested_by_meal": totals["requested"]["by_meal"],
-                "authorized_by_meal": totals["authorized"]["by_meal"],
-                "requested_by_menu": totals["requested"]["by_menu"],
-                "authorized_by_menu": totals["authorized"]["by_menu"],
-                "regular_count": totals["requested"]["regular"],
-                "exception_count": totals["requested"]["exception"],
-            })
+            results.append(
+                {
+                    "id": o.id,
+                    "sector_id": o.sector_id,
+                    "sector_name": o.sector.name if o.sector else None,
+                    "load_date": format_api_date(o.load_date),
+                    "updated_at": format_iso_datetime(o.updated_at),
+                    "rejection_reason": o.rejection_reason,
+                    "status": totals["status"],
+                    "total_requested": totals["total_requested"],
+                    "total_authorized": totals["total_authorized"],
+                    "requested_by_meal": totals["requested"]["by_meal"],
+                    "authorized_by_meal": totals["authorized"]["by_meal"],
+                    "requested_by_menu": totals["requested"]["by_menu"],
+                    "authorized_by_menu": totals["authorized"]["by_menu"],
+                    "regular_count": totals["requested"]["regular"],
+                    "exception_count": totals["requested"]["exception"],
+                }
+            )
 
         return results, total_count
 
@@ -554,26 +615,98 @@ class AuthorizationService:
         for req in meals:
             auth = req.authorization
             is_delivered = auth.delivery is not None if auth else False
-            results.append({
-                "request_detail_id": req.id,
-                "meal_date": format_api_date(req.meal_date),
-                "meal_type_id": req.meal_type_id,
-                "meal_type": req.meal_type.type if req.meal_type else None,
-                "menu_type_id": req.menu_type_id,
-                "menu_type": req.menu_type.name if req.menu_type else None,
-                "condition": req.condition,
-                "personnel": {
-                    "id": req.personnel.id,
-                    "dni": req.personnel.dni,
-                    "first_name": req.personnel.first_name,
-                    "last_name": req.personnel.last_name,
-                    "sector_id": req.personnel.sector_id,
-                },
-                "authorization_id": auth.id if auth else None,
-                "is_delivered": is_delivered,
-            })
+            results.append(
+                {
+                    "request_detail_id": req.id,
+                    "meal_date": format_api_date(req.meal_date),
+                    "meal_type_id": req.meal_type_id,
+                    "meal_type": req.meal_type.type if req.meal_type else None,
+                    "menu_type_id": req.menu_type_id,
+                    "menu_type": req.menu_type.name if req.menu_type else None,
+                    "condition": req.condition,
+                    "personnel": {
+                        "id": req.personnel.id,
+                        "dni": req.personnel.dni,
+                        "first_name": req.personnel.first_name,
+                        "last_name": req.personnel.last_name,
+                        "sector_id": req.personnel.sector_id,
+                    },
+                    "authorization_id": auth.id if auth else None,
+                    "is_delivered": is_delivered,
+                }
+            )
 
         return results
+
+    @staticmethod
+    def export_authorized_meals_rows(
+        *,
+        start_date: date,
+        end_date: date,
+        dni: str | None = None,
+        name: str | None = None,
+        sector_id: int | None = None,
+        meal_type_id: int | None = None,
+    ) -> list[dict[str, str]]:
+        """Una fila por persona para el CSV de GET /api/authorized-meals.
+
+        Usa los mismos filtros que el listado JSON y el rango completo, sin
+        paginar. Cada comida queda en Sí o No. El sector es el del pedido
+        que autorizó la vianda; si hay más de uno, se listan.
+        """
+        meals = AuthorizationRepository.get_authorized_meals(
+            start_date=start_date,
+            end_date=end_date,
+            dni=dni,
+            name=name,
+            sector_id=sector_id,
+            meal_type_id=meal_type_id,
+        )
+        people: dict[int, dict[str, Any]] = {}
+        for req in meals:
+            person = req.personnel
+            bucket = people.setdefault(
+                person.id,
+                {
+                    "last_name": person.last_name or "",
+                    "first_name": person.first_name or "",
+                    "dni": person.dni or "",
+                    "sectors": set(),
+                    "menus": set(),
+                    "meals": set(),
+                },
+            )
+            sector_name = ""
+            if req.order is not None and req.order.sector is not None:
+                sector_name = req.order.sector.name or ""
+            elif person.sector is not None:
+                sector_name = person.sector.name or ""
+            if sector_name:
+                bucket["sectors"].add(sector_name)
+            if req.menu_type is not None and req.menu_type.name:
+                bucket["menus"].add(req.menu_type.name)
+            if req.meal_type is not None and req.meal_type.type:
+                bucket["meals"].add(req.meal_type.type.strip().casefold())
+
+        rows: list[dict[str, str]] = []
+        ordered = sorted(
+            people.values(),
+            key=lambda item: (item["last_name"], item["first_name"], item["dni"]),
+        )
+        for bucket in ordered:
+            full_name = ", ".join(
+                part for part in (bucket["last_name"], bucket["first_name"]) if part
+            )
+            row = {
+                "apellido y nombre": full_name,
+                "DNI": bucket["dni"],
+                "sector": ", ".join(sorted(bucket["sectors"])),
+                "tipo de menú": ", ".join(sorted(bucket["menus"])),
+            }
+            for meal_name in ("desayuno", "almuerzo", "merienda", "cena"):
+                row[meal_name] = "Sí" if meal_name in bucket["meals"] else "No"
+            rows.append(row)
+        return rows
 
     @staticmethod
     def get_authorized_meals_for_person(
@@ -584,11 +717,12 @@ class AuthorizationService:
         try:
             person = PersonnelService.get(person_id)
         except PersonnelNotFoundError:
-            raise AuthorizationNotFoundError(f"La persona con ID {person_id} no existe.")
+            raise AuthorizationNotFoundError(
+                f"La persona con ID {person_id} no existe."
+            )
 
         target_date = meal_date or date.today()
         return AuthorizationService.get_authorized_meals(
             person_id=person_id,
             specific_date=target_date,
         )
-
