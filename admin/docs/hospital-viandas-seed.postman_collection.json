@@ -1089,53 +1089,6 @@
           ]
         },
         {
-          "name": "GET /api/requests/availability (Disponibilidad para 2026-10-25)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json",
-                "type": "text"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/requests/availability?start_date=2026-10-25&end_date=2026-10-25",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "requests",
-                "availability"
-              ],
-              "query": [
-                {
-                  "key": "start_date",
-                  "value": "2026-10-25"
-                },
-                {
-                  "key": "end_date",
-                  "value": "2026-10-25"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ]
-        },
-        {
           "name": "POST /api/requests (Crear pedido 3 viandas para 2026-10-25)",
           "request": {
             "method": "POST",
