@@ -27,20 +27,6 @@ class QuotaRepository:
         return db.session.scalar(stmt)
 
     @staticmethod
-    def get_amount_locked(sector_id: int, meal_type_id: int) -> int:
-        """Retorna el cupo de un sector para una comida bloqueando la fila."""
-        stmt = (
-            select(Quota)
-            .where(
-                Quota.sector_id == sector_id,
-                Quota.meal_type_id == meal_type_id,
-            )
-            .with_for_update()
-        )
-        quota = db.session.scalar(stmt)
-        return quota.amount if quota else 0
-
-    @staticmethod
     def get_amounts_locked(sector_id: int, meal_type_ids: list[int] | set[int]) -> dict[int, int]:
         """Retorna un mapa {meal_type_id: amount} bloqueando las filas en orden ascendente."""
         if not meal_type_ids:

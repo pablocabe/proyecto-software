@@ -47,16 +47,6 @@ class QuotaService:
         return quota
 
     @staticmethod
-    def get_by_sector_and_meal(sector_id: int, meal_type_id: int) -> Quota | None:
-        """Obtiene el cupo vigente para un sector y tipo de comida."""
-        return QuotaRepository.get_by_sector_and_meal(sector_id, meal_type_id)
-
-    @staticmethod
-    def get_amount_locked(sector_id: int, meal_type_id: int) -> int:
-        """Obtiene el límite de cupo bloqueando la fila."""
-        return QuotaRepository.get_amount_locked(sector_id, meal_type_id)
-
-    @staticmethod
     def get_amounts_locked(sector_id: int, meal_type_ids: list[int] | set[int]) -> dict[int, int]:
         """Obtiene los límites de cupo bloqueando las filas en orden determinista."""
         return QuotaRepository.get_amounts_locked(sector_id, meal_type_ids)
