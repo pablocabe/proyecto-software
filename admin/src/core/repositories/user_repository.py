@@ -11,7 +11,7 @@ _SORT_FIELDS = frozenset({"created_at", "name", "email"})
 
 
 class UserRepository:
-    """Acceso a BD de la entidad User. No consulta otras tablas."""
+    """Acceso a BD de la entidad User."""
 
     @staticmethod
     def get_by_id(user_id: int) -> User | None:
@@ -27,11 +27,6 @@ class UserRepository:
     def get_by_dni(dni: str) -> User | None:
         """Obtiene un usuario por DNI."""
         return db.session.scalar(select(User).filter_by(dni=dni))
-
-    @staticmethod
-    def list_all() -> list[User]:
-        """Lista todos los usuarios."""
-        return list(db.session.scalars(select(User)).all())
 
     @staticmethod
     def list_paginated(
@@ -144,26 +139,3 @@ class UserRepository:
         if field == "email":
             return stmt.order_by(direction(User.email))
         return stmt.order_by(direction(User.created_at))
-
-    @staticmethod
-    def list_by_role_and_sector(role_id: int, sector_id: int | None = None) -> list[User]:
-        """Lista usuarios por rol. Si se pasa un sector_id, incluye a los libres (sector_id is None) y a los que ya pertenecen a ese sector_id.
-        Si no se pasa sector_id, solo trae a los libres."""
-        stmt = select(User).where(User.role_id == role_id)
-
-        if sector_id is not None:
-            # Traer los que están libres O los que ya están en el sector que estamos editando
-            stmt = stmt.where(
-                or_(
-                    User.sector_id.is_(None),
-                    User.sector_id == sector_id
-                )
-            )
-        else:
-            # Si es un alta (sector_id es None), solo traer los que están libres
-            stmt = stmt.where(User.sector_id.is_(None))
-
-        # Ordenar alfabéticamente para que el menú del HTML sea fácil de leer
-        stmt = stmt.order_by(User.last_name, User.first_name)
-
-        return list(db.session.scalars(stmt).all())

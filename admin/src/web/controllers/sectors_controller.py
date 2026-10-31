@@ -13,9 +13,7 @@ from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.services.role_service import RoleService
 from core.services.sector_service import SectorService, SectorValidationError, SectorNotFoundError
 from core.services.system_setting_service import SystemSettingService
-from core.services.user_service import (
-    UserService,
-)
+from core.services.user_service import UserService
 from core.validators.sector_validator import SectorFormDTO
 
 from ..helpers.auth import permission_required

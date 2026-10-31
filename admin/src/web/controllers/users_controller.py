@@ -9,13 +9,10 @@ from math import ceil
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from pydantic import ValidationError
 
+from core.exceptions.user import UserNotFoundError, UserValidationError
 from core.services.role_service import RoleService
 from core.services.sector_service import SectorService
-from core.services.user_service import (
-    UserNotFoundError,
-    UserService,
-    UserValidationError,
-)
+from core.services.user_service import UserService
 from core.validators.user_validators import UserCreateDTO, UserUpdateDTO
 
 from ..helpers.auth import permission_required

@@ -93,7 +93,7 @@ class UserService:
 
         errors = UserService._validate_references(dto, user_id=user_id)
 
-        if not dto.is_active and UserService._is_protected_admin(user):
+        if not dto.is_active and UserService.is_protected_admin(user):
             errors["is_active"] = "admin_not_blockable"
 
         if errors:
@@ -131,7 +131,7 @@ class UserService:
         if user is None:
             raise UserNotFoundError()
 
-        if user.is_active and UserService._is_protected_admin(user):
+        if user.is_active and UserService.is_protected_admin(user):
             raise UserValidationError({"form": "admin_not_destroyable"})
 
         user.is_active = not user.is_active
@@ -150,7 +150,7 @@ class UserService:
         if user is None:
             raise UserNotFoundError()
 
-        if UserService._is_protected_admin(user):
+        if UserService.is_protected_admin(user):
             raise UserValidationError({"form": "admin_not_destroyable"})
 
         has_history = (
@@ -210,10 +210,6 @@ class UserService:
             return True
         role = RoleService.get(user.role_id)
         return role is not None and role.name == ROLE_ADMINISTRADOR
-
-    @staticmethod
-    def _is_protected_admin(user: User) -> bool:
-        return UserService.is_protected_admin(user)
 
     @staticmethod
     def assign_sector(user_id: int, sector_id: int) -> User:
@@ -292,18 +288,6 @@ class UserService:
         asignados = [jefe for jefe in jefes if jefe.sector_id is not None]
         asignados.sort(key=lambda j: (j.last_name.lower(), j.first_name.lower()))
         return asignados
-
-    @staticmethod
-    def list_jefes(sector_id: int | None = None) -> list[User]:
-        """Devuelve jefes libres, o libres + los del sector si se indica sector_id."""
-        jefe_role_id = UserService._jefe_role_id()
-        if jefe_role_id is None:
-            return []
-
-        return UserRepository.list_by_role_and_sector(
-            role_id=jefe_role_id,
-            sector_id=sector_id,
-        )
 
     @staticmethod
     def list_jefes_for_sector_form(sector_id: int | None = None) -> list[User]:

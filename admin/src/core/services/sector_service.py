@@ -202,7 +202,8 @@ class SectorService:
 
     @staticmethod
     def _sync_chiefs(sector: Sector, new_chief_ids: list[int]) -> None:
-        from core.services.user_service import UserService, UserValidationError
+        from core.exceptions.user import UserValidationError
+        from core.services.user_service import UserService
 
         #IDs numéricos de los jefes que el sector tiene actualmente
         current_chief_ids = {chief.id for chief in sector.chiefs_of_sector}
