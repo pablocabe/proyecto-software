@@ -79,33 +79,6 @@ class OrderService:
         return OrderRepository.exists_for_sector(sector_id)
 
     @staticmethod
-    def create_order(dto: OrderCreateDTO) -> Order:
-        """
-        Aplica las reglas de negocio y persiste el encabezado del Pedido con flush.
-        - Valida que el jefe y el sector existan, estén activos y vinculados entre sí.
-        - Verifica que no exista ya un pedido para ese sector en la misma fecha.
-        """
-        errors = OrderService._validate_references(dto.service_chief_id, dto.sector_id)
-        if errors:
-            raise OrderValidationError(errors)
-
-        existing = OrderRepository.find_by_sector_and_date(dto.sector_id, dto.load_date)
-        if existing is not None:
-            raise OrderConflictError(
-                "Ya existe un pedido cargado para este sector en la fecha indicada.",
-                fields={"dates": [{"date": dto.load_date.isoformat(), "request_id": existing.id}]},
-            )
-
-        new_order = Order(
-            load_date=dto.load_date,
-            service_chief_id=dto.service_chief_id,
-            sector_id=dto.sector_id,
-            updated_at=datetime.now(timezone.utc),
-        )
-
-        return OrderRepository.save_with_flush(new_order)
-
-    @staticmethod
     def create_orders_for_period(
         order_dto: OrderCreateDTO,
         start_date: date,
@@ -185,27 +158,6 @@ class OrderService:
         except Exception:
             OrderRepository.rollback()
             raise
-
-    @staticmethod
-    def create_full_order(
-        order_dto: OrderCreateDTO,
-        start_date: date,
-        end_date: date,
-        meal_data: dict,
-        excluded_dates: set[date] | None = None,
-    ) -> Order:
-        """
-        Crea los pedidos del período (uno por fecha) y retorna el primer pedido generado.
-        """
-        created_orders = OrderService.create_orders_for_period(
-            order_dto=order_dto,
-            start_date=start_date,
-            end_date=end_date,
-            meal_data=meal_data,
-            excluded_dates=excluded_dates,
-        )
-        return created_orders[0]
-
 
     @staticmethod
     def _validate_references(service_chief_id: int, sector_id: int) -> dict[str, str]:

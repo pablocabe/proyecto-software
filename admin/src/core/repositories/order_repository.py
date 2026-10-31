@@ -131,48 +131,6 @@ class OrderRepository:
         ]
 
     @staticmethod
-    def exists_for_sector_and_date(sector_id: int, target_date: date) -> bool:
-        """
-        Verifica de forma atómica si ya existe un pedido registrado para el sector en una fecha.
-        Comprueba tanto la fecha de carga (load_date) como las fechas de viandas asociadas (meal_date).
-        """
-        return OrderRepository.find_by_sector_and_date(sector_id, target_date) is not None
-
-    @staticmethod
-    def exists_for_sector_in_range(
-        sector_id: int,
-        start_date: date,
-        end_date: date,
-        exclude_order_id: int | None = None
-    ) -> bool:
-        """
-        Verifica si ya existen pedidos o viandas registradas para el sector dentro de un rango de fechas.
-        """
-        stmt_order = select(Order.id).filter(
-            Order.sector_id == sector_id,
-            Order.load_date >= start_date,
-            Order.load_date <= end_date
-        )
-        if exclude_order_id is not None:
-            stmt_order = stmt_order.filter(Order.id != exclude_order_id)
-        if db.session.scalar(stmt_order.limit(1)) is not None:
-            return True
-
-        stmt_req = (
-            select(RequestDetail.id)
-            .join(RequestDetail.order)
-            .filter(
-                Order.sector_id == sector_id,
-                RequestDetail.meal_date >= start_date,
-                RequestDetail.meal_date <= end_date
-            )
-        )
-        if exclude_order_id is not None:
-            stmt_req = stmt_req.filter(RequestDetail.order_id != exclude_order_id)
-        return db.session.scalar(stmt_req.limit(1)) is not None
-
-
-    @staticmethod
     def exists_for_service_chief(user_id: int) -> bool:
         """True si el usuario figura como jefe de servicio en algún pedido."""
         return db.session.scalar(
