@@ -5,12 +5,24 @@ import re
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
 
+from core.utils.hashing import BCRYPT_MAX_PASSWORD_BYTES, fits_bcrypt_password
 from core.validators.email import assert_email_format, normalize_email
 
 # Letras, incluidas tildes y ñ. Un espacio, un guion o un apóstrofe solo entre palabras.
 _NAME_PATTERN = re.compile(r"^[^\W\d_]+(?:[ '\-][^\W\d_]+)*$")
 
 # Cada vez que un field_validator no implementa mode="before", automáticamente es mode="after".
+
+
+def _assert_password_fits_bcrypt(value: str) -> str:
+    """Rechaza contraseñas que bcrypt no puede hashear enteras (> 72 bytes UTF-8)."""
+    if not fits_bcrypt_password(value):
+        raise PydanticCustomError(
+            "password_too_long",
+            f"Password exceeds bcrypt {BCRYPT_MAX_PASSWORD_BYTES}-byte limit",
+        )
+    return value
+
 
 class UserFormDTO(BaseModel):
     """Campos que el alta y la edición validan de forma idéntica por lo que heredan de esta clase.
@@ -86,6 +98,12 @@ class UserCreateDTO(UserFormDTO):
     password: str = Field(min_length=8)
     confirm_password: str = Field(min_length=8)
 
+    @field_validator("password")
+    @classmethod
+    def password_bcrypt_limit(cls, value: str) -> str:
+        """Tope de bcrypt: la clave no puede superar 72 bytes UTF-8."""
+        return _assert_password_fits_bcrypt(value)
+
     @field_validator("confirm_password")
     @classmethod
     def passwords_match(cls, value: str, info: ValidationInfo) -> str:
@@ -125,6 +143,14 @@ class UserUpdateDTO(UserFormDTO):
         if isinstance(value, str) and value == "":
             return None
         return value
+
+    @field_validator("password")
+    @classmethod
+    def password_bcrypt_limit(cls, value: str | None) -> str | None:
+        """Si hay clave nueva, aplica el mismo tope de 72 bytes que el alta."""
+        if value is None:
+            return None
+        return _assert_password_fits_bcrypt(value)
 
     @field_validator("is_active", mode="before")
     @classmethod
