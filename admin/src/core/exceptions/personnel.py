@@ -6,7 +6,8 @@ from core.exceptions.base import ForbiddenError, NotFoundError, ValidationError
 class PersonnelValidationError(ValidationError):
     """Errores de negocio/capa 2. `errors` es campo -> código en inglés."""
 
-    def __init__(self, errors: dict[str, str]) -> None:
+    def __init__(self, errors: dict[str, str], *, ctx: dict | None = None) -> None:
+        self.ctx = ctx or {}
         super().__init__(errors)
 
 

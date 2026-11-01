@@ -105,6 +105,23 @@ class PersonnelRepository:
         return person
 
     @staticmethod
+    def save_with_flush(person: Personnel) -> Personnel:
+        """Agrega la persona y hace flush sin commit (transacción del llamador)."""
+        db.session.add(person)
+        db.session.flush()
+        return person
+
+    @staticmethod
+    def commit() -> None:
+        """Confirma la transacción activa."""
+        db.session.commit()
+
+    @staticmethod
+    def rollback() -> None:
+        """Deshace la transacción activa."""
+        db.session.rollback()
+
+    @staticmethod
     def delete(person: Personnel) -> None:
         """Borrado físico. Solo usar cuando el servicio confirme que no hay historial."""
         db.session.delete(person)

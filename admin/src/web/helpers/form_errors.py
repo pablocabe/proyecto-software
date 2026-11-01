@@ -86,6 +86,26 @@ _POR_CAMPO = {
         "chief_ids",
         "chiefs_require_active_sector",
     ): "No se pueden asignar jefes a un sector inactivo.",
+    ("form", "csv_empty"): "El archivo CSV está vacío.",
+    ("form", "csv_no_rows"): "El archivo CSV no tiene filas de datos.",
+    (
+        "form",
+        "csv_columns",
+    ): "Faltan columnas obligatorias en el CSV: {columns}.",
+    (
+        "personnel_type_id",
+        "greater_than",
+    ): "El tipo de personal no existe o es inválido.",
+    (
+        "menu_type_id",
+        "greater_than",
+    ): "El tipo de menú no existe o es inválido.",
+    ("first_name", "missing"): "El nombre es obligatorio.",
+    ("first_name", "string_too_short"): "El nombre es obligatorio.",
+    ("first_name", "name_format"): "El nombre tiene caracteres no permitidos.",
+    ("last_name", "missing"): "El apellido es obligatorio.",
+    ("last_name", "string_too_short"): "El apellido es obligatorio.",
+    ("last_name", "name_format"): "El apellido tiene caracteres no permitidos.",
 }
 
 _POR_TIPO = {
@@ -103,6 +123,18 @@ _POR_TIPO = {
 }
 
 
+def _frase_de_item(campo: str, tipo: str, ctx: dict | None = None) -> str:
+    """Arma la frase en español de un error (campo + tipo Pydantic/código)."""
+    ctx = ctx or {}
+    plantilla = _POR_CAMPO.get((campo, tipo)) or _POR_TIPO.get(tipo)
+    if plantilla is None:
+        return "Revisá este campo."
+    try:
+        return plantilla.format(**ctx)
+    except (KeyError, ValueError):
+        return plantilla
+
+
 def mensajes_en_espanol(error: ValidationError) -> dict[str, str]:
     """Arma la frase de cada campo a partir del type que mandó Pydantic."""
     salida: dict[str, str] = {}
@@ -112,19 +144,26 @@ def mensajes_en_espanol(error: ValidationError) -> dict[str, str]:
         campo = str(item["loc"][0]) if item["loc"] else "form"
         if campo in salida:
             continue
-        tipo = item["type"]
-        ctx = item.get("ctx") or {}
-        plantilla = _POR_CAMPO.get((campo, tipo)) or _POR_TIPO.get(tipo)
-        if plantilla is None:
-            salida[campo] = "Revisá este campo."
-        else:
-            salida[campo] = plantilla.format(**ctx)
+        salida[campo] = _frase_de_item(campo, item["type"], item.get("ctx") or {})
     return salida
 
 
-def codigos_en_espanol(errors: dict[str, str]) -> dict[str, str]:
+def items_en_espanol(items: list[dict]) -> dict[str, str]:
+    """Igual que mensajes_en_espanol, pero desde la lista de error.errors()."""
+    salida: dict[str, str] = {}
+    for item in items:
+        loc = item.get("loc") or ()
+        campo = str(loc[0]) if loc else "form"
+        if campo in salida:
+            continue
+        salida[campo] = _frase_de_item(campo, item.get("type") or "", item.get("ctx") or {})
+    return salida
+
+
+def codigos_en_espanol(errors: dict[str, str], *, ctx: dict | None = None) -> dict[str, str]:
     """Traduce campo -> código (capa 2 del servicio) a frases en español."""
+    ctx = ctx or {}
     return {
-        campo: _POR_CAMPO.get((campo, codigo), "Revisá este campo.")
+        campo: _frase_de_item(campo, codigo, ctx)
         for campo, codigo in errors.items()
     }
