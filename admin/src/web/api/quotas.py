@@ -6,6 +6,10 @@ GET  /api/quotas/<quota_id>
 POST /api/quotas
 PUT  /api/quotas/<quota_id>
 DELETE /api/quotas/<quota_id>
+
+Query de listado: sector_id, meal_type_id, page, per_page,
+sort_by (id|sector_id|sector|meal_type_id|amount|created_at), sort_dir (asc|desc).
+`sort_by=sector` es alias de `sector_id` (orden por sector).
 """
 
 from flask import Blueprint, g, jsonify, request, url_for
@@ -30,6 +34,16 @@ quotas_api_bp = Blueprint(
     __name__,
     url_prefix="/api/quotas",
 )
+
+_SORT_FIELDS = frozenset({
+    "id",
+    "sector_id",
+    "sector",  # alias de sector_id
+    "meal_type_id",
+    "amount",
+    "created_at",
+})
+_SORT_ALIASES = {"sector": "sector_id"}
 
 
 def _quota_dict(quota) -> dict:
@@ -88,7 +102,7 @@ def _business_validation_error(error: QuotaValidationError):
 @quotas_api_bp.get("/")
 @api_permission_required("quota_index")
 def list_quotas():
-    """Lista cupos con filtros y paginación."""
+    """Lista cupos con filtros, orden (p. ej. por sector) y paginación."""
 
     user = g.api_user
     role_name = role_name_of(user)
@@ -104,11 +118,22 @@ def list_quotas():
     req_pp = request.args.get("per_page", type=int)
     per_page = req_pp if (req_pp and 1 <= req_pp <= max_pp) else max_pp
 
+    sort_by = (request.args.get("sort_by") or "id").strip().lower()
+    sort_by = sort_by if sort_by in _SORT_FIELDS else "id"
+    sort_by = _SORT_ALIASES.get(sort_by, sort_by)
+    sort_dir = (
+        "desc"
+        if (request.args.get("sort_dir") or "asc").strip().lower() == "desc"
+        else "asc"
+    )
+
     try:
         quotas, total = QuotaService.list(
             sector_id=sector_id,
             meal_type_id=meal_type_id,
             chief_id=chief_id,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
             page=page,
             per_page=per_page,
         )
