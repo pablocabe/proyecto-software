@@ -2,7 +2,9 @@
 
 from datetime import date
 from typing import Any
+
 from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 
 class DeliveryCreateDTO(BaseModel):
@@ -78,9 +80,13 @@ class DeliveryCreateDTO(BaseModel):
                     full_name = f"{first} {last}".strip() or None
                 normalized["pickup_person"] = full_name
 
-        if "request_detail_ids" not in normalized and isinstance(normalized.get("items"), list):
+        if "request_detail_ids" not in normalized and isinstance(
+            normalized.get("items"), list
+        ):
             normalized["request_detail_ids"] = normalized["items"]
-        if "person_ids" not in normalized and isinstance(normalized.get("personas"), list):
+        if "person_ids" not in normalized and isinstance(
+            normalized.get("personas"), list
+        ):
             normalized["person_ids"] = normalized["personas"]
 
         return normalized
@@ -110,7 +116,10 @@ class DeliveryCreateDTO(BaseModel):
         if v is None:
             return None
         if not v.isdigit() or not 7 <= len(v) <= 8:
-            raise ValueError("El DNI del responsable del retiro debe contener 7 u 8 dígitos numéricos.")
+            raise PydanticCustomError(
+                "dni_digits",
+                "Pickup DNI must have 7 or 8 digits",
+            )
         return v
 
     @model_validator(mode="after")
@@ -120,18 +129,31 @@ class DeliveryCreateDTO(BaseModel):
         has_persons = bool(self.person_ids and len(self.person_ids) > 0)
 
         if not has_requests and not has_persons:
-            raise ValueError(
-                "Debe especificar al menos una solicitud ('request_detail_ids') o persona ('person_ids') a entregar."
+            raise PydanticCustomError(
+                "delivery_targets_required",
+                "Must provide request_detail_ids or person_ids",
             )
 
         if has_persons and not self.meal_type_id:
-            raise ValueError("Al especificar 'person_ids' debe indicar el 'meal_type_id'.")
+            raise PydanticCustomError(
+                "meal_type_required",
+                "meal_type_id is required when person_ids is provided",
+            )
 
         if self.pickup_dni and not self.pickup_person:
-            raise ValueError("Debe indicar el nombre y apellido del tercero responsable del retiro.")
+            raise PydanticCustomError(
+                "pickup_name_required",
+                "pickup_person is required when pickup_dni is provided",
+            )
 
-        unique_persons = list(dict.fromkeys(self.person_ids)) if self.person_ids else []
-        unique_requests = list(dict.fromkeys(self.request_detail_ids)) if self.request_detail_ids else []
+        unique_persons = (
+            list(dict.fromkeys(self.person_ids)) if self.person_ids else []
+        )
+        unique_requests = (
+            list(dict.fromkeys(self.request_detail_ids))
+            if self.request_detail_ids
+            else []
+        )
         if self.person_ids is not None:
             self.person_ids = unique_persons
         if self.request_detail_ids is not None:
@@ -140,21 +162,25 @@ class DeliveryCreateDTO(BaseModel):
         has_pickup = bool(self.pickup_person_id is not None or self.pickup_person)
 
         if unique_persons:
-            if self.pickup_person_id is not None and self.pickup_person_id not in unique_persons:
-                raise ValueError(
-                    "El responsable seleccionado debe ser una de las personas incluidas en el retiro."
+            if (
+                self.pickup_person_id is not None
+                and self.pickup_person_id not in unique_persons
+            ):
+                raise PydanticCustomError(
+                    "pickup_not_in_persons",
+                    "pickup_person_id must be one of the person_ids in the delivery",
                 )
             if len(unique_persons) == 1 and not has_pickup:
                 self.pickup_person_id = unique_persons[0]
             elif len(unique_persons) > 1 and not has_pickup:
-                raise ValueError(
-                    "El responsable del retiro es obligatorio cuando el retiro incluye más de una persona."
+                raise PydanticCustomError(
+                    "pickup_required",
+                    "Pickup person is required when delivery includes more than one person",
                 )
         elif len(unique_requests) > 1 and not has_pickup:
-            raise ValueError(
-                "El responsable del retiro es obligatorio cuando el retiro incluye más de una persona."
+            raise PydanticCustomError(
+                "pickup_required",
+                "Pickup person is required when delivery includes more than one person",
             )
 
         return self
-
-
