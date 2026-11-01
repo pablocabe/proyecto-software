@@ -25,6 +25,7 @@
                         value="{{ form.get('email', '') }}"
                         autocomplete="username"
                         required
+                        maxlength="100"
                     >
                     <div class="invalid-feedback {% if errores.get('email') %}d-block{% endif %}">
                         {{ errores.get('email') or 'Ingresá un email válido.' }}
@@ -41,6 +42,7 @@
                         value=""
                         autocomplete="current-password"
                         required
+                        maxlength="72"
                     >
                     <div class="invalid-feedback {% if errores.get('password') %}d-block{% endif %}">
                         {{ errores.get('password') or 'La contraseña es obligatoria.' }}
