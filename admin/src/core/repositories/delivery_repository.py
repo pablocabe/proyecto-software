@@ -3,8 +3,8 @@
 Maneja exclusivamente consultas y persistencia con SQLAlchemy.
 """
 
-from datetime import date, datetime
-from sqlalchemy import select, func, and_
+from datetime import date
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from core.database import db
@@ -17,13 +17,6 @@ from core.constants.authorizations import AUTHORIZATION_STATUS_AUTORIZADA
 
 class DeliveryRepository:
     """Acceso a datos de entregas físicas de viandas (Sector Comedor)."""
-
-    @staticmethod
-    def save_with_flush(delivery: Delivery) -> Delivery:
-        """Agrega la entrega y realiza flush en la transacción actual."""
-        db.session.add(delivery)
-        db.session.flush()
-        return delivery
 
     @staticmethod
     def save_all_with_flush(deliveries: list[Delivery]) -> list[Delivery]:
@@ -79,27 +72,6 @@ class DeliveryRepository:
         return db.session.scalar(
             select(Delivery.id).where(Delivery.user_id == user_id).limit(1)
         ) is not None
-
-    @staticmethod
-    def count_for_sector_and_meal(
-        sector_id: int,
-        meal_type_id: int,
-        *,
-        meal_date: date,
-    ) -> int:
-        """Cantidad de entregas de un sector y tipo de comida en una fecha."""
-        stmt = (
-            select(func.count(Delivery.id))
-            .join(Delivery.authorization)
-            .join(Authorization.request_detail)
-            .join(RequestDetail.order)
-            .where(
-                Order.sector_id == sector_id,
-                RequestDetail.meal_type_id == meal_type_id,
-                RequestDetail.meal_date == meal_date,
-            )
-        )
-        return db.session.scalar(stmt) or 0
 
     @staticmethod
     def list_deliveries(

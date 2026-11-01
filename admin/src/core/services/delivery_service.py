@@ -19,10 +19,10 @@ from core.exceptions.delivery import (
 from core.models.delivery import Delivery
 from core.models.request_detail import RequestDetail
 from core.repositories.delivery_repository import DeliveryRepository
-from core.services.authorization_service import AuthorizationService
 from core.services.request_detail_service import RequestDetailService
 from core.services.user_service import UserService
 from core.constants.authorizations import AUTHORIZATION_STATUS_AUTORIZADA
+from core.utils.dates import format_api_date, format_iso_datetime
 
 
 class DeliveryService:
@@ -47,7 +47,7 @@ class DeliveryService:
 
         return {
             "id": delivery.id,
-            "delivered_at": delivery.delivered_at.isoformat() if delivery.delivered_at else None,
+            "delivered_at": format_iso_datetime(delivery.delivered_at),
             "pickup_person": delivery.pickup_person,
             "delivered_by": {
                 "id": user.id if user else delivery.user_id,
@@ -56,7 +56,7 @@ class DeliveryService:
             },
             "meal": {
                 "request_detail_id": req.id if req else None,
-                "meal_date": req.meal_date.isoformat() if req and req.meal_date else None,
+                "meal_date": format_api_date(req.meal_date) if req else None,
                 "meal_type": meal_type.type if meal_type else None,
                 "meal_type_id": req.meal_type_id if req else None,
                 "menu_type": menu_type.name if menu_type else None,
@@ -78,10 +78,50 @@ class DeliveryService:
         }
 
     @staticmethod
+    def _format_pickup_person(
+        details_to_deliver: list[RequestDetail],
+        pickup_person: str | None = None,
+        pickup_person_id: int | None = None,
+        pickup_dni: str | None = None,
+    ) -> str:
+        """Obtiene el texto del responsable del retiro a partir de las entidades cargadas de BD."""
+        included_people = {
+            req.personnel_id: req.personnel
+            for req in details_to_deliver
+            if req.personnel_id is not None
+        }
+
+        if pickup_person_id is not None:
+            if pickup_person_id not in included_people:
+                raise DeliveryValidationError(
+                    {"pickup_person_id": "El responsable seleccionado debe ser una de las personas incluidas en el retiro."}
+                )
+            person = included_people[pickup_person_id]
+            if person is not None:
+                return f"{person.first_name} {person.last_name} (DNI {person.dni})"[:100]
+            return f"ID {pickup_person_id}"
+
+        if pickup_person:
+            if pickup_dni:
+                return f"{pickup_person} (DNI {pickup_dni})"[:100]
+            return pickup_person[:100]
+
+        if len(included_people) == 1:
+            only_person = next(iter(included_people.values()))
+            if only_person is not None:
+                return f"{only_person.first_name} {only_person.last_name}"[:100]
+
+        raise DeliveryValidationError(
+            {"pickup_person": "El responsable del retiro es obligatorio cuando el retiro incluye más de una persona."}
+        )
+
+    @staticmethod
     def create_deliveries(
         *,
         user_id: int,
-        pickup_person: str,
+        pickup_person: str | None = None,
+        pickup_person_id: int | None = None,
+        pickup_dni: str | None = None,
         request_detail_ids: list[int] | None = None,
         person_ids: list[int] | None = None,
         meal_type_id: int | None = None,
@@ -90,19 +130,22 @@ class DeliveryService:
         """Registra la entrega física de una o más viandas en una sola operación atómica.
 
         Reglas:
-        - Cada vianda debe estar en estado 'Autorizada'. Si alguna no lo está: HTTP 422.
+        - Cada vianda debe estar en estado 'Autorizada'. Si alguna no lo está: HTTP 400.
         - Ninguna vianda puede estar ya entregada. Si alguna ya fue entregada: HTTP 409.
-        - user_id (usuario del comedor autenticado) y delivered_at (marca temporal) se generan en el servidor.
+        - El tipo de menú entregado se toma siempre de la solicitud autorizada.
+        - Si el retiro incluye una sola persona, esa persona es el responsable por defecto.
+        - Si incluye más de una persona, el responsable es obligatorio (HTTP 400 si falta).
         """
         user = UserService.find_by_id(user_id)
         if not user or not user.is_active:
             raise DeliveryForbiddenError("El usuario operador no existe o se encuentra inactivo.")
 
-        clean_pickup = (pickup_person or "").strip()
-        if not clean_pickup:
-            raise DeliveryValidationError("El responsable del retiro es obligatorio.")
-
-        target_date = meal_date or date.today()
+        today = date.today()
+        target_date = meal_date or today
+        if meal_date is not None and meal_date != today:
+            raise DeliveryValidationError(
+                "Solo se pueden registrar entregas para la fecha actual."
+            )
 
         # Determinar viandas (RequestDetails) a través de RequestDetailService
         details_to_deliver: list[RequestDetail] = []
@@ -120,11 +163,18 @@ class DeliveryService:
                 req = RequestDetailService.find_by_person_date_meal(pid, target_date, meal_type_id)
                 if not req:
                     raise DeliveryValidationError(
-                        f"No se encontró solicitud para la persona ID {pid} en la fecha {target_date.isoformat()} y comida {meal_type_id}."
+                        f"No se encontró solicitud para la persona ID {pid} en la fecha {format_api_date(target_date)} y comida {meal_type_id}."
                     )
                 details_to_deliver.append(req)
         else:
             raise DeliveryValidationError("Debe proporcionar las solicitudes o personas a entregar.")
+
+        clean_pickup = DeliveryService._format_pickup_person(
+            details_to_deliver=details_to_deliver,
+            pickup_person=pickup_person,
+            pickup_person_id=pickup_person_id,
+            pickup_dni=pickup_dni,
+        )
 
         now_utc = datetime.now(timezone.utc)
         deliveries_to_create: list[Delivery] = []
@@ -133,13 +183,19 @@ class DeliveryService:
             auth = req.authorization
             person_name = f"{req.personnel.first_name} {req.personnel.last_name}" if req.personnel else f"ID {req.personnel_id}"
 
-            # 1. Validar que tenga autorización y que esté 'Autorizada'
+            # 1. Validar que la comida sea de la fecha actual
+            if req.meal_date != today:
+                raise DeliveryValidationError(
+                    f"Solo se pueden entregar comidas autorizadas para la fecha actual (la vianda de '{person_name}' es del {format_api_date(req.meal_date)})."
+                )
+
+            # 2. Validar que tenga autorización y que esté 'Autorizada'
             if not auth or auth.status != AUTHORIZATION_STATUS_AUTORIZADA:
                 raise DeliveryValidationError(
                     f"La vianda de '{person_name}' (solicitud #{req.id}) no cuenta con autorización vigente para esta fecha."
                 )
 
-            # 2. Validar que no haya sido entregada previamente (409 Conflict)
+            # 3. Validar que no haya sido entregada previamente (409 Conflict)
             existing_delivery = DeliveryRepository.get_by_authorization_id(auth.id)
             if existing_delivery is not None or auth.delivery is not None:
                 raise DeliveryConflictError(

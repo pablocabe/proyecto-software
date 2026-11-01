@@ -115,13 +115,15 @@ def create_delivery():
     if body is None:
         return _api_error("invalid_json", "Cuerpo JSON requerido.", 400)
     if not isinstance(body, dict):
-        return _api_error("validation_error", "Datos de entrega inválidos.", 422)
+        return _api_error("bad_request", "Datos de entrega inválidos.", 400)
 
     try:
         dto = DeliveryCreateDTO.model_validate(body)
         results = DeliveryService.create_deliveries(
             user_id=g.api_user.id,
             pickup_person=dto.pickup_person,
+            pickup_person_id=dto.pickup_person_id,
+            pickup_dni=dto.pickup_dni,
             request_detail_ids=dto.request_detail_ids,
             person_ids=dto.person_ids,
             meal_type_id=dto.meal_type_id,
@@ -133,14 +135,26 @@ def create_delivery():
                 "api_deliveries.get_delivery",
                 delivery_id=results[0]["id"],
             )
-        return jsonify({
+        response_payload = {
             "message": f"Se registraron {len(results)} entrega(s) exitosamente.",
             "deliveries": results,
-        }), 201, headers
+        }
+        if len(results) == 1:
+            response_payload["delivery"] = results[0]
+        return jsonify(response_payload), 201, headers
     except ValidationError as e:
-        return _api_error("validation_error", "Datos de entrega inválidos.", 422, fields={"details": e.errors()})
+        fields = {}
+        for err in e.errors():
+            loc = str(err["loc"][0]) if err.get("loc") else "pickup_person"
+            fields[loc] = err.get("msg", "Campo inválido")
+        return _api_error("bad_request", "Datos de entrega inválidos.", 400, fields=fields)
     except DeliveryValidationError as e:
-        return _api_error("validation_error", str(e), 422)
+        return _api_error(
+            "bad_request" if e.status_code == 400 else "validation_error",
+            str(e),
+            e.status_code,
+            fields=e.errors if isinstance(e.errors, dict) else None,
+        )
     except DeliveryConflictError as e:
         return _api_error("conflict", str(e), 409)
     except DeliveryForbiddenError as e:
