@@ -61,15 +61,20 @@ def list_sectors():
         per_page=per_page,
     )
 
-    return jsonify({
-        "data": [_sector_dict(s) for s in sectors],
-        "meta": {
-            "page": page,
-            "per_page": per_page,
-            "total": total,
-            "total_pages": max(1, (total + per_page - 1) // per_page) if total else 1,
-        },
-    }), 200
+    return (
+        jsonify(
+            {
+                "data": [_sector_dict(s) for s in sectors],
+                "meta": {
+                    "page": page,
+                    "per_page": per_page,
+                    "total": total,
+                    "total_pages": (max(1, (total + per_page - 1) // per_page) if total else 1),
+                },
+            }
+        ),
+        200,
+    )
 
 
 @sectors_api_bp.get("/<int:sector_id>")

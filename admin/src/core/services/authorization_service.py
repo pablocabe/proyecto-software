@@ -73,14 +73,13 @@ class AuthorizationService:
             expected_utc = parse_iso_datetime(expected_updated_at)
         except ValueError as exc:
             raise AuthorizationBadRequestError(
-                {
-                    "updated_at": "Formato de fecha y hora de última modificación inválido."
-                }
+                {"updated_at": "Formato de fecha y hora de última modificación inválido."}
             ) from exc
 
         if not same_instant_ms(order.updated_at, expected_utc):
             raise AuthorizationConflictError(
-                "El pedido fue modificado mientras se revisaba. Recargue el pedido para operar sobre la versión actual."
+                "El pedido fue modificado mientras se revisaba. Recargue el pedido para operar "
+                "sobre la versión actual."
             )
 
     @staticmethod
@@ -139,12 +138,8 @@ class AuthorizationService:
             auth = req.authorization
             if auth is not None:
                 if auth.status == AUTHORIZATION_STATUS_AUTORIZADA:
-                    authorized_by_meal[meal_name] = (
-                        authorized_by_meal.get(meal_name, 0) + 1
-                    )
-                    authorized_by_menu[menu_name] = (
-                        authorized_by_menu.get(menu_name, 0) + 1
-                    )
+                    authorized_by_meal[meal_name] = authorized_by_meal.get(meal_name, 0) + 1
+                    authorized_by_menu[menu_name] = authorized_by_menu.get(menu_name, 0) + 1
                     if req.condition == "Regular":
                         authorized_regular += 1
                     else:
@@ -180,7 +175,8 @@ class AuthorizationService:
 
     @staticmethod
     def get_order_authorization_detail(order_id: int) -> dict[str, Any]:
-        """Obtiene el detalle completo de un pedido para su autorización (GET /api/authorizations/{request_id}).
+        """Obtiene el detalle completo de un pedido para su autorización (GET
+        /api/authorizations/{request_id}).
 
         Retorna cantidades pedidas y autorizadas por separado, la marca de tiempo `updated_at`,
         el motivo de rechazo `rejection_reason` si existe y la lista nominada de viandas.
@@ -207,9 +203,7 @@ class AuthorizationService:
                     "personnel": {
                         "id": req.personnel.id if req.personnel else req.personnel_id,
                         "dni": req.personnel.dni if req.personnel else None,
-                        "first_name": (
-                            req.personnel.first_name if req.personnel else None
-                        ),
+                        "first_name": (req.personnel.first_name if req.personnel else None),
                         "last_name": req.personnel.last_name if req.personnel else None,
                     },
                     "authorization": (
@@ -221,9 +215,7 @@ class AuthorizationService:
                                 format_iso_datetime(auth.processed_at) if auth else None
                             ),
                             "authorizer_id": auth.authorizer_id if auth else None,
-                            "is_delivered": (
-                                (auth.delivery is not None) if auth else False
-                            ),
+                            "is_delivered": ((auth.delivery is not None) if auth else False),
                         }
                         if auth
                         else None
@@ -239,11 +231,7 @@ class AuthorizationService:
             "updated_at": format_iso_datetime(order.updated_at),
             "rejection_reason": order.rejection_reason,
             "service_chief": {
-                "id": (
-                    order.service_chief.id
-                    if order.service_chief
-                    else order.service_chief_id
-                ),
+                "id": (order.service_chief.id if order.service_chief else order.service_chief_id),
                 "name": (
                     f"{order.service_chief.first_name} {order.service_chief.last_name}"
                     if order.service_chief
@@ -262,7 +250,8 @@ class AuthorizationService:
         items: list[AuthorizationItemDTO | dict[str, Any]],
         expected_updated_at: str | datetime | None = None,
     ) -> dict[str, Any]:
-        """Autoriza o corrige de manera nominada las solicitudes de un pedido (PUT /api/authorizations/{request_id}).
+        """Autoriza o corrige de manera nominada las solicitudes de un pedido (PUT
+        /api/authorizations/{request_id}).
 
         Reglas de negocio (Etapa 2):
         - 404 si el pedido no existe.
@@ -271,7 +260,8 @@ class AuthorizationService:
         - 409 si alguna de las comidas del pedido ya fue entregada físicamente.
         - 409 si `expected_updated_at` no coincide con `order.updated_at` (concurrencia optimista).
         - Permite corregir pedidos que ya se encontraban en estado 'Autorizado'.
-        - Registra autorizador, fecha/hora UTC y el estado anterior (`previous_status`) de cada vianda modificada.
+        - Registra autorizador, fecha/hora UTC y el estado anterior (`previous_status`) de cada
+          vianda modificada.
         """
         AuthorizationService._validate_authorizer(authorizer_id, "authorization_update")
 
@@ -292,11 +282,11 @@ class AuthorizationService:
 
         # Invariante global del pedido: no modificar si alguna comida ya fue entregada
         if any(
-            req.authorization and req.authorization.delivery is not None
-            for req in order.requests
+            req.authorization and req.authorization.delivery is not None for req in order.requests
         ):
             raise AuthorizationConflictError(
-                "No se puede modificar la autorización porque una o más comidas del pedido ya fueron entregadas."
+                "No se puede modificar la autorización porque una o más comidas del pedido ya "
+                "fueron entregadas."
             )
 
         # Control de concurrencia optimista
@@ -308,9 +298,7 @@ class AuthorizationService:
             )
 
         # Mapeo de solicitudes legítimas del pedido
-        order_requests_map: dict[int, RequestDetail] = {
-            req.id: req for req in order.requests
-        }
+        order_requests_map: dict[int, RequestDetail] = {req.id: req for req in order.requests}
 
         now_utc = next_monotonic_utc(order.updated_at)
         authorizations_to_save: list[Authorization] = []
@@ -321,23 +309,24 @@ class AuthorizationService:
                 if isinstance(item, AuthorizationItemDTO)
                 else item.get("request_detail_id")
             )
-            status = (
-                item.status
-                if isinstance(item, AuthorizationItemDTO)
-                else item.get("status")
-            )
+            status = item.status if isinstance(item, AuthorizationItemDTO) else item.get("status")
 
             if not req_id or req_id not in order_requests_map:
                 raise AuthorizationBadRequestError(
                     {
-                        "request_detail_id": f"La solicitud {req_id} no pertenece al pedido ID {order_id}."
+                        "request_detail_id": (
+                            f"La solicitud {req_id} no pertenece al pedido ID {order_id}."
+                        )
                     }
                 )
 
             if status not in AUTHORIZATION_STATUSES:
                 raise AuthorizationBadRequestError(
                     {
-                        "status": f"Estado de autorización inválido '{status}'. Valores permitidos: {', '.join(AUTHORIZATION_STATUSES)}."
+                        "status": (
+                            f"Estado de autorización inválido '{status}'. Valores permitidos: "
+                            f"{', '.join(AUTHORIZATION_STATUSES)}."
+                        )
                     }
                 )
 
@@ -399,15 +388,14 @@ class AuthorizationService:
         - 404 si el pedido no existe.
         - 409 si el pedido es de un día anterior a hoy.
         - 409 si el pedido ya estaba rechazado o autorizado, o tiene entregas físicas.
-        - Persiste `order.rejection_reason`, actualiza `order.updated_at` y marca las solicitudes como 'Rechazada'.
+        - Persiste `order.rejection_reason`, actualiza `order.updated_at` y marca las solicitudes
+          como 'Rechazada'.
         """
         AuthorizationService._validate_authorizer(authorizer_id, "authorization_reject")
 
         cleaned_reason = reason.strip() if isinstance(reason, str) else ""
         if not cleaned_reason:
-            raise AuthorizationBadRequestError(
-                {"reason": "El motivo del rechazo es obligatorio."}
-            )
+            raise AuthorizationBadRequestError({"reason": "El motivo del rechazo es obligatorio."})
 
         order = OrderService.get_with_full_details(order_id)
         if not order:
@@ -424,7 +412,8 @@ class AuthorizationService:
 
         if current_status == ORDER_STATUS_AUTORIZADO:
             raise AuthorizationConflictError(
-                "No se puede rechazar un pedido que ya fue autorizado previamente. Corrija su autorización marcando las solicitudes como no autorizadas."
+                "No se puede rechazar un pedido que ya fue autorizado previamente. Corrija su "
+                "autorización marcando las solicitudes como no autorizadas."
             )
 
         # Verificar si alguna solicitud ya tiene entrega
@@ -493,7 +482,8 @@ class AuthorizationService:
     ) -> tuple[list[dict[str, Any]], int]:
         """Lista pedidos para el Servicio de Alimentación (GET /api/authorizations).
 
-        Permite filtrar por rango de fechas, sector, tipo de comida, tipo de menú, condición y estado.
+        Permite filtrar por rango de fechas, sector, tipo de comida, tipo de menú, condición y
+        estado.
         Devuelve información paginada con cantidades pedidas y autorizadas diferenciadas.
         """
         # Validar condición si se suministra
@@ -507,7 +497,10 @@ class AuthorizationService:
             elif cond_clean not in ("todas", "all", "todos"):
                 raise AuthorizationBadRequestError(
                     {
-                        "condition": f"Condición inválida '{condition}'. Use 'regular', 'excepcion' o 'todas'."
+                        "condition": (
+                            f"Condición inválida '{condition}'. Use 'regular', 'excepcion' o "
+                            "'todas'."
+                        )
                     }
                 )
 
@@ -530,31 +523,24 @@ class AuthorizationService:
             # 2. Filtro por rango de fechas
             order_requests = o.requests
             if start_date is not None:
-                order_requests = [
-                    r for r in order_requests if r.meal_date >= start_date
-                ]
+                order_requests = [r for r in order_requests if r.meal_date >= start_date]
             if end_date is not None:
                 order_requests = [r for r in order_requests if r.meal_date <= end_date]
 
             # 3. Filtro por tipo de comida
             if meal_type_id is not None:
-                order_requests = [
-                    r for r in order_requests if r.meal_type_id == meal_type_id
-                ]
+                order_requests = [r for r in order_requests if r.meal_type_id == meal_type_id]
 
             # 4. Filtro por tipo de menú
             if menu_type_id is not None:
-                order_requests = [
-                    r for r in order_requests if r.menu_type_id == menu_type_id
-                ]
+                order_requests = [r for r in order_requests if r.menu_type_id == menu_type_id]
 
             # 5. Filtro por condición (Regular / Excepcion)
             if normalized_condition is not None:
-                order_requests = [
-                    r for r in order_requests if r.condition == normalized_condition
-                ]
+                order_requests = [r for r in order_requests if r.condition == normalized_condition]
 
-            # Si el pedido no tiene viandas que cumplan los filtros de fecha/comida/menú/condición, se excluye
+            # Si el pedido no tiene viandas que cumplan los filtros de fecha/comida/menú/condición,
+            # se excluye
             if not order_requests and o.requests:
                 continue
 
@@ -722,13 +708,11 @@ class AuthorizationService:
         person_id: int,
         meal_date: date | None = None,
     ) -> list[dict[str, Any]]:
-        """Consulta viandas autorizadas para una persona específica (GET /api/authorized-meals/{person_id})."""
+        """Consulta viandas autorizadas para una persona (GET /api/authorized-meals/{person_id})."""
         try:
-            person = PersonnelService.get(person_id)
+            PersonnelService.get(person_id)
         except PersonnelNotFoundError:
-            raise AuthorizationNotFoundError(
-                f"La persona con ID {person_id} no existe."
-            )
+            raise AuthorizationNotFoundError(f"La persona con ID {person_id} no existe.")
 
         target_date = meal_date or date.today()
         results, _total = AuthorizationService.get_authorized_meals(
@@ -745,9 +729,11 @@ class AuthorizationService:
         sector_id: int | None = None,
         status: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Obtiene las fechas del rango con pedidos registrados y sus conteos por estado (GET /api/authorization-dates).
+        """Obtiene las fechas del rango con pedidos registrados y sus conteos por estado (GET
+        /api/authorization-dates).
 
-        Se utiliza para pintar el calendario del Servicio de Alimentación y navegar solo entre días con datos.
+        Se utiliza para pintar el calendario del Servicio de Alimentación y navegar solo entre días
+        con datos.
         """
         if end_date < start_date:
             raise AuthorizationBadRequestError("El rango de fechas es inválido.")
@@ -801,15 +787,19 @@ class AuthorizationService:
         end_date: date,
         excluded_person_ids: list[int] | None = None,
     ) -> dict[str, Any]:
-        """Genera en una sola acción los almuerzos ya autorizados de los residentes activos (POST /api/resident-lunches).
+        """Genera en una sola acción los almuerzos ya autorizados de los residentes activos (POST
+        /api/resident-lunches).
 
         Reglas de negocio (Etapa 2):
         - Valida que el rango de fechas sea válido y no incluya fechas pasadas (400).
         - Verifica que exista el sector 'Residentes' activo (400).
-        - Genera una solicitud de almuerzo ya autorizada por cada persona activa de tipo Residente y fecha.
+        - Genera una solicitud de almuerzo ya autorizada por cada persona activa de tipo Residente y
+          fecha.
         - No consume cupos de ningún sector.
-        - Omite a quienes estén en la lista de exclusión o ya tengan el almuerzo asignado en esa fecha.
-        - Si el pedido del sector 'Residentes' para una fecha ya existe, solo agrega los residentes que falten.
+        - Omite a quienes estén en la lista de exclusión o ya tengan el almuerzo asignado en esa
+          fecha.
+        - Si el pedido del sector 'Residentes' para una fecha ya existe, solo agrega los residentes
+          que falten.
         """
         AuthorizationService._validate_authorizer(authorizer_id, "authorization_update")
 
@@ -829,20 +819,16 @@ class AuthorizationService:
 
         almuerzo = MealTypeService.get_by_type("Almuerzo")
         if almuerzo is None:
-            raise AuthorizationBadRequestError(
-                "No se encontró el tipo de comida 'Almuerzo'."
-            )
+            raise AuthorizationBadRequestError("No se encontró el tipo de comida 'Almuerzo'.")
 
         residents = PersonnelService.list_active_residents()
         target_dates = generate_date_range(start_date, end_date)
         excluded_set = set(excluded_person_ids or [])
 
         resident_ids = {r.id for r in residents}
-        existing_assignments = (
-            RequestDetailService.get_existing_assignments_with_sector(
-                personnel_ids=resident_ids,
-                dates=target_dates,
-            )
+        existing_assignments = RequestDetailService.get_existing_assignments_with_sector(
+            personnel_ids=resident_ids,
+            dates=target_dates,
         )
 
         now_utc = next_monotonic_utc(None)
@@ -871,9 +857,7 @@ class AuthorizationService:
                         )
                         continue
 
-                    conflict = existing_assignments.get(
-                        (resident.id, day, almuerzo.id)
-                    )
+                    conflict = existing_assignments.get((resident.id, day, almuerzo.id))
                     if conflict is not None:
                         sector_name = str(conflict["sector_name"])
                         omitted.append(
@@ -885,7 +869,8 @@ class AuthorizationService:
                                 "sector_id": conflict["sector_id"],
                                 "sector_name": sector_name,
                                 "reason": (
-                                    f"Ya tiene el almuerzo asignado en el pedido del sector '{sector_name}'."
+                                    f"Ya tiene el almuerzo asignado en el pedido del sector "
+                                    f"'{sector_name}'."
                                 ),
                             }
                         )

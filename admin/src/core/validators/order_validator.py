@@ -130,9 +130,7 @@ class OrderPayloadDTO(BaseModel):
                 "excluded_dates must be a list of YYYY-MM-DD dates",
             )
         payload["excluded_dates"] = [
-            parsed
-            for item in raw_excluded
-            if (parsed := _parse_date_field(item)) is not None
+            parsed for item in raw_excluded if (parsed := _parse_date_field(item)) is not None
         ]
 
         meal_data = payload.get("meal_data")

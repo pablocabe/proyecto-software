@@ -38,11 +38,7 @@ class SectorRepository:
     @staticmethod
     def list_active() -> list[Sector]:
         """Lista los sectores activos ordenados por nombre."""
-        stmt = (
-            select(Sector)
-            .where(Sector.is_active.is_(True))
-            .order_by(Sector.name)
-        )
+        stmt = select(Sector).where(Sector.is_active.is_(True)).order_by(Sector.name)
         return list(db.session.scalars(stmt).all())
 
     @staticmethod
@@ -59,16 +55,16 @@ class SectorRepository:
         """Lista sectores filtrados, ordenados y paginados; devuelve (items, total)."""
 
         stmt = select(Sector)
-        #Aplicar filtros
+        # Aplicar filtros
         if name:
             stmt = stmt.where(Sector.name.ilike(f"%{name}%"))
         if is_active is not None:
             stmt = stmt.where(Sector.is_active.is_(is_active))
         if sector_id is not None:
-            #Filtrar por el sector_id de un jefe específico
+            # Filtrar por el sector_id de un jefe específico
             stmt = stmt.where(Sector.id == sector_id)
 
-        #Aplicar ordenamiento. Solo permitimos ordenar por name o created_at
+        # Aplicar ordenamiento. Solo permitimos ordenar por name o created_at
         order_column = Sector.created_at if sort_by == "created_at" else Sector.name
 
         if sort_dir == "desc":
@@ -76,11 +72,11 @@ class SectorRepository:
         else:
             stmt = stmt.order_by(order_column.asc())
 
-        #Calcular el total de registros (antes de aplicar limit y offset)
+        # Calcular el total de registros (antes de aplicar limit y offset)
         count_stmt = select(func.count()).select_from(stmt.subquery())
         total = db.session.scalar(count_stmt) or 0
 
-        #Aplicar paginación
+        # Aplicar paginación
         stmt = stmt.offset((page - 1) * per_page).limit(per_page)
         items = list(db.session.scalars(stmt).all())
 

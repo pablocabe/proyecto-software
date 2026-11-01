@@ -5,11 +5,12 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from core.database import BaseModel
 
+
 # Modelo para los tipos de comida (desayuno, almuerzo, merienda y cena)
 class MealType(BaseModel):
     """Tipo de comida (desayuno, almuerzo, merienda, cena)."""
 
-    __tablename__ = 'meal_types'
+    __tablename__ = "meal_types"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     type: Mapped[str] = mapped_column(String(15), nullable=False, unique=True)

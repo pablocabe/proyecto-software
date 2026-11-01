@@ -58,14 +58,14 @@ class UserRepository:
             sector_id=sector_id,
         )
 
-        total = db.session.scalar(
-            select(func.count()).select_from(stmt.subquery())
-        ) or 0
+        total = db.session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
 
         stmt = UserRepository._apply_sort(stmt, sort_by=sort_by, sort_dir=sort_dir)
 
         page = max(1, page)
-        per_page = max(1, per_page) # No limitamos artificialmente el máximo, permitimos lo que dicte SystemSetting
+        per_page = max(
+            1, per_page
+        )  # No limitamos artificialmente el máximo, permitimos lo que dicte SystemSetting
         stmt = stmt.offset((page - 1) * per_page).limit(per_page)
 
         items = list(db.session.scalars(stmt).all())

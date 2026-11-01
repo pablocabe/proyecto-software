@@ -20,9 +20,7 @@ class AuthorizationItemDTO(BaseModel):
     Permite enviar tanto 'status' ("Autorizada" / "Rechazada") como un booleano 'is_authorized'.
     """
 
-    request_detail_id: int = Field(
-        gt=0, description="ID de la solicitud / vianda individual"
-    )
+    request_detail_id: int = Field(gt=0, description="ID de la solicitud / vianda individual")
     status: str | None = Field(
         default=None,
         description="Estado de la autorización: 'Autorizada' o 'Rechazada'",
@@ -76,7 +74,9 @@ class OrderAuthorizationDTO(BaseModel):
     )
     updated_at: datetime | None = Field(
         default=None,
-        description="Marca de tiempo ISO de la última modificación del pedido (concurrencia optimista)",
+        description=(
+            "Marca de tiempo ISO de la última modificación del pedido (concurrencia optimista)"
+        ),
     )
 
     @field_validator("updated_at", mode="before")
@@ -130,32 +130,24 @@ class ResidentLunchesDTO(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def normalize_inputs(cls, data: Any) -> Any:
-        """Soporta fecha única (`date` / `fecha`) o rango (`start_date` / `end_date`) y lista de excluidos."""
+        """Soporta fecha única (`date` / `fecha`) o rango (`start_date` / `end_date`) y lista de
+        excluidos."""
         if not isinstance(data, dict):
             return data
 
         payload = dict(data)
         raw_single = payload.get("date") or payload.get("fecha")
         raw_start = payload.get("start_date") or payload.get("fecha_desde") or raw_single
-        raw_end = (
-            payload.get("end_date")
-            or payload.get("fecha_hasta")
-            or raw_single
-            or raw_start
-        )
+        raw_end = payload.get("end_date") or payload.get("fecha_hasta") or raw_single or raw_start
 
         try:
             if raw_start is not None:
                 payload["start_date"] = (
-                    parse_optional_date(raw_start)
-                    if isinstance(raw_start, str)
-                    else raw_start
+                    parse_optional_date(raw_start) if isinstance(raw_start, str) else raw_start
                 )
             if raw_end is not None:
                 payload["end_date"] = (
-                    parse_optional_date(raw_end)
-                    if isinstance(raw_end, str)
-                    else raw_end
+                    parse_optional_date(raw_end) if isinstance(raw_end, str) else raw_end
                 )
         except ValueError as exc:
             raise PydanticCustomError(

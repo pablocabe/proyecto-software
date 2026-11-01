@@ -29,7 +29,8 @@ class UserFormDTO(BaseModel):
 
     Solo valida la forma del envío (capa 1), sin consultas a la base.
     El controlador no arma esta clase: usa UserCreateDTO o UserUpdateDTO, que la heredan.
-    El controlador elige el mensaje de error al atrapar ValidationError, usando el type de cada error.
+    El controlador elige el mensaje de error al atrapar ValidationError, usando el type de cada
+    error.
     El texto del segundo argumento de PydanticCustomError es una descripción interna, en inglés.
     Unicidad y rol se resuelven en UserService.
     El sector del Jefe de Servicio se asigna desde el CRUD de sectores, no acá.

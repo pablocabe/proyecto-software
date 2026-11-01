@@ -25,4 +25,3 @@ class PersonnelTypeRepository:
         """Lista todos los tipos de personal ordenados por id."""
         stmt = select(PersonnelType).order_by(PersonnelType.id)
         return list(db.session.scalars(stmt).all())
-

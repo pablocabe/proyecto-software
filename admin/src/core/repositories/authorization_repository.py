@@ -1,7 +1,7 @@
 """Repositorio de acceso a datos de autorizaciones."""
 
 from datetime import date
-from sqlalchemy import func, select, and_
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from core.database import db
@@ -76,9 +76,7 @@ class AuthorizationRepository:
         """True si el usuario firmó al menos una autorización."""
         return (
             db.session.scalar(
-                select(Authorization.id)
-                .where(Authorization.authorizer_id == user_id)
-                .limit(1)
+                select(Authorization.id).where(Authorization.authorizer_id == user_id).limit(1)
             )
             is not None
         )
@@ -113,7 +111,8 @@ class AuthorizationRepository:
     ) -> tuple[list[RequestDetail], int]:
         """Consulta viandas que cuenten con autorización en estado 'Autorizada'.
 
-        Utilizado para verificación en Comedor y Servicio de Alimentación (GET /api/authorized-meals).
+        Utilizado para verificación en Comedor y Servicio de Alimentación (GET
+        /api/authorized-meals).
         `specific_date` es un día. `start_date` y `end_date` son el rango del CSV.
         Con `page`/`per_page` pagina en SQL; sin ellos devuelve el listado completo.
         Carga de forma anticipada las relaciones necesarias para evitar N+1 queries.
@@ -127,12 +126,8 @@ class AuthorizationRepository:
                 selectinload(RequestDetail.meal_type),
                 selectinload(RequestDetail.menu_type),
                 selectinload(RequestDetail.order).selectinload(Order.sector),
-                selectinload(RequestDetail.authorization).selectinload(
-                    Authorization.delivery
-                ),
-                selectinload(RequestDetail.authorization).selectinload(
-                    Authorization.authorizer
-                ),
+                selectinload(RequestDetail.authorization).selectinload(Authorization.delivery),
+                selectinload(RequestDetail.authorization).selectinload(Authorization.authorizer),
             )
             .where(Authorization.status == AUTHORIZATION_STATUS_AUTORIZADA)
         )

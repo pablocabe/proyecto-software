@@ -22,4 +22,3 @@ class PersonnelForbiddenError(ForbiddenError):
 
     def __init__(self, message: str = "No posee permisos para operar sobre este personal.") -> None:
         super().__init__(message)
-

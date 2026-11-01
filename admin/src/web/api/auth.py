@@ -119,9 +119,7 @@ def login():
                 {
                     "error": {
                         "code": error.code,
-                        "message": _AUTH_MESSAGES.get(
-                            error.code, "No se pudo iniciar sesión."
-                        ),
+                        "message": _AUTH_MESSAGES.get(error.code, "No se pudo iniciar sesión."),
                     }
                 }
             ),
@@ -137,10 +135,7 @@ def login():
             safe_email(data.email),
         )
         if role_name == ROLE_ADMINISTRADOR:
-            message = (
-                "El rol Administrador ingresa por la aplicación privada, "
-                "no por el portal."
-            )
+            message = "El rol Administrador ingresa por la aplicación privada, " "no por el portal."
         else:
             message = "Tu rol no puede ingresar al portal."
         return (

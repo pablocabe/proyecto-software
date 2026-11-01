@@ -15,6 +15,7 @@ from core.models.order import Order
 from core.models.request_detail import RequestDetail
 from core.models.authorization import Authorization
 from core.models.delivery import Delivery
+
 __all__ = [
     "MenuType",
     "Personnel",
@@ -30,5 +31,5 @@ __all__ = [
     "Order",
     "RequestDetail",
     "Authorization",
-    "Delivery"
+    "Delivery",
 ]

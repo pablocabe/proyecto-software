@@ -3,11 +3,18 @@
 from datetime import date
 from typing import Any
 
-from core.exceptions.base import AppException, ConflictError, ForbiddenError, NotFoundError, ValidationError
+from core.exceptions.base import (
+    AppException,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 
 
 class OrderValidationError(ValidationError):
-    """Errores de negocio/capa 2 para Order. `errors` mapea campo -> código de error en inglés o dict/str."""
+    """Errores de negocio/capa 2 para Order. `errors` mapea campo -> código de error en inglés o
+    dict/str."""
 
     def __init__(self, errors: dict[str, Any] | str, status_code: int = 422) -> None:
         self.status_code = status_code
@@ -15,7 +22,8 @@ class OrderValidationError(ValidationError):
 
 
 class OrderBadRequestError(OrderValidationError):
-    """Datos o referencias inválidas de negocio que responden HTTP 400 (ej. persona inactiva o de otro sector)."""
+    """Datos o referencias inválidas de negocio que responden HTTP 400 (ej. persona inactiva o de
+    otro sector)."""
 
     def __init__(self, errors: dict[str, Any] | str) -> None:
         super().__init__(errors, status_code=400)
@@ -57,6 +65,3 @@ class OrderCutoffError(AppException):
     ) -> None:
         self.dates = dates
         super().__init__(message)
-
-
-

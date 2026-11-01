@@ -1,6 +1,11 @@
 """Excepciones del módulo de entregas (Sector Comedor)."""
 
-from core.exceptions.base import ConflictError, ForbiddenError, NotFoundError, ValidationError
+from core.exceptions.base import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 
 
 class DeliveryValidationError(ValidationError):
@@ -32,4 +37,3 @@ class DeliveryForbiddenError(ForbiddenError):
 
     def __init__(self, message: str = "No posee permisos para esta operación.") -> None:
         super().__init__(message)
-

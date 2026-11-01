@@ -49,8 +49,18 @@ def _validation_error(error: ValidationError):
 
 def _business_error(error: PersonnelValidationError):
     if error.errors.get("dni") == "dni_taken":
-        return _error("dni_taken", "Ya existe una persona con ese DNI.", 409, {"dni": ["dni_taken"]})
-    return _error("validation_error", "Datos de entrada inválidos.", 422, {k: [v] for k, v in error.errors.items()})
+        return _error(
+            "dni_taken",
+            "Ya existe una persona con ese DNI.",
+            409,
+            {"dni": ["dni_taken"]},
+        )
+    return _error(
+        "validation_error",
+        "Datos de entrada inválidos.",
+        422,
+        {k: [v] for k, v in error.errors.items()},
+    )
 
 
 def _person_dict(person: Personnel) -> dict:
@@ -63,9 +73,21 @@ def _person_dict(person: Personnel) -> dict:
         "last_name": person.last_name,
         "is_active": person.is_active,
         "estado": "activo" if person.is_active else "inactivo",
-        "personnel_type": {"id": ptype.id, "name": ptype.name} if ptype else {"id": person.personnel_type_id, "name": None},
-        "sector": {"id": person.sector.id, "name": person.sector.name} if person.sector else ({"id": person.sector_id, "name": None} if person.sector_id else None),
-        "menu_type": {"id": menu.id, "name": menu.name} if menu else ({"id": person.menu_type_id, "name": None} if person.menu_type_id else None),
+        "personnel_type": (
+            {"id": ptype.id, "name": ptype.name}
+            if ptype
+            else {"id": person.personnel_type_id, "name": None}
+        ),
+        "sector": (
+            {"id": person.sector.id, "name": person.sector.name}
+            if person.sector
+            else ({"id": person.sector_id, "name": None} if person.sector_id else None)
+        ),
+        "menu_type": (
+            {"id": menu.id, "name": menu.name}
+            if menu
+            else ({"id": person.menu_type_id, "name": None} if person.menu_type_id else None)
+        ),
         "created_at": person.created_at.isoformat() if person.created_at else None,
         "updated_at": person.updated_at.isoformat() if person.updated_at else None,
     }
@@ -80,15 +102,20 @@ def _get_pagination_args():
 
 
 def _paginated_response(items: list[Personnel], total: int, page: int, per_page: int):
-    return jsonify({
-        "data": [_person_dict(p) for p in items],
-        "pagination": {
-            "page": page,
-            "per_page": per_page,
-            "total": total,
-            "pages": ceil(total / per_page) if per_page else 0,
-        },
-    }), 200
+    return (
+        jsonify(
+            {
+                "data": [_person_dict(p) for p in items],
+                "pagination": {
+                    "page": page,
+                    "per_page": per_page,
+                    "total": total,
+                    "pages": ceil(total / per_page) if per_page else 0,
+                },
+            }
+        ),
+        200,
+    )
 
 
 @personnel_api_bp.get("")
@@ -102,7 +129,9 @@ def list_personnel():
 
     sort_by = (request.args.get("sort_by") or "name").strip().lower()
     sort_by = sort_by if sort_by in _SORT_FIELDS else "name"
-    sort_dir = "desc" if (request.args.get("sort_dir") or "asc").strip().lower() == "desc" else "asc"
+    sort_dir = (
+        "desc" if (request.args.get("sort_dir") or "asc").strip().lower() == "desc" else "asc"
+    )
 
     try:
         items, total = PersonnelService.list_for_actor(
@@ -152,9 +181,13 @@ def create_personnel():
     try:
         dto = PersonnelFormDTO(**payload)
         person = PersonnelService.create_for_actor(g.api_user, dto)
-        return jsonify(_person_dict(person)), 201, {
-            "Location": url_for("api_personnel.get_personnel", person_id=person.id),
-        }
+        return (
+            jsonify(_person_dict(person)),
+            201,
+            {
+                "Location": url_for("api_personnel.get_personnel", person_id=person.id),
+            },
+        )
     except ValidationError as error:
         return _validation_error(error)
     except PersonnelForbiddenError:
@@ -216,8 +249,16 @@ def list_sector_personnel(sector_id: int):
             sector_id,
             page=page,
             per_page=per_page,
-            sort_by=(request.args.get("sort_by") or "name").strip().lower() if request.args.get("sort_by") in _SORT_FIELDS else "name",
-            sort_dir="desc" if (request.args.get("sort_dir") or "asc").strip().lower() == "desc" else "asc",
+            sort_by=(
+                (request.args.get("sort_by") or "name").strip().lower()
+                if request.args.get("sort_by") in _SORT_FIELDS
+                else "name"
+            ),
+            sort_dir=(
+                "desc"
+                if (request.args.get("sort_dir") or "asc").strip().lower() == "desc"
+                else "asc"
+            ),
         )
         return _paginated_response(items, total, page, per_page)
     except SectorNotFoundError:

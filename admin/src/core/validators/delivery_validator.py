@@ -80,13 +80,9 @@ class DeliveryCreateDTO(BaseModel):
                     full_name = f"{first} {last}".strip() or None
                 normalized["pickup_person"] = full_name
 
-        if "request_detail_ids" not in normalized and isinstance(
-            normalized.get("items"), list
-        ):
+        if "request_detail_ids" not in normalized and isinstance(normalized.get("items"), list):
             normalized["request_detail_ids"] = normalized["items"]
-        if "person_ids" not in normalized and isinstance(
-            normalized.get("personas"), list
-        ):
+        if "person_ids" not in normalized and isinstance(normalized.get("personas"), list):
             normalized["person_ids"] = normalized["personas"]
 
         return normalized
@@ -124,7 +120,8 @@ class DeliveryCreateDTO(BaseModel):
 
     @model_validator(mode="after")
     def validate_payload(self) -> "DeliveryCreateDTO":
-        """Valida en Capa 1 las listas de entrega y las reglas de forma del responsable del retiro."""
+        """Valida en Capa 1 las listas de entrega y las reglas de forma del responsable del
+        retiro."""
         has_requests = bool(self.request_detail_ids and len(self.request_detail_ids) > 0)
         has_persons = bool(self.person_ids and len(self.person_ids) > 0)
 
@@ -146,13 +143,9 @@ class DeliveryCreateDTO(BaseModel):
                 "pickup_person is required when pickup_dni is provided",
             )
 
-        unique_persons = (
-            list(dict.fromkeys(self.person_ids)) if self.person_ids else []
-        )
+        unique_persons = list(dict.fromkeys(self.person_ids)) if self.person_ids else []
         unique_requests = (
-            list(dict.fromkeys(self.request_detail_ids))
-            if self.request_detail_ids
-            else []
+            list(dict.fromkeys(self.request_detail_ids)) if self.request_detail_ids else []
         )
         if self.person_ids is not None:
             self.person_ids = unique_persons
@@ -162,10 +155,7 @@ class DeliveryCreateDTO(BaseModel):
         has_pickup = bool(self.pickup_person_id is not None or self.pickup_person)
 
         if unique_persons:
-            if (
-                self.pickup_person_id is not None
-                and self.pickup_person_id not in unique_persons
-            ):
+            if self.pickup_person_id is not None and self.pickup_person_id not in unique_persons:
                 raise PydanticCustomError(
                     "pickup_not_in_persons",
                     "pickup_person_id must be one of the person_ids in the delivery",

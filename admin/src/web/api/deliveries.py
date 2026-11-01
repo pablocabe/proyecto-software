@@ -53,7 +53,11 @@ def list_deliveries():
         raw_pp = _parse_int(request.args.get("per_page"))
         per_page = raw_pp if (raw_pp and 1 <= raw_pp <= max_pp) else max_pp
     except ValueError:
-        return _api_error("bad_request", "Parámetros de filtro o fecha inválidos (use YYYY-MM-DD).", 400)
+        return _api_error(
+            "bad_request",
+            "Parámetros de filtro o fecha inválidos (use YYYY-MM-DD).",
+            400,
+        )
 
     data, total = DeliveryService.list_deliveries(
         delivery_date=delivery_date,
@@ -63,13 +67,18 @@ def list_deliveries():
         per_page=per_page,
     )
 
-    return jsonify({
-        "page": page,
-        "per_page": per_page,
-        "total": total,
-        "total_pages": max(1, (total + per_page - 1) // per_page) if total else 1,
-        "data": data,
-    }), 200
+    return (
+        jsonify(
+            {
+                "page": page,
+                "per_page": per_page,
+                "total": total,
+                "total_pages": (max(1, (total + per_page - 1) // per_page) if total else 1),
+                "data": data,
+            }
+        ),
+        200,
+    )
 
 
 @deliveries_api_bp.route("/summary", methods=["GET"])
@@ -84,7 +93,11 @@ def get_deliveries_summary():
         sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
         meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
     except ValueError:
-        return _api_error("bad_request", "Parámetros de filtro o fecha inválidos (use YYYY-MM-DD).", 400)
+        return _api_error(
+            "bad_request",
+            "Parámetros de filtro o fecha inválidos (use YYYY-MM-DD).",
+            400,
+        )
 
     summary = DeliveryService.get_deliveries_summary(
         target_date=target_date,
@@ -159,4 +172,3 @@ def create_delivery():
         return _api_error("conflict", str(e), 409)
     except DeliveryForbiddenError as e:
         return _api_error("forbidden", str(e), 403)
-

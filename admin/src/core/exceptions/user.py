@@ -15,4 +15,3 @@ class UserNotFoundError(NotFoundError):
 
     def __init__(self, message: str = "El usuario pedido no existe.") -> None:
         super().__init__(message)
-

@@ -62,17 +62,25 @@ class DeliveryService:
                 "menu_type": menu_type.name if menu_type else None,
                 "menu_type_id": req.menu_type_id if req else None,
                 "condition": req.condition if req else None,
-                "personnel": {
-                    "id": person.id if person else None,
-                    "dni": person.dni if person else None,
-                    "name": f"{person.first_name} {person.last_name}" if person else None,
-                    "first_name": person.first_name if person else None,
-                    "last_name": person.last_name if person else None,
-                } if person else None,
-                "sector": {
-                    "id": sector.id if sector else None,
-                    "name": sector.name if sector else None,
-                } if sector else None,
+                "personnel": (
+                    {
+                        "id": person.id if person else None,
+                        "dni": person.dni if person else None,
+                        "name": (f"{person.first_name} {person.last_name}" if person else None),
+                        "first_name": person.first_name if person else None,
+                        "last_name": person.last_name if person else None,
+                    }
+                    if person
+                    else None
+                ),
+                "sector": (
+                    {
+                        "id": sector.id if sector else None,
+                        "name": sector.name if sector else None,
+                    }
+                    if sector
+                    else None
+                ),
             },
             "authorization_id": delivery.authorization_id,
         }
@@ -94,7 +102,12 @@ class DeliveryService:
         if pickup_person_id is not None:
             if pickup_person_id not in included_people:
                 raise DeliveryValidationError(
-                    {"pickup_person_id": "El responsable seleccionado debe ser una de las personas incluidas en el retiro."}
+                    {
+                        "pickup_person_id": (
+                            "El responsable seleccionado debe ser una de las personas incluidas en "
+                            "el retiro."
+                        )
+                    }
                 )
             person = included_people[pickup_person_id]
             if person is not None:
@@ -112,7 +125,12 @@ class DeliveryService:
                 return f"{only_person.first_name} {only_person.last_name}"[:100]
 
         raise DeliveryValidationError(
-            {"pickup_person": "El responsable del retiro es obligatorio cuando el retiro incluye más de una persona."}
+            {
+                "pickup_person": (
+                    "El responsable del retiro es obligatorio cuando el retiro incluye más de una "
+                    "persona."
+                )
+            }
         )
 
     @staticmethod
@@ -143,9 +161,7 @@ class DeliveryService:
         today = date.today()
         target_date = meal_date or today
         if meal_date is not None and meal_date != today:
-            raise DeliveryValidationError(
-                "Solo se pueden registrar entregas para la fecha actual."
-            )
+            raise DeliveryValidationError("Solo se pueden registrar entregas para la fecha actual.")
 
         # Determinar viandas (RequestDetails) a través de RequestDetailService
         details_to_deliver: list[RequestDetail] = []
@@ -158,16 +174,21 @@ class DeliveryService:
                 details_to_deliver.append(req)
         elif person_ids:
             if not meal_type_id:
-                raise DeliveryValidationError("Debe indicar el tipo de comida ('meal_type_id') al especificar personas.")
+                raise DeliveryValidationError(
+                    "Debe indicar el tipo de comida ('meal_type_id') al especificar personas."
+                )
             for pid in person_ids:
                 req = RequestDetailService.find_by_person_date_meal(pid, target_date, meal_type_id)
                 if not req:
                     raise DeliveryValidationError(
-                        f"No se encontró solicitud para la persona ID {pid} en la fecha {format_api_date(target_date)} y comida {meal_type_id}."
+                        f"No se encontró solicitud para la persona ID {pid} en la fecha "
+                        f"{format_api_date(target_date)} y comida {meal_type_id}."
                     )
                 details_to_deliver.append(req)
         else:
-            raise DeliveryValidationError("Debe proporcionar las solicitudes o personas a entregar.")
+            raise DeliveryValidationError(
+                "Debe proporcionar las solicitudes o personas a entregar."
+            )
 
         clean_pickup = DeliveryService._format_pickup_person(
             details_to_deliver=details_to_deliver,
@@ -181,25 +202,32 @@ class DeliveryService:
 
         for req in details_to_deliver:
             auth = req.authorization
-            person_name = f"{req.personnel.first_name} {req.personnel.last_name}" if req.personnel else f"ID {req.personnel_id}"
+            person_name = (
+                f"{req.personnel.first_name} {req.personnel.last_name}"
+                if req.personnel
+                else f"ID {req.personnel_id}"
+            )
 
             # 1. Validar que la comida sea de la fecha actual
             if req.meal_date != today:
                 raise DeliveryValidationError(
-                    f"Solo se pueden entregar comidas autorizadas para la fecha actual (la vianda de '{person_name}' es del {format_api_date(req.meal_date)})."
+                    f"Solo se pueden entregar comidas autorizadas para la fecha actual (la vianda "
+                    f"de '{person_name}' es del {format_api_date(req.meal_date)})."
                 )
 
             # 2. Validar que tenga autorización y que esté 'Autorizada'
             if not auth or auth.status != AUTHORIZATION_STATUS_AUTORIZADA:
                 raise DeliveryValidationError(
-                    f"La vianda de '{person_name}' (solicitud #{req.id}) no cuenta con autorización vigente para esta fecha."
+                    f"La vianda de '{person_name}' (solicitud #{req.id}) no cuenta con "
+                    "autorización vigente para esta fecha."
                 )
 
             # 3. Validar que no haya sido entregada previamente (409 Conflict)
             existing_delivery = DeliveryRepository.get_by_authorization_id(auth.id)
             if existing_delivery is not None or auth.delivery is not None:
                 raise DeliveryConflictError(
-                    f"La comida autorizada para '{person_name}' (solicitud #{req.id}) ya fue entregada previamente."
+                    f"La comida autorizada para '{person_name}' (solicitud #{req.id}) ya fue "
+                    "entregada previamente."
                 )
 
             delivery = Delivery(

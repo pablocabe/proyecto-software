@@ -53,9 +53,7 @@ class SummaryService:
         """None no filtra. Regular y Excepcion dejan afuera al almuerzo de Residentes."""
         if condition is None:
             return True
-        return SummaryService._kind(req) == (
-            "regular" if condition == "Regular" else "exception"
-        )
+        return SummaryService._kind(req) == ("regular" if condition == "Regular" else "exception")
 
     @staticmethod
     def _bump(bucket: dict[str, int], req: RequestDetail) -> None:
@@ -118,9 +116,7 @@ class SummaryService:
             meal_type_id=meal_type_id,
             menu_type_id=menu_type_id,
         )
-        return [
-            row for row in rows if SummaryService._matches_condition(row, condition)
-        ]
+        return [row for row in rows if SummaryService._matches_condition(row, condition)]
 
     @staticmethod
     def get_requests_summary(
@@ -149,12 +145,8 @@ class SummaryService:
             by_menu: dict[str, int] = {}
 
             for row in requests:
-                meal_name = (
-                    row.meal_type.type if row.meal_type else str(row.meal_type_id)
-                )
-                menu_name = (
-                    row.menu_type.name if row.menu_type else str(row.menu_type_id)
-                )
+                meal_name = row.meal_type.type if row.meal_type else str(row.meal_type_id)
+                menu_name = row.menu_type.name if row.menu_type else str(row.menu_type_id)
                 by_meal[meal_name] = by_meal.get(meal_name, 0) + 1
                 by_menu[menu_name] = by_menu.get(menu_name, 0) + 1
                 SummaryService._bump(totals, row)
@@ -213,12 +205,8 @@ class SummaryService:
             by_menu: dict[str, dict[str, int]] = {}
 
             for row in requests:
-                meal_name = (
-                    row.meal_type.type if row.meal_type else str(row.meal_type_id)
-                )
-                menu_name = (
-                    row.menu_type.name if row.menu_type else str(row.menu_type_id)
-                )
+                meal_name = row.meal_type.type if row.meal_type else str(row.meal_type_id)
+                menu_name = row.menu_type.name if row.menu_type else str(row.menu_type_id)
                 is_authorized = SummaryService._is_authorized(row)
 
                 if meal_name not in by_meal:
@@ -314,9 +302,7 @@ class SummaryService:
             menu_type_id=menu_type_id,
             condition=condition,
         )
-        authorized_requests = [
-            row for row in requests if SummaryService._is_authorized(row)
-        ]
+        authorized_requests = [row for row in requests if SummaryService._is_authorized(row)]
         totals = {"regular": 0, "exception": 0, "resident_lunches": 0}
         total_authorized = len(authorized_requests)
         total_delivered = 0
@@ -326,12 +312,8 @@ class SummaryService:
             by_menu: dict[str, dict[str, int]] = {}
 
             for row in authorized_requests:
-                meal_name = (
-                    row.meal_type.type if row.meal_type else str(row.meal_type_id)
-                )
-                menu_name = (
-                    row.menu_type.name if row.menu_type else str(row.menu_type_id)
-                )
+                meal_name = row.meal_type.type if row.meal_type else str(row.meal_type_id)
+                menu_name = row.menu_type.name if row.menu_type else str(row.menu_type_id)
                 is_delivered = row.authorization.delivery is not None
 
                 if meal_name not in by_meal:

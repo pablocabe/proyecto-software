@@ -32,9 +32,7 @@ def _api_error(code: str, message: str, status: int, fields: dict | None = None)
     return jsonify(payload), status
 
 
-def _validation_error(
-    error: ValidationError, message: str = "Datos de entrada inválidos."
-):
+def _validation_error(error: ValidationError, message: str = "Datos de entrada inválidos."):
     """400 bad_request con fields serializados sin context ni input."""
     fields: dict[str, list[str]] = {}
     for item in error.errors(include_context=False, include_input=False):
@@ -57,9 +55,7 @@ def _json_object_or_error():
     """Lee el body JSON; exige un objeto. Devuelve (body, error_response)."""
     body = request.get_json(silent=True)
     if body is None:
-        return None, _api_error(
-            "invalid_json", "No se enviaron datos JSON válidos.", 400
-        )
+        return None, _api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
     if not isinstance(body, dict):
         return None, _api_error("bad_request", "Datos de entrada inválidos.", 400)
     return body, None
@@ -130,9 +126,7 @@ def list_requests():
 
     max_pp = SystemSettingService.get_items_per_page()
     per_page = (
-        filters.per_page
-        if (filters.per_page and 1 <= filters.per_page <= max_pp)
-        else max_pp
+        filters.per_page if (filters.per_page and 1 <= filters.per_page <= max_pp) else max_pp
     )
 
     filtered = []
@@ -153,10 +147,7 @@ def list_requests():
             reqs = [r for r in reqs if r.menu_type_id == filters.menu_type_id]
 
         if (
-            filters.start_date
-            or filters.end_date
-            or filters.meal_type_id
-            or filters.menu_type_id
+            filters.start_date or filters.end_date or filters.meal_type_id or filters.menu_type_id
         ) and not reqs:
             continue
 
@@ -165,15 +156,18 @@ def list_requests():
     total = len(filtered)
     start_idx = (filters.page - 1) * per_page
 
-    return jsonify(
-        {
-            "page": filters.page,
-            "per_page": per_page,
-            "total": total,
-            "total_pages": max(1, (total + per_page - 1) // per_page),
-            "data": filtered[start_idx : start_idx + per_page],
-        }
-    ), 200
+    return (
+        jsonify(
+            {
+                "page": filters.page,
+                "per_page": per_page,
+                "total": total,
+                "total_pages": max(1, (total + per_page - 1) // per_page),
+                "data": filtered[start_idx : start_idx + per_page],
+            }
+        ),
+        200,
+    )
 
 
 @request_api_bp.route("", methods=["POST"])
@@ -192,9 +186,7 @@ def create_request():
     try:
         payload = OrderPayloadDTO.model_validate(body)
         if not payload.start_date or not payload.end_date:
-            return _api_error(
-                "bad_request", "Las fechas del pedido son requeridas.", 400
-            )
+            return _api_error("bad_request", "Las fechas del pedido son requeridas.", 400)
 
         orders = OrderService.create_orders_for_period(
             order_dto=OrderCreateDTO(
@@ -223,26 +215,18 @@ def create_request():
                             "id": o.id,
                             "date": o.load_date.isoformat(),
                             "status": OrderService.get_order_status(o),
-                            "updated_at": (
-                                o.updated_at.isoformat() if o.updated_at else None
-                            ),
+                            "updated_at": (o.updated_at.isoformat() if o.updated_at else None),
                         }
                         for o in orders
                     ],
                     "status": OrderService.get_order_status(first_order),
                     "updated_at": (
-                        first_order.updated_at.isoformat()
-                        if first_order.updated_at
-                        else None
+                        first_order.updated_at.isoformat() if first_order.updated_at else None
                     ),
                 }
             ),
             201,
-            {
-                "Location": url_for(
-                    "request_api.get_request", request_id=first_order.id
-                )
-            },
+            {"Location": url_for("request_api.get_request", request_id=first_order.id)},
         )
     except ValidationError as e:
         return _validation_error(e)
@@ -298,9 +282,7 @@ def update_request(request_id):
                 end_date = end_date or start_date
 
         if not start_date or not end_date:
-            return _api_error(
-                "bad_request", "Las fechas del pedido son requeridas.", 400
-            )
+            return _api_error("bad_request", "Las fechas del pedido son requeridas.", 400)
 
         order = OrderService.update_order(
             order_id=request_id,
@@ -309,16 +291,17 @@ def update_request(request_id):
             end_date=end_date,
             meal_data=payload.meal_data,
         )
-        return jsonify(
-            {
-                "message": "Pedido modificado exitosamente.",
-                "id": order.id,
-                "status": OrderService.get_order_status(order),
-                "updated_at": (
-                    order.updated_at.isoformat() if order.updated_at else None
-                ),
-            }
-        ), 200
+        return (
+            jsonify(
+                {
+                    "message": "Pedido modificado exitosamente.",
+                    "id": order.id,
+                    "status": OrderService.get_order_status(order),
+                    "updated_at": (order.updated_at.isoformat() if order.updated_at else None),
+                }
+            ),
+            200,
+        )
     except ValidationError as e:
         return _validation_error(e)
     except (

@@ -24,8 +24,7 @@ catalog_api_bp = Blueprint("api_catalog", __name__, url_prefix="/api")
 def list_menu_types():
     """Listado completo de tipos de menú predefinidos."""
     items = [
-        {"id": menu_type.id, "name": menu_type.name}
-        for menu_type in MenuTypeService.list_all()
+        {"id": menu_type.id, "name": menu_type.name} for menu_type in MenuTypeService.list_all()
     ]
     return jsonify({"data": items}), 200
 

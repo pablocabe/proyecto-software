@@ -38,6 +38,7 @@ from core.services.system_setting_service import SystemSettingService
 
 personnel_bp = Blueprint("personnel", __name__, url_prefix="/personnel")
 
+
 def _form_context(form=None, errores=None):
     """Contexto con listas para los desplegables de tipos y sectores."""
     pt_types = PersonnelTypeService.list_all()
@@ -205,7 +206,8 @@ def edit(person_id: int):
 @personnel_bp.route("/<int:person_id>/toggle-active", methods=["POST"])
 @permission_required("personnel_destroy")
 def delete(person_id: int):
-    """Baja de personal o reactivación. Si tiene historial se desactiva, si no se borra físicamente."""
+    """Baja de personal o reactivación. Si tiene historial se desactiva, si no se borra
+    físicamente."""
     try:
         person = PersonnelService.get(person_id)
     except PersonnelNotFoundError:
@@ -221,7 +223,10 @@ def delete(person_id: int):
         if action == "deleted":
             flash("Persona eliminada del sistema con éxito.", "success")
         else:
-            flash("La persona tiene operaciones asociadas en el historial; fue desactivada.", "warning")
+            flash(
+                "La persona tiene operaciones asociadas en el historial; fue desactivada.",
+                "warning",
+            )
 
     return redirect(request.referrer or url_for("personnel.index"))
 
@@ -270,8 +275,5 @@ def export_csv():
     return Response(
         csv_bytes,
         mimetype="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": "attachment; filename=personal_hospital.csv"
-        },
+        headers={"Content-Disposition": "attachment; filename=personal_hospital.csv"},
     )
-

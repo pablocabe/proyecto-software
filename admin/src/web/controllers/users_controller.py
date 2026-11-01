@@ -6,7 +6,16 @@ Español solo acá / form_errors. Gates: login + permisos user_*.
 
 from math import ceil
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    abort,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 from pydantic import ValidationError
 
 from core.exceptions.user import UserNotFoundError, UserValidationError
@@ -22,6 +31,7 @@ from ..helpers.http import wants_json
 from core.services.system_setting_service import SystemSettingService
 
 users_bp = Blueprint("users", __name__, url_prefix="/users")
+
 
 def _optional_str(name: str) -> str | None:
     value = request.args.get(name, "").strip()
@@ -60,7 +70,7 @@ def index():
     sort_by = request.args.get("sort_by", "created_at").strip() or "created_at"
     sort_dir = request.args.get("sort_dir", "desc").strip() or "desc"
     page = _optional_int("page") or 1
-    
+
     per_page = SystemSettingService.get_items_per_page()
 
     users, total = UserService.list(
@@ -178,7 +188,8 @@ def edit(user_id: int):
 @users_bp.route("/<int:user_id>/toggle-active", methods=["POST"])
 @permission_required("user_destroy")
 def delete(user_id: int):
-    """Baja de usuario o reactivación. Si tiene historial se desactiva, si no se borra físicamente."""
+    """Baja de usuario o reactivación. Si tiene historial se desactiva, si no se borra
+    físicamente."""
     try:
         user = UserService.get(user_id)
     except UserNotFoundError:
@@ -199,7 +210,10 @@ def delete(user_id: int):
             if action == "deleted":
                 flash("Usuario eliminado del sistema con éxito.", "success")
             else:
-                flash("El usuario tiene operaciones asociadas en el historial; fue desactivado.", "warning")
+                flash(
+                    "El usuario tiene operaciones asociadas en el historial; fue desactivado.",
+                    "warning",
+                )
         except UserValidationError as error:
             errores = codigos_en_espanol(error.errors)
             flash(errores.get("form", "No se puede eliminar un administrador."), "error")

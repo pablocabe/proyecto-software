@@ -42,4 +42,3 @@ def generate_csv_bytes(
         writer.writerow(row)
 
     return output.getvalue().encode("utf-8-sig")
-

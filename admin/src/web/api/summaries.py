@@ -14,9 +14,7 @@ from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 summaries_api_bp = Blueprint("api_summaries", __name__, url_prefix="/api/summaries")
 
-_VALID_AGRUPAMIENTOS = frozenset(
-    {"dia", "semana", "mes", "sector", "comida", "menu", "condicion"}
-)
+_VALID_AGRUPAMIENTOS = frozenset({"dia", "semana", "mes", "sector", "comida", "menu", "condicion"})
 
 
 def _api_error(code: str, message: str, status: int):
@@ -89,15 +87,9 @@ def _parse_common_filters():
     start_date = parse_optional_date(
         request.args.get("start_date") or request.args.get("fecha_desde")
     )
-    end_date = parse_optional_date(
-        request.args.get("end_date") or request.args.get("fecha_hasta")
-    )
-    meal_type_id = _parse_int(
-        request.args.get("meal_type_id") or request.args.get("meal_type")
-    )
-    menu_type_id = _parse_int(
-        request.args.get("menu_type_id") or request.args.get("menu_type")
-    )
+    end_date = parse_optional_date(request.args.get("end_date") or request.args.get("fecha_hasta"))
+    meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
+    menu_type_id = _parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
     return start_date, end_date, meal_type_id, menu_type_id
 
 
@@ -186,9 +178,7 @@ def get_requests_summary():
             )
         sector_id = user.sector_id
     else:
-        sector_id = _parse_int(
-            request.args.get("sector_id") or request.args.get("sector")
-        )
+        sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
 
     filters, formato, error = _summary_query()
     if error is not None:

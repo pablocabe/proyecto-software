@@ -64,23 +64,15 @@ def list_authorizations():
         end_date = parse_optional_date(
             request.args.get("end_date") or request.args.get("fecha_hasta")
         )
-        sector_id = _parse_int(
-            request.args.get("sector_id") or request.args.get("sector")
-        )
-        meal_type_id = _parse_int(
-            request.args.get("meal_type_id") or request.args.get("meal_type")
-        )
-        menu_type_id = _parse_int(
-            request.args.get("menu_type_id") or request.args.get("menu_type")
-        )
+        sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
+        meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
+        menu_type_id = _parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
         page = max(1, _parse_int(request.args.get("page")) or 1)
         max_pp = SystemSettingService.get_items_per_page()
         raw_pp = _parse_int(request.args.get("per_page"))
         per_page = raw_pp if (raw_pp and 1 <= raw_pp <= max_pp) else max_pp
     except ValueError:
-        return _api_error(
-            "bad_request", "Parámetros de filtro o paginación inválidos.", 400
-        )
+        return _api_error("bad_request", "Parámetros de filtro o paginación inválidos.", 400)
 
     try:
         data, total = AuthorizationService.list_authorizations(
@@ -108,9 +100,7 @@ def list_authorizations():
                 "page": page,
                 "per_page": per_page,
                 "total": total,
-                "total_pages": (
-                    max(1, (total + per_page - 1) // per_page) if total else 1
-                ),
+                "total_pages": (max(1, (total + per_page - 1) // per_page) if total else 1),
                 "data": data,
             }
         ),
@@ -121,7 +111,8 @@ def list_authorizations():
 @authorizations_api_bp.route("/authorizations/<int:request_id>", methods=["GET"])
 @api_permission_required("authorization_show")
 def get_authorization_detail(request_id: int):
-    """GET /api/authorizations/{request_id} — obtener el detalle de un pedido para su autorización."""
+    """GET /api/authorizations/{request_id} — obtener el detalle de un pedido para su
+    autorización."""
     try:
         detail = AuthorizationService.get_order_authorization_detail(request_id)
         return jsonify(detail), 200
@@ -184,12 +175,11 @@ def authorize_order(request_id: int):
         return _api_error("forbidden", str(e), 403)
 
 
-@authorizations_api_bp.route(
-    "/authorizations/<int:request_id>/reject", methods=["POST"]
-)
+@authorizations_api_bp.route("/authorizations/<int:request_id>/reject", methods=["POST"])
 @api_permission_required("authorization_reject")
 def reject_order(request_id: int):
-    """POST /api/authorizations/{request_id}/reject — rechazar un pedido completo con motivo obligatorio."""
+    """POST /api/authorizations/{request_id}/reject — rechazar un pedido completo con motivo
+    obligatorio."""
     if not request.get_data(cache=True).strip():
         return _api_error(
             "bad_request",
@@ -246,11 +236,7 @@ def list_authorized_meals():
 
     fecha_str = request.args.get("fecha") or request.args.get("date")
     dni = request.args.get("dni")
-    name = (
-        request.args.get("nombre")
-        or request.args.get("name")
-        or request.args.get("nya")
-    )
+    name = request.args.get("nombre") or request.args.get("name") or request.args.get("nya")
     sector_id_str = request.args.get("sector_id") or request.args.get("sector")
     meal_type_id_str = request.args.get("meal_type_id") or request.args.get("meal_type")
 
@@ -305,16 +291,15 @@ def list_authorized_meals():
         return Response(
             payload,
             mimetype="text/csv; charset=utf-8",
-            headers={
-                "Content-Disposition": "attachment; filename=comidas-autorizadas.csv"
-            },
+            headers={"Content-Disposition": "attachment; filename=comidas-autorizadas.csv"},
         )
 
     # "400 si no se envía ningún filtro, para evitar traer todo el sistema de una."
     if not any([fecha_str, dni, name, sector_id_str, meal_type_id_str]):
         return _api_error(
             "filter_required",
-            "Debe especificar al menos un parámetro de filtro (fecha, dni, nombre, sector o tipo de comida).",
+            "Debe especificar al menos un parámetro de filtro (fecha, dni, nombre, sector o tipo "
+            "de comida).",
             400,
         )
 
@@ -327,9 +312,7 @@ def list_authorized_meals():
         raw_pp = _parse_int(request.args.get("per_page"))
         per_page = raw_pp if (raw_pp and 1 <= raw_pp <= max_pp) else max_pp
     except ValueError:
-        return _api_error(
-            "bad_request", "Formato de filtro, fecha o paginación inválido.", 400
-        )
+        return _api_error("bad_request", "Formato de filtro, fecha o paginación inválido.", 400)
 
     results, total = AuthorizationService.get_authorized_meals(
         specific_date=specific_date,
@@ -347,9 +330,7 @@ def list_authorized_meals():
                 "page": page,
                 "per_page": per_page,
                 "total": total,
-                "total_pages": (
-                    max(1, (total + per_page - 1) // per_page) if total else 1
-                ),
+                "total_pages": (max(1, (total + per_page - 1) // per_page) if total else 1),
                 "data": results,
             }
         ),
@@ -360,16 +341,15 @@ def list_authorized_meals():
 @authorizations_api_bp.route("/authorized-meals/<int:person_id>", methods=["GET"])
 @api_permission_required("authorized_meal_show")
 def get_authorized_meals_for_person(person_id: int):
-    """GET /api/authorized-meals/{person_id} — consultar comidas autorizadas para una persona en una fecha."""
+    """GET /api/authorized-meals/{person_id} — consultar comidas autorizadas para una persona en una
+    fecha."""
     try:
         meal_date = parse_optional_date(
             request.args.get("fecha") or request.args.get("date"),
             default=date.today(),
         )
     except ValueError:
-        return _api_error(
-            "bad_request", "Formato de fecha inválido (use YYYY-MM-DD).", 400
-        )
+        return _api_error("bad_request", "Formato de fecha inválido (use YYYY-MM-DD).", 400)
 
     try:
         results = AuthorizationService.get_authorized_meals_for_person(
@@ -409,9 +389,7 @@ def list_authorization_dates():
         end_date = parse_optional_date(
             request.args.get("end_date") or request.args.get("fecha_hasta")
         )
-        sector_id = _parse_int(
-            request.args.get("sector_id") or request.args.get("sector")
-        )
+        sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
     except ValueError:
         return _api_error(
             "bad_request",
@@ -429,7 +407,8 @@ def list_authorization_dates():
     if end_date < start_date:
         return _api_error(
             "bad_request",
-            "El rango de fechas es inválido: la fecha de fin no puede ser anterior a la fecha de inicio.",
+            "El rango de fechas es inválido: la fecha de fin no puede ser anterior a la fecha de "
+            "inicio.",
             400,
         )
 
@@ -454,7 +433,8 @@ def list_authorization_dates():
 @authorizations_api_bp.route("/resident-lunches/", methods=["POST"])
 @api_permission_required("authorization_update")
 def generate_resident_lunches():
-    """POST /api/resident-lunches — generar los almuerzos ya autorizados de los residentes activos."""
+    """POST /api/resident-lunches — generar los almuerzos ya autorizados de los residentes
+    activos."""
     if role_name_of(g.api_user) != ROLE_SERVICIO_ALIMENTACION:
         return _api_error(
             "forbidden",
@@ -495,4 +475,3 @@ def generate_resident_lunches():
         )
     except AuthorizationForbiddenError as e:
         return _api_error("forbidden", str(e), 403)
-

@@ -52,7 +52,8 @@ class DevelopmentConfig(Config):
     DB_NAME = os.environ.get("DB_NAME", "ludovica")
     # DB_URI = 'postgresql+psycopg://postgres:postgres@localhost:5432/mydatabase'
     SQLALCHEMY_ENGINES = {
-        # Se podría poner de forma plana pero es mejor usar variables de entorno para evitar hardcodear las credenciales
+        # Se podría poner de forma plana pero es mejor usar variables de entorno para evitar
+        # hardcodear las credenciales
         "default": f"postgresql+psycopg://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
     }
     # En desarrollo cualquier origen puede llamar a la API.
