@@ -371,7 +371,12 @@ class PersonnelService:
             except (ValidationError, PersonnelValidationError, Exception) as exc:
                 results["rejected_count"] += 1
                 msg = ", ".join(f"{k}: {v}" for k, v in exc.errors.items()) if isinstance(exc, PersonnelValidationError) else (
-                    ", ".join(f"{e['loc'][0]}: {e['msg']}" for e in exc.errors()) if isinstance(exc, ValidationError) else str(exc)
+                    ", ".join(
+                        f"{e['loc'][0]}: {e['type']}"
+                        for e in exc.errors(include_context=False, include_input=False)
+                    )
+                    if isinstance(exc, ValidationError)
+                    else str(exc)
                 )
                 results["errors"].append(f"Fila {row_number} (DNI {dni}): {msg}")
 

@@ -50,9 +50,9 @@ _PORTAL_ROLES = frozenset(
 
 def _validation_error_payload(error: ValidationError) -> dict:
     fields: dict[str, list[str]] = {}
-    for item in error.errors():
+    for item in error.errors(include_context=False, include_input=False):
         campo = str(item["loc"][0]) if item["loc"] else "body"
-        fields.setdefault(campo, []).append(item.get("msg", "Campo inválido"))
+        fields.setdefault(campo, []).append(item.get("type") or item.get("msg", "Campo inválido"))
     return {
         "error": {
             "code": "validation_error",

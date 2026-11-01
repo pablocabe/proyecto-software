@@ -144,9 +144,9 @@ def create_delivery():
         return jsonify(response_payload), 201, headers
     except ValidationError as e:
         fields = {}
-        for err in e.errors():
-            loc = str(err["loc"][0]) if err.get("loc") else "pickup_person"
-            fields[loc] = err.get("msg", "Campo inválido")
+        for err in e.errors(include_context=False, include_input=False):
+            loc = str(err["loc"][0]) if err.get("loc") else "body"
+            fields.setdefault(loc, []).append(err.get("type", "validation_error"))
         return _api_error("bad_request", "Datos de entrega inválidos.", 400, fields=fields)
     except DeliveryValidationError as e:
         return _api_error(

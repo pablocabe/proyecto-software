@@ -41,9 +41,9 @@ def _error(code: str, message: str, status: int = 400, fields: dict | None = Non
 
 def _validation_error(error: ValidationError):
     fields = {}
-    for item in error.errors():
+    for item in error.errors(include_context=False, include_input=False):
         campo = str(item["loc"][0]) if item["loc"] else "body"
-        fields.setdefault(campo, []).append(item.get("msg", "Campo inválido"))
+        fields.setdefault(campo, []).append(item.get("type") or item.get("msg", "Campo inválido"))
     return _error("validation_error", "Datos de entrada inválidos.", 422, fields)
 
 

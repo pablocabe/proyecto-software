@@ -112,9 +112,9 @@ def handle_domain_validation_error(e: DomainValidationError):
 def handle_pydantic_validation_error(e: PydanticValidationError):
     """JSON o formulario que se pudo leer y no cumple el contrato (HTTP 422)."""
     fields: dict[str, list[str]] = {}
-    for item in e.errors():
+    for item in e.errors(include_context=False, include_input=False):
         campo = str(item["loc"][0]) if item["loc"] else "body"
-        fields.setdefault(campo, []).append(item.get("msg", "Campo inválido"))
+        fields.setdefault(campo, []).append(item.get("type") or item.get("msg", "Campo inválido"))
     _log_validation(fields)
     if _is_api_path():
         return _api_error(

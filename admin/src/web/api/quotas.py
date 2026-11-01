@@ -46,7 +46,7 @@ def _dto_validation_error(error: ValidationError):
     """Convierte los errores del DTO en una respuesta JSON."""
     fields = {}
 
-    for item in error.errors():
+    for item in error.errors(include_context=False, include_input=False):
         field = str(item["loc"][0])
         fields.setdefault(field, []).append(item["type"])
 

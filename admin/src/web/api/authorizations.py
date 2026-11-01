@@ -167,7 +167,7 @@ def authorize_order(request_id: int):
             "bad_request",
             "Datos de autorización inválidos.",
             400,
-            fields={"authorizations": e.errors()},
+            fields={"authorizations": e.errors(include_context=False, include_input=False)},
         )
     except AuthorizationNotFoundError as e:
         return _api_error("not_found", str(e), 404)
@@ -217,7 +217,7 @@ def reject_order(request_id: int):
             "bad_request",
             "El motivo del rechazo es obligatorio.",
             400,
-            fields={"reason": e.errors()},
+            fields={"reason": e.errors(include_context=False, include_input=False)},
         )
     except AuthorizationValidationError as e:
         return _api_error(
@@ -460,12 +460,12 @@ def generate_resident_lunches():
             excluded_person_ids=dto.excluded_person_ids,
         )
         return jsonify(result), 200
-    except (ValidationError, ValueError) as e:
+    except ValidationError as e:
         return _api_error(
             "bad_request",
             "El rango de fechas o los parámetros enviados son inválidos.",
             400,
-            fields={"details": e.errors() if isinstance(e, ValidationError) else str(e)},
+            fields={"details": e.errors(include_context=False, include_input=False)},
         )
     except AuthorizationValidationError as e:
         return _api_error(

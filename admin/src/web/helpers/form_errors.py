@@ -76,7 +76,9 @@ _POR_TIPO = {
 def mensajes_en_espanol(error: ValidationError) -> dict[str, str]:
     """Arma la frase de cada campo a partir del type que mandó Pydantic."""
     salida: dict[str, str] = {}
-    for item in error.errors():
+    # include_input=False evita filtrar valores (p. ej. contraseña). Se conserva
+    # ctx para armar mensajes con {ge}/{le}/{max_length}.
+    for item in error.errors(include_input=False):
         campo = str(item["loc"][0]) if item["loc"] else "form"
         if campo in salida:
             continue
