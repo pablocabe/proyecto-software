@@ -40,6 +40,26 @@ export const useSessionStore = defineStore('session', () => {
     return user.value;
   }
 
+  async function loginWithGoogle(idToken) {
+    const payload = await apiRequest('/api/auth/google', {
+      method: 'POST',
+      body: { id_token: idToken },
+    });
+    const accessToken =
+      payload && typeof payload.access_token === 'string' ? payload.access_token : '';
+    if (accessToken === '') {
+      throw new ApiError(0, 'missing_token', 'La API no devolvió un token.');
+    }
+    saveAccessToken(accessToken);
+    try {
+      user.value = await apiRequest('/api/auth/me');
+    } catch (error) {
+      clearLocal();
+      throw error;
+    }
+    return user.value;
+  }
+
   async function logout() {
     try {
       if (readAccessToken() !== null) {
@@ -67,5 +87,5 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  return { user, login, logout, restore, clearLocal };
+  return { user, login, loginWithGoogle, logout, restore, clearLocal };
 });

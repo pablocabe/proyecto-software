@@ -57,7 +57,7 @@ function authorizationHeaders() {
 
 function isLoginRequest(path) {
   const normalized = path.startsWith('/') ? path : `/${path}`;
-  return normalized === '/api/auth/login';
+  return normalized === '/api/auth/login' || normalized === '/api/auth/google';
 }
 
 function baseUrl() {
