@@ -601,18 +601,23 @@ class AuthorizationService:
         sector_id: int | None = None,
         meal_type_id: int | None = None,
         person_id: int | None = None,
-    ) -> list[dict[str, Any]]:
+        page: int | None = None,
+        per_page: int | None = None,
+    ) -> tuple[list[dict[str, Any]], int]:
         """Consulta viandas autorizadas (GET /api/authorized-meals).
 
         Utilizado por Sector Comedor para verificar autorización y estado de entrega.
+        Con `page`/`per_page` pagina; sin ellos devuelve el listado completo.
         """
-        meals = AuthorizationRepository.get_authorized_meals(
+        meals, total = AuthorizationRepository.get_authorized_meals(
             specific_date=specific_date,
             dni=dni,
             name=name,
             sector_id=sector_id,
             meal_type_id=meal_type_id,
             person_id=person_id,
+            page=page,
+            per_page=per_page,
         )
 
         results: list[dict[str, Any]] = []
@@ -640,7 +645,7 @@ class AuthorizationService:
                 }
             )
 
-        return results
+        return results, total
 
     @staticmethod
     def export_authorized_meals_rows(
@@ -658,7 +663,7 @@ class AuthorizationService:
         paginar. Cada comida queda en Sí o No. El sector es el del pedido
         que autorizó la vianda; si hay más de uno, se listan.
         """
-        meals = AuthorizationRepository.get_authorized_meals(
+        meals, _total = AuthorizationRepository.get_authorized_meals(
             start_date=start_date,
             end_date=end_date,
             dni=dni,
@@ -726,10 +731,11 @@ class AuthorizationService:
             )
 
         target_date = meal_date or date.today()
-        return AuthorizationService.get_authorized_meals(
+        results, _total = AuthorizationService.get_authorized_meals(
             person_id=person_id,
             specific_date=target_date,
         )
+        return results
 
     @staticmethod
     def get_authorization_dates(

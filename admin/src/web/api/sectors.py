@@ -7,6 +7,7 @@ GET /api/sectors/<sector_id>
 from flask import Blueprint, jsonify, request
 
 from core.services.sector_service import SectorNotFoundError, SectorService
+from core.services.system_setting_service import SystemSettingService
 from web.helpers.jwt_auth import api_permission_required
 
 sectors_api_bp = Blueprint("api_sectors", __name__, url_prefix="/api/sectors")
@@ -26,19 +27,13 @@ def _sector_dict(sector) -> dict:
 @sectors_api_bp.get("/")
 @api_permission_required("sector_show")
 def list_sectors():
-    """Lista sectores. Por defecto solo activos; estado=todos incluye inactivos."""
+    """Lista sectores paginados. Por defecto solo activos; estado=todos incluye inactivos."""
     estado = (request.args.get("estado") or "activo").strip().lower()
 
     if estado == "activo":
-        sectors = SectorService.list_active()
+        is_active = True
     elif estado == "todos":
-        sectors, _total = SectorService.list(
-            is_active=None,
-            sort_by="name",
-            sort_dir="asc",
-            page=1,
-            per_page=500,
-        )
+        is_active = None
     else:
         return (
             jsonify(
@@ -53,7 +48,28 @@ def list_sectors():
             400,
         )
 
-    return jsonify({"data": [_sector_dict(s) for s in sectors]}), 200
+    page = max(1, request.args.get("page", default=1, type=int))
+    max_pp = SystemSettingService.get_items_per_page()
+    req_pp = request.args.get("per_page", type=int)
+    per_page = req_pp if (req_pp and 1 <= req_pp <= max_pp) else max_pp
+
+    sectors, total = SectorService.list(
+        is_active=is_active,
+        sort_by="name",
+        sort_dir="asc",
+        page=page,
+        per_page=per_page,
+    )
+
+    return jsonify({
+        "data": [_sector_dict(s) for s in sectors],
+        "meta": {
+            "page": page,
+            "per_page": per_page,
+            "total": total,
+            "total_pages": max(1, (total + per_page - 1) // per_page) if total else 1,
+        },
+    }), 200
 
 
 @sectors_api_bp.get("/<int:sector_id>")

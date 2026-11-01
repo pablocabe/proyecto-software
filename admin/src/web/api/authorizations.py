@@ -322,20 +322,39 @@ def list_authorized_meals():
         specific_date = parse_optional_date(fecha_str)
         sector_id = _parse_int(sector_id_str)
         meal_type_id = _parse_int(meal_type_id_str)
+        page = max(1, _parse_int(request.args.get("page")) or 1)
+        max_pp = SystemSettingService.get_items_per_page()
+        raw_pp = _parse_int(request.args.get("per_page"))
+        per_page = raw_pp if (raw_pp and 1 <= raw_pp <= max_pp) else max_pp
     except ValueError:
         return _api_error(
-            "bad_request", "Formato de filtro o fecha inválido (use YYYY-MM-DD).", 400
+            "bad_request", "Formato de filtro, fecha o paginación inválido.", 400
         )
 
-    results = AuthorizationService.get_authorized_meals(
+    results, total = AuthorizationService.get_authorized_meals(
         specific_date=specific_date,
         dni=dni,
         name=name,
         sector_id=sector_id,
         meal_type_id=meal_type_id,
+        page=page,
+        per_page=per_page,
     )
 
-    return jsonify({"data": results}), 200
+    return (
+        jsonify(
+            {
+                "page": page,
+                "per_page": per_page,
+                "total": total,
+                "total_pages": (
+                    max(1, (total + per_page - 1) // per_page) if total else 1
+                ),
+                "data": results,
+            }
+        ),
+        200,
+    )
 
 
 @authorizations_api_bp.route("/authorized-meals/<int:person_id>", methods=["GET"])

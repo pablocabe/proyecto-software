@@ -1,7 +1,7 @@
 """Repositorio de acceso a datos de autorizaciones."""
 
 from datetime import date
-from sqlalchemy import select, and_
+from sqlalchemy import func, select, and_
 from sqlalchemy.orm import selectinload
 
 from core.database import db
@@ -108,11 +108,14 @@ class AuthorizationRepository:
         sector_id: int | None = None,
         meal_type_id: int | None = None,
         person_id: int | None = None,
-    ) -> list[RequestDetail]:
+        page: int | None = None,
+        per_page: int | None = None,
+    ) -> tuple[list[RequestDetail], int]:
         """Consulta viandas que cuenten con autorización en estado 'Autorizada'.
 
         Utilizado para verificación en Comedor y Servicio de Alimentación (GET /api/authorized-meals).
         `specific_date` es un día. `start_date` y `end_date` son el rango del CSV.
+        Con `page`/`per_page` pagina en SQL; sin ellos devuelve el listado completo.
         Carga de forma anticipada las relaciones necesarias para evitar N+1 queries.
         """
         stmt = (
@@ -162,10 +165,18 @@ class AuthorizationRepository:
         if meal_type_id is not None:
             stmt = stmt.where(RequestDetail.meal_type_id == meal_type_id)
 
+        count_stmt = select(func.count()).select_from(stmt.subquery())
+        total = db.session.scalar(count_stmt) or 0
+
         stmt = stmt.order_by(
             RequestDetail.meal_date.asc(),
             Personnel.last_name.asc(),
             RequestDetail.meal_type_id.asc(),
         )
 
-        return list(db.session.scalars(stmt).all())
+        if page is not None and per_page is not None:
+            page = max(1, page)
+            per_page = max(1, per_page)
+            stmt = stmt.offset((page - 1) * per_page).limit(per_page)
+
+        return list(db.session.scalars(stmt).all()), total
