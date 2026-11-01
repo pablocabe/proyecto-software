@@ -32,6 +32,24 @@ class RequestDetailService:
         return RequestDetailRepository.find_by_person_date_meal(personnel_id, meal_date, meal_type_id)
 
     @staticmethod
+    def get_existing_assignments_with_sector(
+        personnel_ids: set[int],
+        dates: list[date],
+        exclude_order_id: int | None = None,
+    ) -> dict[tuple[int, date, int], dict[str, int | str]]:
+        """Obtiene las viandas ya asignadas a las personas en las fechas indicadas junto con su sector."""
+        return RequestDetailRepository.get_existing_assignments_with_sector(
+            personnel_ids=personnel_ids,
+            dates=dates,
+            exclude_order_id=exclude_order_id,
+        )
+
+    @staticmethod
+    def save_all_with_flush(request_details: list[RequestDetail]) -> list[RequestDetail]:
+        """Sincroniza un lote de viandas en la transacción actual sin confirmar."""
+        return RequestDetailRepository.save_all_with_flush(request_details)
+
+    @staticmethod
     def list_for_summary(
         *,
         sector_id: int | None = None,

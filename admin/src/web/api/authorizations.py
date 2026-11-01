@@ -1,10 +1,12 @@
-"""API JSON para el Servicio de Alimentación y Sector Comedor (Enunciado §9).
+"""API JSON para el Servicio de Alimentación y Sector Comedor (Enunciado §9 y Etapa 2).
 
 Endpoints:
 - GET  /api/authorizations                 — Listar pedidos pendientes o autorizados
 - GET  /api/authorizations/<request_id>    — Detalle de pedido para su autorización
 - PUT  /api/authorizations/<request_id>    — Autorizar solicitudes nominadas
 - POST /api/authorizations/<request_id>/reject — Rechazar pedido completo
+- GET  /api/authorization-dates            — Fechas del rango con pedidos registrados y conteos
+- POST /api/resident-lunches               — Generar almuerzos autorizados de residentes activos
 - GET  /api/authorized-meals              — Consultar comidas autorizadas con filtros
 - GET  /api/authorized-meals/<person_id>  — Consultar comidas autorizadas para una persona
 
@@ -27,6 +29,7 @@ from core.services.system_setting_service import SystemSettingService
 from core.validators.authorization_validator import (
     OrderAuthorizationDTO,
     OrderRejectDTO,
+    ResidentLunchesDTO,
 )
 from core.constants.roles import ROLE_SERVICIO_ALIMENTACION
 from core.utils.csv import generate_csv_bytes
@@ -366,3 +369,111 @@ def get_authorized_meals_for_person(person_id: int):
         )
     except AuthorizationNotFoundError as e:
         return _api_error("not_found", str(e), 404)
+
+
+@authorizations_api_bp.route("/authorization-dates", methods=["GET"])
+@authorizations_api_bp.route("/authorization-dates/", methods=["GET"])
+@api_permission_required("authorization_index")
+def list_authorization_dates():
+    """GET /api/authorization-dates — fechas del rango que tienen pedidos registrados."""
+    if role_name_of(g.api_user) != ROLE_SERVICIO_ALIMENTACION:
+        return _api_error(
+            "forbidden",
+            "Solo el Servicio de Alimentación puede consultar las fechas con pedidos.",
+            403,
+        )
+
+    try:
+        start_date = parse_optional_date(
+            request.args.get("start_date") or request.args.get("fecha_desde")
+        )
+        end_date = parse_optional_date(
+            request.args.get("end_date") or request.args.get("fecha_hasta")
+        )
+        sector_id = _parse_int(
+            request.args.get("sector_id") or request.args.get("sector")
+        )
+    except ValueError:
+        return _api_error(
+            "bad_request",
+            "Formato de filtro o rango de fechas inválido (use YYYY-MM-DD).",
+            400,
+        )
+
+    if start_date is None or end_date is None:
+        return _api_error(
+            "bad_request",
+            "El rango de fechas (start_date y end_date) es obligatorio.",
+            400,
+        )
+
+    if end_date < start_date:
+        return _api_error(
+            "bad_request",
+            "El rango de fechas es inválido: la fecha de fin no puede ser anterior a la fecha de inicio.",
+            400,
+        )
+
+    try:
+        dates_data = AuthorizationService.get_authorization_dates(
+            start_date=start_date,
+            end_date=end_date,
+            sector_id=sector_id,
+            status=request.args.get("status") or request.args.get("estado"),
+        )
+        return jsonify({"data": dates_data}), 200
+    except AuthorizationValidationError as e:
+        return _api_error(
+            "bad_request",
+            str(e),
+            e.status_code,
+            fields=e.errors if isinstance(e.errors, dict) else None,
+        )
+
+
+@authorizations_api_bp.route("/resident-lunches", methods=["POST"])
+@authorizations_api_bp.route("/resident-lunches/", methods=["POST"])
+@api_permission_required("authorization_update")
+def generate_resident_lunches():
+    """POST /api/resident-lunches — generar los almuerzos ya autorizados de los residentes activos."""
+    if role_name_of(g.api_user) != ROLE_SERVICIO_ALIMENTACION:
+        return _api_error(
+            "forbidden",
+            "Solo el Servicio de Alimentación puede generar los almuerzos de residentes.",
+            403,
+        )
+
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return _api_error(
+            "bad_request",
+            "Se esperaba un cuerpo JSON con la fecha o rango de fechas.",
+            400,
+        )
+
+    try:
+        dto = ResidentLunchesDTO(**body)
+        result = AuthorizationService.generate_resident_lunches(
+            authorizer_id=g.api_user.id,
+            start_date=dto.start_date,
+            end_date=dto.end_date,
+            excluded_person_ids=dto.excluded_person_ids,
+        )
+        return jsonify(result), 200
+    except (ValidationError, ValueError) as e:
+        return _api_error(
+            "bad_request",
+            "El rango de fechas o los parámetros enviados son inválidos.",
+            400,
+            fields={"details": e.errors() if isinstance(e, ValidationError) else str(e)},
+        )
+    except AuthorizationValidationError as e:
+        return _api_error(
+            "bad_request",
+            str(e),
+            e.status_code,
+            fields=e.errors if isinstance(e.errors, dict) else None,
+        )
+    except AuthorizationForbiddenError as e:
+        return _api_error("forbidden", str(e), 403)
+

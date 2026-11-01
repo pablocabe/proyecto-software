@@ -15,8 +15,11 @@ from core.models.order import Order
 from core.models.request_detail import RequestDetail
 from core.repositories.authorization_repository import AuthorizationRepository
 from core.services.auth_service import AuthService
+from core.services.meal_type_service import MealTypeService
 from core.services.order_service import OrderService
 from core.services.personnel_service import PersonnelService
+from core.services.request_detail_service import RequestDetailService
+from core.services.sector_service import SectorService
 from core.services.user_service import UserService
 from core.constants.authorizations import (
     AUTHORIZATION_STATUS_AUTORIZADA,
@@ -28,6 +31,7 @@ from core.constants.authorizations import (
 from core.utils.dates import (
     format_api_date,
     format_iso_datetime,
+    generate_date_range,
     next_monotonic_utc,
     parse_iso_datetime,
     same_instant_ms,
@@ -726,3 +730,221 @@ class AuthorizationService:
             person_id=person_id,
             specific_date=target_date,
         )
+
+    @staticmethod
+    def get_authorization_dates(
+        *,
+        start_date: date,
+        end_date: date,
+        sector_id: int | None = None,
+        status: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Obtiene las fechas del rango con pedidos registrados y sus conteos por estado (GET /api/authorization-dates).
+
+        Se utiliza para pintar el calendario del Servicio de Alimentación y navegar solo entre días con datos.
+        """
+        if end_date < start_date:
+            raise AuthorizationBadRequestError("El rango de fechas es inválido.")
+
+        orders = OrderService.list_orders(sector_id=sector_id)
+        buckets: dict[date, dict[str, int]] = {}
+
+        st_filter = status.strip().lower() if status and status.strip() else None
+
+        for o in orders:
+            order_status = OrderService.get_order_status(o)
+            if order_status == "Vacío":
+                continue
+
+            if st_filter:
+                if st_filter == "pendiente":
+                    if order_status not in ("Confirmado", "En Revisión"):
+                        continue
+                elif order_status.lower() != st_filter:
+                    continue
+
+            for day in OrderService.dates_of(o):
+                if start_date <= day <= end_date:
+                    counts = buckets.setdefault(
+                        day,
+                        {"pending": 0, "authorized": 0, "rejected": 0},
+                    )
+                    if order_status == ORDER_STATUS_AUTORIZADO:
+                        counts["authorized"] += 1
+                    elif order_status == ORDER_STATUS_RECHAZADO:
+                        counts["rejected"] += 1
+                    else:
+                        counts["pending"] += 1
+
+        return [
+            {
+                "date": format_api_date(day),
+                "pending": counts["pending"],
+                "authorized": counts["authorized"],
+                "rejected": counts["rejected"],
+                "total": counts["pending"] + counts["authorized"] + counts["rejected"],
+            }
+            for day, counts in sorted(buckets.items())
+        ]
+
+    @staticmethod
+    def generate_resident_lunches(
+        *,
+        authorizer_id: int,
+        start_date: date,
+        end_date: date,
+        excluded_person_ids: list[int] | None = None,
+    ) -> dict[str, Any]:
+        """Genera en una sola acción los almuerzos ya autorizados de los residentes activos (POST /api/resident-lunches).
+
+        Reglas de negocio (Etapa 2):
+        - Valida que el rango de fechas sea válido y no incluya fechas pasadas (400).
+        - Verifica que exista el sector 'Residentes' activo (400).
+        - Genera una solicitud de almuerzo ya autorizada por cada persona activa de tipo Residente y fecha.
+        - No consume cupos de ningún sector.
+        - Omite a quienes estén en la lista de exclusión o ya tengan el almuerzo asignado en esa fecha.
+        - Si el pedido del sector 'Residentes' para una fecha ya existe, solo agrega los residentes que falten.
+        """
+        AuthorizationService._validate_authorizer(authorizer_id, "authorization_update")
+
+        today = date.today()
+        if end_date < start_date:
+            raise AuthorizationBadRequestError("El rango de fechas es inválido.")
+        if start_date < today or end_date < today:
+            raise AuthorizationBadRequestError(
+                "El rango de fechas no puede incluir fechas pasadas."
+            )
+
+        residentes_sector = SectorService.find_by_name("Residentes")
+        if residentes_sector is None or not residentes_sector.is_active:
+            raise AuthorizationBadRequestError(
+                "No existe el sector 'Residentes' activo en el sistema."
+            )
+
+        almuerzo = MealTypeService.get_by_type("Almuerzo")
+        if almuerzo is None:
+            raise AuthorizationBadRequestError(
+                "No se encontró el tipo de comida 'Almuerzo'."
+            )
+
+        residents = PersonnelService.list_active_residents()
+        target_dates = generate_date_range(start_date, end_date)
+        excluded_set = set(excluded_person_ids or [])
+
+        resident_ids = {r.id for r in residents}
+        existing_assignments = (
+            RequestDetailService.get_existing_assignments_with_sector(
+                personnel_ids=resident_ids,
+                dates=target_dates,
+            )
+        )
+
+        now_utc = next_monotonic_utc(None)
+        omitted: list[dict[str, Any]] = []
+        generated_count = 0
+
+        try:
+            for day in target_dates:
+                day_order: Order | None = OrderService.find_by_sector_and_date(
+                    residentes_sector.id, day
+                )
+                day_requests: list[RequestDetail] = []
+
+                for resident in residents:
+                    full_name = f"{resident.first_name} {resident.last_name}".strip()
+
+                    if resident.id in excluded_set:
+                        omitted.append(
+                            {
+                                "person_id": resident.id,
+                                "person_name": full_name,
+                                "dni": resident.dni,
+                                "date": format_api_date(day),
+                                "reason": "Excluido manualmente.",
+                            }
+                        )
+                        continue
+
+                    conflict = existing_assignments.get(
+                        (resident.id, day, almuerzo.id)
+                    )
+                    if conflict is not None:
+                        sector_name = str(conflict["sector_name"])
+                        omitted.append(
+                            {
+                                "person_id": resident.id,
+                                "person_name": full_name,
+                                "dni": resident.dni,
+                                "date": format_api_date(day),
+                                "sector_id": conflict["sector_id"],
+                                "sector_name": sector_name,
+                                "reason": (
+                                    f"Ya tiene el almuerzo asignado en el pedido del sector '{sector_name}'."
+                                ),
+                            }
+                        )
+                        continue
+
+                    if not resident.menu_type_id:
+                        omitted.append(
+                            {
+                                "person_id": resident.id,
+                                "person_name": full_name,
+                                "dni": resident.dni,
+                                "date": format_api_date(day),
+                                "reason": "No tiene tipo de menú asignado.",
+                            }
+                        )
+                        continue
+
+                    if day_order is None:
+                        day_order = Order(
+                            load_date=day,
+                            service_chief_id=authorizer_id,
+                            sector_id=residentes_sector.id,
+                            updated_at=now_utc,
+                        )
+                        OrderService.save_with_flush(day_order)
+                    else:
+                        day_order.updated_at = now_utc
+
+                    req = RequestDetail(
+                        order_id=day_order.id,
+                        personnel_id=resident.id,
+                        meal_date=day,
+                        condition="Regular",
+                        meal_type_id=almuerzo.id,
+                        menu_type_id=resident.menu_type_id,
+                    )
+                    day_requests.append(req)
+
+                if day_requests:
+                    RequestDetailService.save_all_with_flush(day_requests)
+                    day_auths = [
+                        Authorization(
+                            request_detail_id=req.id,
+                            status=AUTHORIZATION_STATUS_AUTORIZADA,
+                            previous_status=None,
+                            processed_at=now_utc,
+                            authorizer_id=authorizer_id,
+                        )
+                        for req in day_requests
+                    ]
+                    AuthorizationRepository.save_all_with_flush(day_auths)
+                    generated_count += len(day_requests)
+
+            AuthorizationRepository.commit()
+        except Exception:
+            AuthorizationRepository.rollback()
+            raise
+
+        return {
+            "message": "Generación de almuerzos de residentes completada.",
+            "start_date": format_api_date(start_date),
+            "end_date": format_api_date(end_date),
+            "processed_at": format_iso_datetime(now_utc),
+            "authorizer_id": authorizer_id,
+            "generated_count": generated_count,
+            "omitted_count": len(omitted),
+            "omitted": omitted,
+        }

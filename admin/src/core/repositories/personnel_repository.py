@@ -38,6 +38,23 @@ class PersonnelRepository:
         return list(db.session.scalars(select(Personnel)).all())
 
     @staticmethod
+    def list_active_by_type_id(personnel_type_id: int) -> list[Personnel]:
+        """Lista el personal activo de un tipo específico ordenado por apellido y nombre."""
+        stmt = (
+            select(Personnel)
+            .where(
+                Personnel.personnel_type_id == personnel_type_id,
+                Personnel.is_active.is_(True),
+            )
+            .order_by(
+                Personnel.last_name.asc(),
+                Personnel.first_name.asc(),
+                Personnel.id.asc(),
+            )
+        )
+        return list(db.session.scalars(stmt).all())
+
+    @staticmethod
     def list_paginated(
         *,
         dni: str | None = None,

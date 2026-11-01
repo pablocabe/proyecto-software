@@ -42,6 +42,14 @@ class PersonnelService:
         return PersonnelRepository.get_by_ids(personnel_ids)
 
     @staticmethod
+    def list_active_residents() -> list[Personnel]:
+        """Lista todos los residentes activos ordenados por apellido y nombre."""
+        residente = PersonnelTypeService.get_by_name(PERSONNEL_TYPE_RESIDENTE)
+        if not residente:
+            return []
+        return PersonnelRepository.list_active_by_type_id(residente.id)
+
+    @staticmethod
     def is_resident(person: Personnel) -> bool:
         """True si la persona es de tipo Residente."""
         ptype = person.personnel_type or PersonnelTypeService.get(person.personnel_type_id)

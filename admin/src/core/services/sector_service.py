@@ -25,6 +25,11 @@ class SectorService:
         return SectorRepository.get_by_id(sector_id)
 
     @staticmethod
+    def find_by_name(name: str) -> Sector | None:
+        """Devuelve el sector por su nombre o None si no existe."""
+        return SectorRepository.get_by_name(name)
+
+    @staticmethod
     def list_active() -> list[Sector]:
         """Lista los sectores activos."""
         return SectorRepository.list_active()

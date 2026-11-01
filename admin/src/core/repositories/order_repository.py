@@ -35,6 +35,20 @@ class OrderRepository:
         return db.session.get(Order, order_id)
 
     @staticmethod
+    def find_by_sector_and_date(sector_id: int, target_date: date) -> Order | None:
+        """Busca un pedido del sector para una fecha determinada."""
+        stmt = (
+            select(Order)
+            .where(
+                Order.sector_id == sector_id,
+                Order.load_date == target_date,
+            )
+            .order_by(Order.id.asc())
+            .limit(1)
+        )
+        return db.session.scalar(stmt)
+
+    @staticmethod
     def get_with_full_details(order_id: int) -> Order | None:
         """Recupera un pedido con todas sus relaciones cargadas para evitar N+1 queries."""
         stmt = (

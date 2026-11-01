@@ -197,6 +197,16 @@ class OrderService:
         return OrderRepository.get_by_id(order_id)
 
     @staticmethod
+    def find_by_sector_and_date(sector_id: int, target_date: date) -> Order | None:
+        """Obtiene el pedido de un sector para una fecha si ya existe."""
+        return OrderRepository.find_by_sector_and_date(sector_id, target_date)
+
+    @staticmethod
+    def save_with_flush(order: Order) -> Order:
+        """Sincroniza el pedido en la sesión actual sin confirmar la transacción."""
+        return OrderRepository.save_with_flush(order)
+
+    @staticmethod
     def get_with_full_details(order_id: int) -> Order | None:
         """Obtiene un pedido con todas sus relaciones cargadas."""
         return OrderRepository.get_with_full_details(order_id)

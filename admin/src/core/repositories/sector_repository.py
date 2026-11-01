@@ -17,9 +17,10 @@ class SectorRepository:
 
     @staticmethod
     def get_by_name(name: str) -> Sector | None:
-        """Obtiene un sector por nombre exacto."""
-        # filter_by busca en la columna 'name' y first() trae el primer resultado o None
-        return db.session.query(Sector).filter_by(name=name).first()
+        """Obtiene un sector por nombre."""
+        return db.session.scalar(
+            select(Sector).where(func.lower(Sector.name) == name.strip().lower())
+        )
 
     @staticmethod
     def save(sector: Sector) -> Sector:

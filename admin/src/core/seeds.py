@@ -158,6 +158,7 @@ _SEED_SECTOR_NAMES = (
     "Estadistica",
     "Neurocirugia",
     "Hermanas",
+    "Residentes",
     "Residentes Jefes",
     "Niño Sano 63 Y 16",
     "Genetica Idip",
