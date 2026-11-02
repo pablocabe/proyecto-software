@@ -14,7 +14,11 @@ class ValidationError(AppException):
 
     def __init__(self, errors: dict[str, str] | str) -> None:
         self.errors = errors
-        message = str(errors) if isinstance(errors, str) else ", ".join(f"{k}: {v}" for k, v in errors.items())
+        message = (
+            str(errors)
+            if isinstance(errors, str)
+            else ", ".join(f"{k}: {v}" for k, v in errors.items())
+        )
         super().__init__(message)
 
 
@@ -37,4 +41,3 @@ class ForbiddenError(AppException):
 
     def __init__(self, message: str = "No posee permisos para realizar esta operación.") -> None:
         super().__init__(message)
-

@@ -6,7 +6,8 @@ Responsabilidades:
   Un JSON que se pudo leer y no cumple el contrato responde 422. El cuerpo
   ilegible lo responden los controladores con 400, antes de llegar acá.
 - Discriminar el canal de la solicitud:
-    * Si es una petición API (/api/*) o el cliente pide JSON (``wants_json``), responde con JSON estándar (Enunciado §9).
+    * Si es una petición API (/api/*) o el cliente pide JSON (``wants_json``), responde con JSON
+      estándar (Enunciado §9).
     * Si es una petición Web tradicional, renderiza la plantilla HTML de error correspondiente.
 - Registrar la traza de las excepciones que nadie atrapó, y los nombres de
   campo cuando una validación llega hasta acá. El status HTTP de los
@@ -37,6 +38,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class ErrorHandler:
     """Datos de un error HTTP: código, mensaje y descripción."""
+
     code: int
     message: str
     description: str
@@ -93,9 +95,7 @@ def _log_validation(fields: dict | None) -> None:
 def handle_domain_validation_error(e: DomainValidationError):
     """Reglas de negocio sobre datos ya leídos (HTTP 422)."""
     fields = e.errors if isinstance(getattr(e, "errors", None), dict) else None
-    msg = (
-        str(e.errors) if isinstance(getattr(e, "errors", None), (str, dict)) else str(e)
-    )
+    msg = str(e.errors) if isinstance(getattr(e, "errors", None), (str, dict)) else str(e)
     _log_validation(fields)
     if _is_api_path():
         return _api_error("validation_error", msg, 422, fields=fields)
@@ -112,14 +112,12 @@ def handle_domain_validation_error(e: DomainValidationError):
 def handle_pydantic_validation_error(e: PydanticValidationError):
     """JSON o formulario que se pudo leer y no cumple el contrato (HTTP 422)."""
     fields: dict[str, list[str]] = {}
-    for item in e.errors():
+    for item in e.errors(include_context=False, include_input=False):
         campo = str(item["loc"][0]) if item["loc"] else "body"
-        fields.setdefault(campo, []).append(item.get("msg", "Campo inválido"))
+        fields.setdefault(campo, []).append(item.get("type") or item.get("msg", "Campo inválido"))
     _log_validation(fields)
     if _is_api_path():
-        return _api_error(
-            "validation_error", "Datos de entrada inválidos.", 422, fields=fields
-        )
+        return _api_error("validation_error", "Datos de entrada inválidos.", 422, fields=fields)
     if wants_json():
         return _modal_validation(mensajes_en_espanol(e))
     error = ErrorHandler(
@@ -213,9 +211,7 @@ def unauthorized(e):
         handle_http_exception(e)
         if isinstance(e, HTTPException)
         else handle_http_exception(
-            HTTPException(
-                description="Debes iniciar sesión para acceder.", response=None
-            )
+            HTTPException(description="Debes iniciar sesión para acceder.", response=None)
         )
     )
 
@@ -225,9 +221,7 @@ def forbidden(e):
     return (
         handle_http_exception(e)
         if isinstance(e, HTTPException)
-        else handle_http_exception(
-            HTTPException(description="Acceso denegado.", response=None)
-        )
+        else handle_http_exception(HTTPException(description="Acceso denegado.", response=None))
     )
 
 
@@ -283,9 +277,7 @@ def register_error_handlers(app: Flask) -> None:
     """Registra todos los manejadores de errores en la instancia de Flask."""
     # 1. Excepciones de Dominio (core.exceptions)
     app.register_error_handler(DomainValidationError, handle_domain_validation_error)
-    app.register_error_handler(
-        PydanticValidationError, handle_pydantic_validation_error
-    )
+    app.register_error_handler(PydanticValidationError, handle_pydantic_validation_error)
     app.register_error_handler(NotFoundError, handle_not_found_error)
     app.register_error_handler(ConflictError, handle_conflict_error)
     app.register_error_handler(ForbiddenError, handle_forbidden_error)

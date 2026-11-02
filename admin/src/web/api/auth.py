@@ -56,9 +56,9 @@ _PORTAL_ROLES = frozenset(
 
 def _validation_error_payload(error: ValidationError) -> dict:
     fields: dict[str, list[str]] = {}
-    for item in error.errors():
+    for item in error.errors(include_context=False, include_input=False):
         campo = str(item["loc"][0]) if item["loc"] else "body"
-        fields.setdefault(campo, []).append(item.get("msg", "Campo inválido"))
+        fields.setdefault(campo, []).append(item.get("type") or item.get("msg", "Campo inválido"))
     return {
         "error": {
             "code": "validation_error",
@@ -125,9 +125,7 @@ def login():
                 {
                     "error": {
                         "code": error.code,
-                        "message": _AUTH_MESSAGES.get(
-                            error.code, "No se pudo iniciar sesión."
-                        ),
+                        "message": _AUTH_MESSAGES.get(error.code, "No se pudo iniciar sesión."),
                     }
                 }
             ),
@@ -143,10 +141,7 @@ def login():
             safe_email(data.email),
         )
         if role_name == ROLE_ADMINISTRADOR:
-            message = (
-                "El rol Administrador ingresa por la aplicación privada, "
-                "no por el portal."
-            )
+            message = "El rol Administrador ingresa por la aplicación privada, " "no por el portal."
         else:
             message = "Tu rol no puede ingresar al portal."
         return (

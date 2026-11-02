@@ -8,6 +8,7 @@ from core.database import BaseModel
 
 class PersonnelType(BaseModel):
     """Tipo de personal."""
+
     __tablename__ = "personnel_types"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

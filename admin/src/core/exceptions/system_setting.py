@@ -8,4 +8,3 @@ class SettingNotFoundError(NotFoundError):
 
     def __init__(self, message: str = "No existe la configuración del sistema.") -> None:
         super().__init__(message)
-

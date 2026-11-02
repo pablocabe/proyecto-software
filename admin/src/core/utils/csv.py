@@ -4,26 +4,51 @@ import csv
 import io
 from typing import Any, Iterable
 
+# Cabeceras del CSV de importación de personal (enunciado / ejemplo).
+PERSONNEL_CSV_COLUMNS = (
+    "dni",
+    "first_name",
+    "last_name",
+    "personnel_type",
+    "sector",
+    "menu_type",
+)
 
-def read_csv(stream: Any) -> list[tuple[int, dict[str, str]]]:
+
+def parse_csv(stream: Any) -> tuple[list[str], list[tuple[int, dict[str, str]]]]:
     """Lee un CSV separado por comas en UTF-8, con o sin BOM.
 
-    Devuelve (número de fila, datos) con los valores recortados. La fila 1 es
-    la cabecera. Si el archivo no es UTF-8, lanza UnicodeDecodeError.
+    Devuelve (cabeceras, filas). Cada fila es (número de fila, datos) con valores
+    recortados. La fila 1 es la cabecera. Archivo vacío → ([], []).
+    Si el archivo no es UTF-8, lanza UnicodeDecodeError.
     """
     raw_data = stream.read()
     text = raw_data.decode("utf-8-sig") if isinstance(raw_data, bytes) else str(raw_data)
     if not text.strip():
-        return []
+        return [], []
 
     reader = csv.DictReader(io.StringIO(text))
-    return [
+    headers = [
+        ((h or "").strip().lower()) for h in (reader.fieldnames or []) if h is not None
+    ]
+    rows = [
         (
             row_number,
-            {key: (value or "").strip() for key, value in row.items() if key is not None},
+            {
+                (key or "").strip().lower(): (value or "").strip()
+                for key, value in row.items()
+                if key is not None
+            },
         )
         for row_number, row in enumerate(reader, start=2)
     ]
+    return headers, rows
+
+
+def read_csv(stream: Any) -> list[tuple[int, dict[str, str]]]:
+    """Lee un CSV y devuelve solo las filas de datos (compatibilidad)."""
+    _headers, rows = parse_csv(stream)
+    return rows
 
 
 def generate_csv_bytes(
@@ -42,4 +67,3 @@ def generate_csv_bytes(
         writer.writerow(row)
 
     return output.getvalue().encode("utf-8-sig")
-

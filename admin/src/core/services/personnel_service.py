@@ -3,7 +3,8 @@
 from typing import Any
 from pydantic import ValidationError
 
-from core.utils.csv import generate_csv_bytes, read_csv
+from core.database import db
+from core.utils.csv import PERSONNEL_CSV_COLUMNS, generate_csv_bytes, parse_csv
 from core.constants.personnel_types import (
     PERSONNEL_TYPE_PERSONAL_FIJO,
     PERSONNEL_TYPE_RESIDENTE,
@@ -281,11 +282,17 @@ class PersonnelService:
     @staticmethod
     def create(dto: PersonnelFormDTO) -> Personnel:
         """Crea una persona validando reglas de negocio."""
+        person = PersonnelService._build_person(dto)
+        return PersonnelRepository.save(person)
+
+    @staticmethod
+    def _build_person(dto: PersonnelFormDTO) -> Personnel:
+        """Valida referencias y arma la entidad sin persistir."""
         errors = PersonnelService._validate_references(dto)
         if errors:
             raise PersonnelValidationError(errors)
         sector_id = PersonnelService._resolve_sector(dto.personnel_type_id, dto.sector_id)
-        person = Personnel(
+        return Personnel(
             first_name=dto.first_name,
             last_name=dto.last_name,
             dni=dto.dni,
@@ -294,7 +301,12 @@ class PersonnelService:
             sector_id=sector_id,
             menu_type_id=dto.menu_type_id,
         )
-        return PersonnelRepository.save(person)
+
+    @staticmethod
+    def _create_in_session(dto: PersonnelFormDTO) -> Personnel:
+        """Valida y hace flush sin commit (para importación por lote)."""
+        person = PersonnelService._build_person(dto)
+        return PersonnelRepository.save_with_flush(person)
 
     @staticmethod
     def update(person_id: int, dto: PersonnelFormDTO) -> Personnel:
@@ -342,45 +354,114 @@ class PersonnelService:
 
     @staticmethod
     def import_from_csv(stream: Any) -> dict[str, Any]:
-        """Importa personal desde el CSV dni, first_name, last_name, personnel_type, sector, menu_type."""
+        """Importa personal desde el CSV dni, first_name, last_name, personnel_type, sector,
+        menu_type.
+
+        Archivo vacío, sin filas o sin cabeceras obligatorias → PersonnelValidationError.
+        Los errores por fila quedan en `errors` como dicts para traducir en la capa web.
+        Las altas válidas se confirman en un solo commit al final del lote (savepoints
+        por fila para no abortar el resto ante un error de persistencia).
+        """
+        headers, rows = parse_csv(stream)
+        if not headers and not rows:
+            raise PersonnelValidationError({"form": "csv_empty"})
+
+        missing = [col for col in PERSONNEL_CSV_COLUMNS if col not in set(headers)]
+        if missing:
+            raise PersonnelValidationError(
+                {"form": "csv_columns"},
+                ctx={"columns": ", ".join(missing)},
+            )
+
+        if not rows:
+            raise PersonnelValidationError({"form": "csv_no_rows"})
+
         personnel_types = {pt.name.lower(): pt.id for pt in PersonnelTypeService.list_all()}
         menu_types = {mt.name.lower(): mt.id for mt in MenuTypeService.list_all()}
         sectors = {s.name.lower(): s.id for s in SectorService.list_active()}
 
-        results = {"total_processed": 0, "imported_count": 0, "rejected_count": 0, "errors": []}
+        results: dict[str, Any] = {
+            "total_processed": 0,
+            "imported_count": 0,
+            "rejected_count": 0,
+            "errors": [],
+        }
 
-        for row_number, row in read_csv(stream):
-            results["total_processed"] += 1
-            dni = (row.get("dni") or "").strip()
-            pt_name = (row.get("personnel_type") or "").strip().lower()
-            sector_name = (row.get("sector") or "").strip().lower()
-            mt_name = (row.get("menu_type") or "").strip().lower()
+        try:
+            for row_number, row in rows:
+                results["total_processed"] += 1
+                dni = (row.get("dni") or "").strip()
+                pt_name = (row.get("personnel_type") or "").strip().lower()
+                sector_name = (row.get("sector") or "").strip().lower()
+                mt_name = (row.get("menu_type") or "").strip().lower()
 
-            try:
-                dto = PersonnelFormDTO(
-                    dni=dni,
-                    first_name=(row.get("first_name") or "").strip(),
-                    last_name=(row.get("last_name") or "").strip(),
-                    personnel_type_id=personnel_types.get(pt_name, 0),
-                    sector_id=sectors.get(sector_name) if sector_name else None,
-                    menu_type_id=menu_types.get(mt_name, 0),
-                    is_active=True,
-                )
-                PersonnelService.create(dto)
-                results["imported_count"] += 1
-            except (ValidationError, PersonnelValidationError, Exception) as exc:
-                results["rejected_count"] += 1
-                msg = ", ".join(f"{k}: {v}" for k, v in exc.errors.items()) if isinstance(exc, PersonnelValidationError) else (
-                    ", ".join(f"{e['loc'][0]}: {e['msg']}" for e in exc.errors()) if isinstance(exc, ValidationError) else str(exc)
-                )
-                results["errors"].append(f"Fila {row_number} (DNI {dni}): {msg}")
+                try:
+                    dto = PersonnelFormDTO(
+                        dni=dni,
+                        first_name=(row.get("first_name") or "").strip(),
+                        last_name=(row.get("last_name") or "").strip(),
+                        personnel_type_id=personnel_types.get(pt_name, 0),
+                        sector_id=sectors.get(sector_name) if sector_name else None,
+                        menu_type_id=menu_types.get(mt_name, 0),
+                        is_active=True,
+                    )
+                    with db.session.begin_nested():
+                        PersonnelService._create_in_session(dto)
+                    results["imported_count"] += 1
+                except PersonnelValidationError as exc:
+                    results["rejected_count"] += 1
+                    results["errors"].append(
+                        {
+                            "row": row_number,
+                            "dni": dni or "—",
+                            "kind": "business",
+                            "errors": exc.errors,
+                            "ctx": getattr(exc, "ctx", {}) or {},
+                        }
+                    )
+                except ValidationError as exc:
+                    results["rejected_count"] += 1
+                    results["errors"].append(
+                        {
+                            "row": row_number,
+                            "dni": dni or "—",
+                            "kind": "pydantic",
+                            "errors": exc.errors(
+                                include_context=False,
+                                include_input=False,
+                            ),
+                        }
+                    )
+                except Exception as exc:
+                    results["rejected_count"] += 1
+                    results["errors"].append(
+                        {
+                            "row": row_number,
+                            "dni": dni or "—",
+                            "kind": "other",
+                            "message": str(exc),
+                        }
+                    )
+
+            PersonnelRepository.commit()
+        except Exception:
+            PersonnelRepository.rollback()
+            raise
 
         return results
 
     @staticmethod
     def export_to_csv() -> bytes:
         """Exporta el personal a CSV."""
-        fieldnames = ["dni", "first_name", "last_name", "personnel_type", "sector", "menu_type", "is_active"]
+        fieldnames = [
+            "dni",
+            "first_name",
+            "last_name",
+            "personnel_type",
+            "sector",
+            "menu_type",
+            "is_active",
+        ]
         data = [
             {
                 "dni": p.dni,
@@ -396,7 +477,9 @@ class PersonnelService:
         return generate_csv_bytes(fieldnames, data)
 
     @staticmethod
-    def _validate_references(data: PersonnelFormDTO, *, person_id: int | None = None) -> dict[str, str]:
+    def _validate_references(
+        data: PersonnelFormDTO, *, person_id: int | None = None
+    ) -> dict[str, str]:
         errors = {}
         existing = PersonnelRepository.get_by_dni(data.dni)
         if existing is not None and existing.id != person_id:

@@ -11,10 +11,13 @@ def init_app(app):
     db.init_app(app)
     return db
 
+
 class BaseModel(DeclarativeBase):
     """Clase base de todos los modelos SQLAlchemy."""
 
     __abstract__ = True
+
+
 def create_tables():
     """Crea las tablas que falten en la base de datos."""
     print("Creating database tables...")
@@ -34,12 +37,14 @@ def create_tables():
     from core.models import Order  # pyright: ignore[reportUnusedImport]
     from core.models import RequestDetail  # pyright: ignore[reportUnusedImport]
     from core.models import Authorization  # pyright: ignore[reportUnusedImport]
-    from core.models import Delivery       # pyright: ignore[reportUnusedImport]
+    from core.models import Delivery  # pyright: ignore[reportUnusedImport]
+
     BaseModel.metadata.create_all(db.engine)
     _ensure_user_token_version()
     _ensure_system_setting_hours()
     _ensure_order_columns()
     _ensure_authorization_columns()
+
 
 # Más adelante lo borramos cuando todos corramos la app
 def _ensure_user_token_version() -> None:
@@ -58,11 +63,9 @@ def _ensure_user_token_version() -> None:
         return
     with db.engine.begin() as connection:
         connection.execute(
-            text(
-                "ALTER TABLE users "
-                "ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0"
-            )
+            text("ALTER TABLE users " "ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0")
         )
+
 
 # Este también más adelante lo borramos
 def _ensure_system_setting_hours() -> None:
@@ -96,6 +99,7 @@ def _ensure_system_setting_hours() -> None:
                 )
             )
 
+
 def _ensure_order_columns() -> None:
     """Agrega updated_at y rejection_reason si la tabla ya existía sin esas columnas.
 
@@ -112,16 +116,12 @@ def _ensure_order_columns() -> None:
         if "updated_at" not in existing:
             connection.execute(
                 text(
-                    "ALTER TABLE orders "
-                    "ADD COLUMN updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+                    "ALTER TABLE orders " "ADD COLUMN updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
                 )
             )
         if "rejection_reason" not in existing:
             connection.execute(
-                text(
-                    "ALTER TABLE orders "
-                    "ADD COLUMN rejection_reason VARCHAR(500) NULL"
-                )
+                text("ALTER TABLE orders " "ADD COLUMN rejection_reason VARCHAR(500) NULL")
             )
 
 
@@ -137,11 +137,9 @@ def _ensure_authorization_columns() -> None:
         return
     with db.engine.begin() as connection:
         connection.execute(
-            text(
-                "ALTER TABLE authorizations "
-                "ADD COLUMN previous_status VARCHAR(50) NULL"
-            )
+            text("ALTER TABLE authorizations " "ADD COLUMN previous_status VARCHAR(50) NULL")
         )
+
 
 # Utilizar solo cuando se quiere resetear la base de datos
 def reset_db():
@@ -161,6 +159,7 @@ def reset_db():
     from core.models import Order  # pyright: ignore[reportUnusedImport]
     from core.models import RequestDetail  # pyright: ignore[reportUnusedImport]
     from core.models import Authorization  # pyright: ignore[reportUnusedImport]
-    from core.models import Delivery       # pyright: ignore[reportUnusedImport]
+    from core.models import Delivery  # pyright: ignore[reportUnusedImport]
+
     BaseModel.metadata.drop_all(db.engine)
     BaseModel.metadata.create_all(db.engine)

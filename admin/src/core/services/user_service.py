@@ -79,9 +79,9 @@ class UserService:
             sector_id=None,
         )
         user = UserRepository.save(user)
-        
+
         PersonnelService.sync_user_as_personnel(user)
-        
+
         return user
 
     @staticmethod
@@ -113,9 +113,9 @@ class UserService:
             user.token_version = (user.token_version or 0) + 1
 
         user = UserRepository.save(user)
-        
+
         PersonnelService.sync_user_as_personnel(user)
-        
+
         return user
 
     @staticmethod
@@ -140,7 +140,8 @@ class UserService:
 
     @staticmethod
     def destroy(user_id: int) -> str:
-        """Elimina físicamente al usuario si no tiene historial; si tiene historial, lo desactiva."""
+        """Elimina físicamente al usuario si no tiene historial; si tiene historial, lo
+        desactiva."""
         # Import local: esos servicios importan UserService en cabecera (ciclo).
         from core.services.order_service import OrderService
         from core.services.authorization_service import AuthorizationService
@@ -296,6 +297,5 @@ class UserService:
         return [
             jefe
             for jefe in jefes
-            if jefe.sector_id is None
-            or (sector_id is not None and jefe.sector_id == sector_id)
+            if jefe.sector_id is None or (sector_id is not None and jefe.sector_id == sector_id)
         ]

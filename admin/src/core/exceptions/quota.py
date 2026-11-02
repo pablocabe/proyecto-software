@@ -22,4 +22,3 @@ class QuotaForbiddenError(ForbiddenError):
 
     def __init__(self, message: str = "No posee permisos para operar sobre estos cupos.") -> None:
         super().__init__(message)
-

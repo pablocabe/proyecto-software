@@ -2,7 +2,16 @@
 
 from datetime import datetime, time
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String, Time, func, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Integer,
+    String,
+    Time,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from core.constants.meal_hours import DEFAULT_ORDER_CUTOFF, MEAL_WINDOW_DEFAULTS
@@ -22,9 +31,11 @@ def _clock_column(value: time) -> Mapped[time]:
 
 _WINDOWS = {window.key: window for window in MEAL_WINDOW_DEFAULTS}
 
+
 # No utilizamos CheckConstraint para items_per_page porque es muy restrictivo
 class SystemSetting(BaseModel):
     """Configuración global del sistema (una sola fila)."""
+
     __tablename__ = "system_settings"
     # Una sola fila: el id queda fijo en 1 y el check impide crear otra
     __table_args__ = (CheckConstraint("id = 1", name="ck_system_settings_singleton"),)

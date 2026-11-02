@@ -17,12 +17,15 @@ class RequestDetailRepository:
     Repositorio para la entidad RequestDetail (Solicitud / Vianda individual).
     Encargado exclusivamente de las operaciones de persistencia y consultas en base de datos.
     """
-    
+
     @staticmethod
-    def save_all_with_flush(request_details: list[RequestDetail]) -> list[RequestDetail]:
+    def save_all_with_flush(
+        request_details: list[RequestDetail],
+    ) -> list[RequestDetail]:
         """
         Envía un lote de solicitudes a la base de datos (flush) dentro de la transacción actual
-        sin realizar commit, permitiendo validar restricciones y relaciones antes del guardado final.
+        sin realizar commit, permitiendo validar restricciones y relaciones antes del guardado
+        final.
         """
         db.session.add_all(request_details)
         db.session.flush()
@@ -41,7 +44,8 @@ class RequestDetailRepository:
 
     @staticmethod
     def get_by_order_id(order_id: int) -> list[RequestDetail]:
-        """Obtiene todas las viandas de un pedido en su orden original de incorporación (ID ascendente)."""
+        """Obtiene todas las viandas de un pedido en su orden original de incorporación (ID
+        ascendente)."""
         stmt = (
             select(RequestDetail)
             .where(RequestDetail.order_id == order_id)
@@ -79,7 +83,8 @@ class RequestDetailRepository:
         end_date: date,
         exclude_order_id: int,
     ) -> dict[tuple[date, int], int]:
-        """Cuenta viandas regulares del sector agrupadas por fecha y comida en un rango, excluyendo un pedido."""
+        """Cuenta viandas regulares del sector agrupadas por fecha y comida en un rango, excluyendo
+        un pedido."""
         if not meal_type_ids:
             return {}
 
@@ -136,7 +141,8 @@ class RequestDetailRepository:
         exclude_order_id: int | None = None,
     ) -> dict[tuple[int, date, int], dict[str, int | str]]:
         """
-        Retorna un mapa (personnel_id, meal_date, meal_type_id) -> {order_id, sector_id, sector_name, meal_type}
+        Retorna un mapa (personnel_id, meal_date, meal_type_id) -> {order_id, sector_id,
+        sector_name, meal_type}
         para detectar colisiones entre sectores (ej. Residentes o almuerzos preasignados).
         """
         if not personnel_ids or not dates:
@@ -175,7 +181,9 @@ class RequestDetailRepository:
         }
 
     @staticmethod
-    def find_by_person_date_meal(personnel_id: int, meal_date: date, meal_type_id: int) -> RequestDetail | None:
+    def find_by_person_date_meal(
+        personnel_id: int, meal_date: date, meal_type_id: int
+    ) -> RequestDetail | None:
         """Busca una vianda por persona, fecha y tipo de comida."""
         stmt = select(RequestDetail).where(
             RequestDetail.personnel_id == personnel_id,
@@ -221,5 +229,3 @@ class RequestDetailRepository:
             stmt = stmt.where(RequestDetail.menu_type_id == menu_type_id)
 
         return list(db.session.scalars(stmt).all())
-
-

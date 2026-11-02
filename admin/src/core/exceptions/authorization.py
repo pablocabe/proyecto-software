@@ -1,6 +1,11 @@
 """Excepciones del módulo de autorizaciones (Servicio de Alimentación)."""
 
-from core.exceptions.base import ConflictError, ForbiddenError, NotFoundError, ValidationError
+from core.exceptions.base import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 
 
 class AuthorizationValidationError(ValidationError):
@@ -39,4 +44,3 @@ class AuthorizationForbiddenError(ForbiddenError):
 
     def __init__(self, message: str = "No posee permisos para esta operación.") -> None:
         super().__init__(message)
-

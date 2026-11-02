@@ -7,7 +7,6 @@ from core.database import db
 from core.models.personnel import Personnel
 from core.models.request_detail import RequestDetail
 
-
 # Tope del enunciado (§6 personal: máx. 25 por página).
 # _MAX_PER_PAGE = 25 (Eliminado para permitir configuración dinámica desde BD)
 
@@ -87,19 +86,12 @@ class PersonnelRepository:
             sector_or_resident_type=sector_or_resident_type,
         )
 
-        total = (
-            db.session.scalar(
-                select(func.count()).select_from(stmt.subquery())
-            )
-            or 0
-        )
+        total = db.session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
 
-        stmt = PersonnelRepository._apply_sort(
-            stmt, sort_by=sort_by, sort_dir=sort_dir
-        )
+        stmt = PersonnelRepository._apply_sort(stmt, sort_by=sort_by, sort_dir=sort_dir)
 
         page = max(1, page)
-        per_page = max(1, per_page) # Sin límite duro
+        per_page = max(1, per_page)  # Sin límite duro
         stmt = stmt.offset((page - 1) * per_page).limit(per_page)
 
         items = list(db.session.scalars(stmt).all())
@@ -111,6 +103,23 @@ class PersonnelRepository:
         db.session.add(person)
         db.session.commit()
         return person
+
+    @staticmethod
+    def save_with_flush(person: Personnel) -> Personnel:
+        """Agrega la persona y hace flush sin commit (transacción del llamador)."""
+        db.session.add(person)
+        db.session.flush()
+        return person
+
+    @staticmethod
+    def commit() -> None:
+        """Confirma la transacción activa."""
+        db.session.commit()
+
+    @staticmethod
+    def rollback() -> None:
+        """Deshace la transacción activa."""
+        db.session.rollback()
 
     @staticmethod
     def delete(person: Personnel) -> None:
@@ -132,9 +141,10 @@ class PersonnelRepository:
     @staticmethod
     def exists_for_sector(sector_id: int) -> bool:
         """True si hay personal fijo asignado a ese sector."""
-        return db.session.scalar(
-            select(Personnel.id).where(Personnel.sector_id == sector_id).limit(1)
-        ) is not None
+        return (
+            db.session.scalar(select(Personnel.id).where(Personnel.sector_id == sector_id).limit(1))
+            is not None
+        )
 
     @staticmethod
     def _apply_filters(

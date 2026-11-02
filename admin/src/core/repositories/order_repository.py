@@ -10,7 +10,6 @@ from core.models.request_detail import RequestDetail
 
 
 from core.models.authorization import Authorization
-from core.models.personnel import Personnel
 
 
 class OrderRepository:
@@ -60,8 +59,12 @@ class OrderRepository:
                 selectinload(Order.requests).selectinload(RequestDetail.personnel),
                 selectinload(Order.requests).selectinload(RequestDetail.meal_type),
                 selectinload(Order.requests).selectinload(RequestDetail.menu_type),
-                selectinload(Order.requests).selectinload(RequestDetail.authorization).selectinload(Authorization.authorizer),
-                selectinload(Order.requests).selectinload(RequestDetail.authorization).selectinload(Authorization.delivery),
+                selectinload(Order.requests)
+                .selectinload(RequestDetail.authorization)
+                .selectinload(Authorization.authorizer),
+                selectinload(Order.requests)
+                .selectinload(RequestDetail.authorization)
+                .selectinload(Authorization.delivery),
             )
         )
         return db.session.scalar(stmt)
@@ -84,7 +87,8 @@ class OrderRepository:
     ) -> list[dict[str, str | int]]:
         """
         Busca pedidos existentes del sector para el conjunto de fechas indicado.
-        Devuelve una lista ordenada por fecha con formato [{"date": "YYYY-MM-DD", "request_id": id}].
+        Devuelve una lista ordenada por fecha con formato [{"date": "YYYY-MM-DD", "request_id":
+        id}].
         """
         if not dates:
             return []
@@ -124,35 +128,44 @@ class OrderRepository:
     @staticmethod
     def exists_for_service_chief(user_id: int) -> bool:
         """True si el usuario figura como jefe de servicio en algún pedido."""
-        return db.session.scalar(
-            select(Order.id).where(Order.service_chief_id == user_id).limit(1)
-        ) is not None
+        return (
+            db.session.scalar(select(Order.id).where(Order.service_chief_id == user_id).limit(1))
+            is not None
+        )
 
     @staticmethod
     def exists_for_sector(sector_id: int) -> bool:
         """True si el sector tiene al menos un pedido."""
-        return db.session.scalar(
-            select(Order.id).where(Order.sector_id == sector_id).limit(1)
-        ) is not None
+        return (
+            db.session.scalar(select(Order.id).where(Order.sector_id == sector_id).limit(1))
+            is not None
+        )
 
     @staticmethod
     def list_orders(sector_id: int | None = None) -> list[Order]:
         """
         Obtiene la lista de pedidos, opcionalmente filtrada por sector.
-        Carga las solicitudes y autorizaciones asociadas (selectinload) para evitar N+1 queries al calcular estados.
+        Carga las solicitudes y autorizaciones asociadas (selectinload) para evitar N+1 queries al
+        calcular estados.
         """
-        query = select(Order).options(
-            selectinload(Order.sector),
-            selectinload(Order.service_chief),
-            selectinload(Order.requests).selectinload(RequestDetail.personnel),
-            selectinload(Order.requests).selectinload(RequestDetail.meal_type),
-            selectinload(Order.requests).selectinload(RequestDetail.menu_type),
-            selectinload(Order.requests).selectinload(RequestDetail.authorization).selectinload(Authorization.delivery),
-        ).order_by(Order.load_date.desc())
-        
+        query = (
+            select(Order)
+            .options(
+                selectinload(Order.sector),
+                selectinload(Order.service_chief),
+                selectinload(Order.requests).selectinload(RequestDetail.personnel),
+                selectinload(Order.requests).selectinload(RequestDetail.meal_type),
+                selectinload(Order.requests).selectinload(RequestDetail.menu_type),
+                selectinload(Order.requests)
+                .selectinload(RequestDetail.authorization)
+                .selectinload(Authorization.delivery),
+            )
+            .order_by(Order.load_date.desc())
+        )
+
         if sector_id is not None:
             query = query.filter_by(sector_id=sector_id)
-            
+
         return list(db.session.scalars(query).all())
 
     @staticmethod
@@ -162,8 +175,7 @@ class OrderRepository:
         """
         # Paso 1: Eliminar primero las solicitudes hijas para respetar la foreign key
         db.session.execute(delete(RequestDetail).where(RequestDetail.order_id == order.id))
-        
+
         # Paso 2: Eliminar el pedido padre
         db.session.delete(order)
         db.session.commit()
-

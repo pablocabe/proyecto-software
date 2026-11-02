@@ -4,14 +4,27 @@ Flujo: Controlador → DTO (capa 1) → SectorService (capa 2) → repos vía se
 Español solo acá / form_errors. Gates: login + permisos user_*.
 """
 
-from math import ceil
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import (
+    Blueprint,
+    abort,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from pydantic import ValidationError
 
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
 from core.services.role_service import RoleService
-from core.services.sector_service import SectorService, SectorValidationError, SectorNotFoundError
+from core.services.sector_service import (
+    SectorService,
+    SectorValidationError,
+    SectorNotFoundError,
+)
 from core.services.system_setting_service import SystemSettingService
 from core.services.user_service import UserService
 from core.validators.sector_validator import SectorFormDTO
@@ -26,13 +39,16 @@ sectors_bp = Blueprint("sectors", __name__, url_prefix="/sectors")
 def _optional_str(value: str | None) -> str | None:
     return value.strip() if value and value.strip() else None
 
+
 def _optional_int(value: str | None) -> int | None:
     return int(value) if value and value.strip().isdigit() else None
+
 
 def _optional_bool(value: str | None) -> bool | None:
     if value is None:
         return None
     return str(value).strip() in ("1", "true", "True")
+
 
 @sectors_bp.route("/", methods=["GET"])
 @permission_required("sector_index")
@@ -44,7 +60,7 @@ def index():
     sort_by = request.args.get("sort_by", "name")
     sort_dir = request.args.get("sort_dir", "asc")
     page = _optional_int(request.args.get("page")) or 1
-    
+
     per_page = SystemSettingService.get_items_per_page()
 
     user_id = session.get("user_id")
@@ -121,6 +137,7 @@ def new():
         return jsonify({"success": True, "redirect": url_for("sectors.index")})
     return redirect(url_for("sectors.index"))
 
+
 @sectors_bp.route("/<int:sector_id>/edit", methods=["POST"])
 @permission_required("sector_update")
 def edit(sector_id: int):
@@ -161,11 +178,13 @@ def edit(sector_id: int):
         return jsonify({"success": True, "redirect": url_for("sectors.index")})
     return redirect(url_for("sectors.index"))
 
+
 @sectors_bp.route("/<int:sector_id>/delete", methods=["POST"])
 @sectors_bp.route("/<int:sector_id>/toggle-active", methods=["POST"])
 @permission_required("sector_destroy")
 def delete(sector_id: int):
-    """Baja de sector o reactivación. Si tiene historial se desactiva, si no se borra físicamente."""
+    """Baja de sector o reactivación. Si tiene historial se desactiva, si no se borra
+    físicamente."""
     try:
         sector = SectorService.get(sector_id)
     except SectorNotFoundError:
@@ -189,7 +208,10 @@ def delete(sector_id: int):
             if action == "deleted":
                 flash("Sector eliminado del sistema con éxito.", "success")
             else:
-                flash("El sector tiene operaciones asociadas en el historial; fue desactivado.", "warning")
+                flash(
+                    "El sector tiene operaciones asociadas en el historial; fue desactivado.",
+                    "warning",
+                )
         except SectorValidationError as error:
             mensaje = codigos_en_espanol(error.errors).get(
                 "is_active",

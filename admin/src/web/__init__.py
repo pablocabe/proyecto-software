@@ -27,7 +27,7 @@ def create_app(env="development", static_folder="../../static"):
         app,
         resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
         methods=["GET", "POST", "PUT", "DELETE"],
-        allow_headers=["Content-Type", "Authorization"], # token Bearer
+        allow_headers=["Content-Type", "Authorization"],  # token Bearer
     )
     configure_logging(app)
     register_request_logging(app)
@@ -71,7 +71,7 @@ def create_app(env="development", static_folder="../../static"):
     from .controllers.users_controller import users_bp
     from .controllers.sectors_controller import sectors_bp
     from .controllers.settings_controller import settings_bp
-    from .helpers.auth import login_required, refresh_session_if_stale
+    from .helpers.auth import refresh_session_if_stale
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(users_bp)

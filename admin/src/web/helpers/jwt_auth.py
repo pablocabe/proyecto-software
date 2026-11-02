@@ -15,7 +15,9 @@ from core.services.role_service import RoleService
 class ApiAuthError(Exception):
     """Token ausente, inválido o expirado."""
 
-    def __init__(self, code: str = "unauthorized", message: str = "Token inválido o ausente.") -> None:
+    def __init__(
+        self, code: str = "unauthorized", message: str = "Token inválido o ausente."
+    ) -> None:
         self.code = code
         self.message = message
         super().__init__(message)

@@ -37,11 +37,7 @@ class QuotaService:
 
             jefe = UserService.find_by_id(chief_id)
 
-            if (
-                jefe is None
-                or jefe.sector_id is None
-                or quota.sector_id != jefe.sector_id
-            ):
+            if jefe is None or jefe.sector_id is None or quota.sector_id != jefe.sector_id:
                 raise QuotaForbiddenError()
 
         return quota
@@ -85,7 +81,6 @@ class QuotaService:
             page=page,
             per_page=per_page,
         )
-
 
     @staticmethod
     def create(dto: QuotaFormDTO) -> Quota:
@@ -144,8 +139,7 @@ class QuotaService:
         if sector is None:
             errors["sector_id"] = "sector_not_found"
         elif (
-            current_quota is None
-            or current_quota.sector_id != dto.sector_id
+            current_quota is None or current_quota.sector_id != dto.sector_id
         ) and not sector.is_active:
             errors["sector_id"] = "sector_inactive"
 

@@ -91,10 +91,13 @@ class OrderService:
           por cada día del período (excluyendo días puntuales si se indicaron).
         - Si alguna fecha del rango ya superó el horario de corte, no registra ningún día (400).
         - Si alguna fecha del rango ya posee un pedido en el sector, aborta toda la carga
-          e informa en `fields.dates` cada fecha en conflicto junto con el `request_id` existente (409).
+          e informa en `fields.dates` cada fecha en conflicto junto con el `request_id` existente
+          (409).
         """
         if start_date > end_date:
-            raise OrderBadRequestError("La fecha de inicio no puede ser posterior a la fecha de fin.")
+            raise OrderBadRequestError(
+                "La fecha de inicio no puede ser posterior a la fecha de fin."
+            )
 
         exclusions = excluded_dates or set()
         target_dates = [
@@ -102,7 +105,8 @@ class OrderService:
         ]
         if not target_dates:
             raise OrderBadRequestError(
-                "El período seleccionado no contiene fechas válidas luego de aplicar las exclusiones."
+                "El período seleccionado no contiene fechas válidas luego de aplicar las "
+                "exclusiones."
             )
 
         try:
@@ -123,11 +127,13 @@ class OrderService:
                     f"{c['date']} (pedido #{c['request_id']})" for c in conflicts
                 )
                 raise OrderConflictError(
-                    f"Ya existen pedidos registrados para este sector en la(s) fecha(s): {conflict_summary}.",
+                    f"Ya existen pedidos registrados para este sector en la(s) fecha(s): "
+                    f"{conflict_summary}.",
                     fields={"dates": conflicts},
                 )
 
-            # Paso 2: Crear un Pedido y sus viandas por cada día del período en una única transacción
+            # Paso 2: Crear un Pedido y sus viandas por cada día del período en una única
+            # transacción
             created_orders: list[Order] = []
             now_utc = datetime.now(timezone.utc)
             for day in target_dates:
@@ -179,7 +185,7 @@ class OrderService:
             role = RoleService.get(chief.role_id)
             if not role or role.name != ROLE_JEFE_DE_SERVICIO:
                 errors["service_chief_id"] = "chief_not_jefe"
-            
+
             # El Jefe de Servicio debe estar asignado al sector para el cual está pidiendo
             if chief.sector_id != sector_id:
                 errors["service_chief_id"] = "chief_not_in_sector"
@@ -190,7 +196,7 @@ class OrderService:
     def list_orders(sector_id: int | None = None) -> list[Order]:
         """Obtiene la lista de pedidos."""
         return OrderRepository.list_orders(sector_id)
-        
+
     @staticmethod
     def get_by_id(order_id: int) -> Order | None:
         """Obtiene un pedido por su ID."""
@@ -210,7 +216,7 @@ class OrderService:
     def get_with_full_details(order_id: int) -> Order | None:
         """Obtiene un pedido con todas sus relaciones cargadas."""
         return OrderRepository.get_with_full_details(order_id)
-        
+
     @staticmethod
     def get_order_status(order: Order) -> str:
         """Calcula el estado del pedido en base a su motivo de rechazo y autorizaciones."""
@@ -256,16 +262,15 @@ class OrderService:
             raise OrderNotFoundError("El pedido no existe.")
 
         if sector_id is not None and order.sector_id != sector_id:
-            raise OrderForbiddenError(
-                "No tiene permisos para eliminar un pedido de otro sector."
-            )
+            raise OrderForbiddenError("No tiene permisos para eliminar un pedido de otro sector.")
 
         OrderService._reject_if_closed(OrderService.dates_of(order))
 
         status = OrderService.get_order_status(order)
         if status != "Confirmado":
             raise OrderConflictError(
-                f"No se puede eliminar un pedido con estado '{status}'. Solo se pueden eliminar pedidos en estado 'Confirmado'."
+                f"No se puede eliminar un pedido con estado '{status}'. Solo se pueden eliminar "
+                "pedidos en estado 'Confirmado'."
             )
 
         OrderRepository.delete(order)
@@ -291,12 +296,11 @@ class OrderService:
         if not order:
             raise OrderNotFoundError("Pedido no encontrado.")
         if sector_id is not None and order.sector_id != sector_id:
-            raise OrderForbiddenError(
-                "No tiene permisos para modificar pedidos de otro sector."
-            )
+            raise OrderForbiddenError("No tiene permisos para modificar pedidos de otro sector.")
         if start_date != end_date:
             raise OrderBadRequestError(
-                "Cada pedido corresponde a una única fecha por sector; no puede abarcar múltiples días."
+                "Cada pedido corresponde a una única fecha por sector; no puede abarcar múltiples "
+                "días."
             )
 
         OrderService._reject_if_closed(
@@ -305,7 +309,8 @@ class OrderService:
         status = OrderService.get_order_status(order)
         if status != "Confirmado":
             raise OrderConflictError(
-                f"Solo se pueden modificar pedidos en estado 'Confirmado'. El pedido se encuentra en estado '{status}'."
+                f"Solo se pueden modificar pedidos en estado 'Confirmado'. El pedido se encuentra "
+                f"en estado '{status}'."
             )
 
         if start_date != order.load_date:
@@ -324,7 +329,7 @@ class OrderService:
                 sector_id=order.sector_id,
                 start_date=start_date,
                 end_date=end_date,
-                meal_data=meal_data
+                meal_data=meal_data,
             )
             order.load_date = start_date
             order.updated_at = datetime.now(timezone.utc)
@@ -360,13 +365,14 @@ class OrderService:
             "rejection_reason": order.rejection_reason,
             "total_requests": len(reqs),
             "totals_by_meal": meals_count,
-            "totals_by_menu": menus_count
+            "totals_by_menu": menus_count,
         }
 
     @staticmethod
     def serialize_order_detail(order: Order) -> dict:
         """
-        Serializa el detalle completo de un pedido, discriminando solicitadas y autorizadas (referencia).
+        Serializa el detalle completo de un pedido, discriminando solicitadas y autorizadas
+        (referencia).
         """
         requested_meals: dict[str, int] = {}
         requested_menus: dict[str, int] = {}
@@ -399,21 +405,27 @@ class OrderService:
                     authorized_meals[m_type] = authorized_meals.get(m_type, 0) + 1
                     authorized_menus[menu_name] = authorized_menus.get(menu_name, 0) + 1
 
-            details.append({
-                "id": r.id,
-                "personnel_id": r.personnel_id,
-                "personnel_dni": r.personnel.dni if r.personnel else None,
-                "personnel_first_name": r.personnel.first_name if r.personnel else None,
-                "personnel_last_name": r.personnel.last_name if r.personnel else None,
-                "personnel_name": f"{r.personnel.last_name}, {r.personnel.first_name}" if r.personnel else None,
-                "meal_date": r.meal_date.isoformat(),
-                "meal_type_id": r.meal_type_id,
-                "meal_type": m_type,
-                "menu_type_id": r.menu_type_id,
-                "menu_type": menu_name,
-                "condition": r.condition,
-                "authorization": auth_info
-            })
+            details.append(
+                {
+                    "id": r.id,
+                    "personnel_id": r.personnel_id,
+                    "personnel_dni": r.personnel.dni if r.personnel else None,
+                    "personnel_first_name": (r.personnel.first_name if r.personnel else None),
+                    "personnel_last_name": (r.personnel.last_name if r.personnel else None),
+                    "personnel_name": (
+                        f"{r.personnel.last_name}, {r.personnel.first_name}"
+                        if r.personnel
+                        else None
+                    ),
+                    "meal_date": r.meal_date.isoformat(),
+                    "meal_type_id": r.meal_type_id,
+                    "meal_type": m_type,
+                    "menu_type_id": r.menu_type_id,
+                    "menu_type": menu_name,
+                    "condition": r.condition,
+                    "authorization": auth_info,
+                }
+            )
 
         response = {
             "id": order.id,
@@ -426,17 +438,16 @@ class OrderService:
             "total_requested": len(order.requests),
             "requested_totals": {
                 "by_meal": requested_meals,
-                "by_menu": requested_menus
+                "by_menu": requested_menus,
             },
-            "requests": details
+            "requests": details,
         }
 
         if has_reviews:
             response["authorized_totals"] = {
                 "total_authorized": total_authorized,
                 "by_meal": authorized_meals,
-                "by_menu": authorized_menus
+                "by_menu": authorized_menus,
             }
 
         return response
-

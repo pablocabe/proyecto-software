@@ -16,43 +16,26 @@ if TYPE_CHECKING:
 
 class Order(BaseModel):
     """Pedido de comidas de un sector."""
+
     __tablename__ = "orders"
 
-    id: Mapped[int] = mapped_column(
-        Integer,
-        primary_key=True,
-        autoincrement=True
-    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
 
-    load_date: Mapped[date] = mapped_column(
-        Date,
-        nullable=False
-    )
+    load_date: Mapped[date] = mapped_column(Date, nullable=False)
 
-    service_chief_id: Mapped[int] = mapped_column(
-        Integer,
-        ForeignKey("users.id"),
-        nullable=False
-    )
+    service_chief_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False)
 
-    sector_id: Mapped[int] = mapped_column(
-        Integer,
-        ForeignKey("sectors.id"),
-        nullable=False
-    )
+    sector_id: Mapped[int] = mapped_column(Integer, ForeignKey("sectors.id"), nullable=False)
 
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),
-        nullable=False
+        nullable=False,
     )
 
-    rejection_reason: Mapped[str | None] = mapped_column(
-        String(500),
-        nullable=True
-    )
+    rejection_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     sector: Mapped["Sector"] = relationship()
     service_chief: Mapped["User"] = relationship()

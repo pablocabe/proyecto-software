@@ -77,9 +77,7 @@ def login():
 
         permissions = AuthService.permission_names_for(user)
         establish_session(user, permissions)
-        logger.info(
-            "Login correcto user_id=%s email=%s", user.id, safe_email(user.email)
-        )
+        logger.info("Login correcto user_id=%s email=%s", user.id, safe_email(user.email))
         flash("Sesión iniciada.", "success")
         return redirect(next_url or url_for("home"))
 

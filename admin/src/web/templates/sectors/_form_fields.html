@@ -14,8 +14,10 @@
         <input type="text"
                class="form-control {% if errores.get('name') %}is-invalid{% endif %}"
                id="{{ prefix }}_name" name="name"
-               value="{{ form.get('name', '') }}" required maxlength="50">
-        <div class="invalid-feedback {% if errores.get('name') %}d-block{% endif %}">{{ errores.get('name') or 'El nombre es obligatorio.' }}</div>
+               value="{{ form.get('name', '') }}" required maxlength="50"
+               pattern="[0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ .,'()\-]+"
+               title="Letras, números, espacios y . , ' ( ) -">
+        <div class="invalid-feedback {% if errores.get('name') %}d-block{% endif %}">{{ errores.get('name') or "Ingresá un nombre válido (letras, números, espacios y . , ' ( ) -)." }}</div>
     </div>
 
     <div class="col-12">

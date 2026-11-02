@@ -15,4 +15,3 @@ class SectorNotFoundError(NotFoundError):
 
     def __init__(self, message: str = "El sector solicitado no existe.") -> None:
         super().__init__(message)
-
