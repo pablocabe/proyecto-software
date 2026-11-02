@@ -18,6 +18,13 @@ export const useSessionStore = defineStore('session', () => {
   function clearLocal() {
     clearAccessToken();
     user.value = null;
+    if (typeof window !== 'undefined' && window.google?.accounts?.id) {
+      try {
+        window.google.accounts.id.disableAutoSelect();
+      } catch {
+        // Si GIS no está listo o falla, la sesión local se limpia igual.
+      }
+    }
   }
 
   async function login(email, password) {
