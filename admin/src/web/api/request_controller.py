@@ -186,7 +186,11 @@ def create_request():
     try:
         payload = OrderPayloadDTO.model_validate(body)
         if not payload.start_date or not payload.end_date:
-            return _api_error("bad_request", "Las fechas del pedido son requeridas.", 400)
+            return _api_error(
+                "bad_request",
+                "Se requiere fecha o rango junto con la periodicidad del pedido.",
+                400,
+            )
 
         orders = OrderService.create_orders_for_period(
             order_dto=OrderCreateDTO(
@@ -282,7 +286,19 @@ def update_request(request_id):
                 end_date = end_date or start_date
 
         if not start_date or not end_date:
-            return _api_error("bad_request", "Las fechas del pedido son requeridas.", 400)
+            return _api_error(
+                "bad_request",
+                "Se requiere fecha o rango junto con la periodicidad del pedido.",
+                400,
+            )
+        # PUT edita un pedido de un día (etapa 2); la carga semanal/mensual es solo en POST.
+        if start_date != end_date:
+            return _api_error(
+                "bad_request",
+                "La modificación aplica a un único día; "
+                "use POST para cargas semanales o mensuales.",
+                400,
+            )
 
         order = OrderService.update_order(
             order_id=request_id,
