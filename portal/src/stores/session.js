@@ -18,12 +18,39 @@ export const useSessionStore = defineStore('session', () => {
   function clearLocal() {
     clearAccessToken();
     user.value = null;
+    if (typeof window !== 'undefined' && window.google?.accounts?.id) {
+      try {
+        window.google.accounts.id.disableAutoSelect();
+      } catch {
+        // Si GIS no está listo o falla, la sesión local se limpia igual.
+      }
+    }
   }
 
   async function login(email, password) {
     const payload = await apiRequest('/api/auth/login', {
       method: 'POST',
       body: { email, password },
+    });
+    const accessToken =
+      payload && typeof payload.access_token === 'string' ? payload.access_token : '';
+    if (accessToken === '') {
+      throw new ApiError(0, 'missing_token', 'La API no devolvió un token.');
+    }
+    saveAccessToken(accessToken);
+    try {
+      user.value = await apiRequest('/api/auth/me');
+    } catch (error) {
+      clearLocal();
+      throw error;
+    }
+    return user.value;
+  }
+
+  async function loginWithGoogle(idToken) {
+    const payload = await apiRequest('/api/auth/google', {
+      method: 'POST',
+      body: { id_token: idToken },
     });
     const accessToken =
       payload && typeof payload.access_token === 'string' ? payload.access_token : '';
@@ -67,5 +94,5 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  return { user, login, logout, restore, clearLocal };
+  return { user, login, loginWithGoogle, logout, restore, clearLocal };
 });
