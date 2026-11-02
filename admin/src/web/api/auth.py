@@ -178,35 +178,38 @@ def login():
 def login_google():
     """Inicia sesión con un ID token de Google Identity Services y emite un JWT Bearer."""
     body = request.get_json(silent=True)
-    if not isinstance(body, dict):
-        logger.warning("Login Google API rechazado: cuerpo JSON inválido")
+    if body is None:
+        logger.warning("Login Google API rechazado: cuerpo no es JSON")
         return (
             jsonify(
                 {
                     "error": {
-                        "code": "bad_request",
+                        "code": "invalid_json",
                         "message": "Se esperaba un cuerpo JSON con el id_token de Google.",
                     }
                 }
             ),
             400,
         )
-
-    try:
-        data = GoogleLoginDTO(**body)
-    except ValidationError:
-        logger.warning("Login Google API rechazado: falta id_token")
+    if not isinstance(body, dict):
+        logger.warning("Login Google API rechazado: el cuerpo JSON no es un objeto")
         return (
             jsonify(
                 {
                     "error": {
-                        "code": "bad_request",
-                        "message": "El campo id_token es obligatorio.",
+                        "code": "validation_error",
+                        "message": "Datos de entrada inválidos.",
                     }
                 }
             ),
-            400,
+            422,
         )
+
+    try:
+        data = GoogleLoginDTO(**body)
+    except ValidationError as error:
+        logger.warning("Login Google API rechazado: validación id_token")
+        return jsonify(_validation_error_payload(error)), 422
 
     client_id = str(current_app.config.get("GOOGLE_CLIENT_ID") or "")
     try:

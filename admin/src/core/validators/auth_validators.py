@@ -35,6 +35,17 @@ class LoginDTO(BaseModel):
             raise PydanticCustomError("password_required", "Password required")
         return value
 
+    @field_validator("password")
+    @classmethod
+    def password_bcrypt_limit(cls, value: str) -> str:
+        """Rechaza claves que superan el tope de 72 bytes de bcrypt."""
+        if not fits_bcrypt_password(value):
+            raise PydanticCustomError(
+                "password_too_long",
+                f"Password exceeds bcrypt {BCRYPT_MAX_PASSWORD_BYTES}-byte limit",
+            )
+        return value
+
 
 class GoogleLoginDTO(BaseModel):
     """ID token de Google Identity Services para POST /api/auth/google."""
@@ -56,16 +67,5 @@ class GoogleLoginDTO(BaseModel):
     def require_id_token(cls, value: object) -> str:
         """Exige que el ID token sea un texto no vacío."""
         if not isinstance(value, str) or not value.strip():
-            raise PydanticCustomError("id_token_required", "El ID token es obligatorio.")
+            raise PydanticCustomError("id_token_required", "ID token required")
         return value.strip()
-
-    @field_validator("password")
-    @classmethod
-    def password_bcrypt_limit(cls, value: str) -> str:
-        """Rechaza claves que superan el tope de 72 bytes de bcrypt."""
-        if not fits_bcrypt_password(value):
-            raise PydanticCustomError(
-                "password_too_long",
-                f"Password exceeds bcrypt {BCRYPT_MAX_PASSWORD_BYTES}-byte limit",
-            )
-        return value
