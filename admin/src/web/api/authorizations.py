@@ -25,7 +25,6 @@ from core.exceptions.authorization import (
     AuthorizationValidationError,
 )
 from core.services.authorization_service import AuthorizationService
-from core.services.system_setting_service import SystemSettingService
 from core.validators.authorization_validator import (
     OrderAuthorizationDTO,
     OrderRejectDTO,
@@ -34,6 +33,7 @@ from core.validators.authorization_validator import (
 from core.constants.roles import ROLE_SERVICIO_ALIMENTACION
 from core.utils.csv import generate_csv_bytes
 from core.utils.dates import parse_optional_date, format_api_date
+from web.helpers.api_pagination import clip_per_page, paginated_json
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 authorizations_api_bp = Blueprint("api_authorizations", __name__, url_prefix="/api")
@@ -68,9 +68,7 @@ def list_authorizations():
         meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
         menu_type_id = _parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
         page = max(1, _parse_int(request.args.get("page")) or 1)
-        max_pp = SystemSettingService.get_items_per_page()
-        raw_pp = _parse_int(request.args.get("per_page"))
-        per_page = raw_pp if (raw_pp and 1 <= raw_pp <= max_pp) else max_pp
+        per_page = clip_per_page(_parse_int(request.args.get("per_page")))
     except ValueError:
         return _api_error("bad_request", "Parámetros de filtro o paginación inválidos.", 400)
 
@@ -94,18 +92,7 @@ def list_authorizations():
             fields=e.errors if isinstance(e.errors, dict) else None,
         )
 
-    return (
-        jsonify(
-            {
-                "page": page,
-                "per_page": per_page,
-                "total": total,
-                "total_pages": (max(1, (total + per_page - 1) // per_page) if total else 1),
-                "data": data,
-            }
-        ),
-        200,
-    )
+    return paginated_json(data, total, page, per_page)
 
 
 @authorizations_api_bp.route("/authorizations/<int:request_id>", methods=["GET"])
@@ -308,9 +295,7 @@ def list_authorized_meals():
         sector_id = _parse_int(sector_id_str)
         meal_type_id = _parse_int(meal_type_id_str)
         page = max(1, _parse_int(request.args.get("page")) or 1)
-        max_pp = SystemSettingService.get_items_per_page()
-        raw_pp = _parse_int(request.args.get("per_page"))
-        per_page = raw_pp if (raw_pp and 1 <= raw_pp <= max_pp) else max_pp
+        per_page = clip_per_page(_parse_int(request.args.get("per_page")))
     except ValueError:
         return _api_error("bad_request", "Formato de filtro, fecha o paginación inválido.", 400)
 
@@ -324,18 +309,7 @@ def list_authorized_meals():
         per_page=per_page,
     )
 
-    return (
-        jsonify(
-            {
-                "page": page,
-                "per_page": per_page,
-                "total": total,
-                "total_pages": (max(1, (total + per_page - 1) // per_page) if total else 1),
-                "data": results,
-            }
-        ),
-        200,
-    )
+    return paginated_json(results, total, page, per_page)
 
 
 @authorizations_api_bp.route("/authorized-meals/<int:person_id>", methods=["GET"])

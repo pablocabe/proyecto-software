@@ -14,12 +14,12 @@ from core.exceptions.order import (
     OrderValidationError,
 )
 from core.services.order_service import OrderService
-from core.services.system_setting_service import SystemSettingService
 from core.validators.order_validator import (
     OrderCreateDTO,
     OrderListQueryDTO,
     OrderPayloadDTO,
 )
+from web.helpers.api_pagination import clip_per_page, paginated_json
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 request_api_bp = Blueprint("request_api", __name__, url_prefix="/api/requests")
@@ -124,10 +124,7 @@ def list_requests():
     except ValidationError as e:
         return _validation_error(e, "Parámetros de filtro o paginación inválidos.")
 
-    max_pp = SystemSettingService.get_items_per_page()
-    per_page = (
-        filters.per_page if (filters.per_page and 1 <= filters.per_page <= max_pp) else max_pp
-    )
+    per_page = clip_per_page(filters.per_page)
 
     orders, total = OrderService.list_orders(
         sector_id=sector_id,
@@ -154,18 +151,7 @@ def list_requests():
             reqs = [r for r in reqs if r.menu_type_id == filters.menu_type_id]
         data.append(OrderService.serialize_order_summary(order, reqs))
 
-    return (
-        jsonify(
-            {
-                "page": filters.page,
-                "per_page": per_page,
-                "total": total,
-                "total_pages": max(1, (total + per_page - 1) // per_page) if total else 1,
-                "data": data,
-            }
-        ),
-        200,
-    )
+    return paginated_json(data, total, filters.page, per_page)
 
 
 @request_api_bp.route("", methods=["POST"])
