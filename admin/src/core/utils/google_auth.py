@@ -97,12 +97,13 @@ def verify_google_id_token(token: str, client_id: str) -> dict[str, Any]:
     issuer = payload.get("iss")
     email = payload.get("email")
     email_verified = payload.get("email_verified")
+    is_verified = email_verified is True or str(email_verified).lower() == "true"
 
     if (
         issuer not in _GOOGLE_ISSUERS
         or not email
         or not isinstance(email, str)
-        or email_verified is not True
+        or not is_verified
     ):
         raise ValueError("El token de Google no contiene un emisor o email verificado válido.")
 

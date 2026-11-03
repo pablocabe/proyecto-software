@@ -2,6 +2,7 @@
 // mostrarse, sin recargar la página.
 
 import { createRouter, createWebHistory } from 'vue-router';
+import { readAccessToken } from '../services/api.js';
 import { useSessionStore } from '../stores/session';
 import HomeView from '../views/HomeView.vue';
 
@@ -93,16 +94,29 @@ const router = createRouter({
   ],
 });
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   const session = useSessionStore();
+
+  if (!session.user && readAccessToken() !== null) {
+    try {
+      await session.restore();
+    } catch {
+      // Si el token es inválido o expiró, restore limpia la sesión local
+    }
+  }
+
   const isAuthenticated = !!session.user;
   const isPublic = to.name === 'login';
 
-  //Si es publica y hay sesion, redirigie al home de su rol
+  // Si es pública y hay sesión, redirige al home de su rol
   if (isPublic && isAuthenticated) {
     if (session.user.role === 'Jefe de Servicio') return next({ name: 'jefe-pedidos' });
-    if (session.user.role === 'Servicio de Alimentación')
+    if (
+      session.user.role === 'Servicio de Alimentación' ||
+      session.user.role === 'Servicio de Alimentacion'
+    ) {
       return next({ name: 'alimentacion-autorizaciones' });
+    }
     if (session.user.role === 'Sector Comedor') return next({ name: 'comedor-kiosco' });
   }
 
