@@ -1,15 +1,14 @@
 """Repositorio de acceso a datos de pedidos."""
 
 from datetime import date
-from sqlalchemy import select, delete
+
+from sqlalchemy import and_, delete, exists, func, select
 from sqlalchemy.orm import selectinload
 
 from core.database import db
+from core.models.authorization import Authorization
 from core.models.order import Order
 from core.models.request_detail import RequestDetail
-
-
-from core.models.authorization import Authorization
 
 
 class OrderRepository:
@@ -142,31 +141,68 @@ class OrderRepository:
         )
 
     @staticmethod
-    def list_orders(sector_id: int | None = None) -> list[Order]:
+    def list_orders(
+        *,
+        sector_id: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        meal_type_id: int | None = None,
+        menu_type_id: int | None = None,
+        condition: str | None = None,
+        page: int | None = None,
+        per_page: int | None = None,
+    ) -> tuple[list[Order], int]:
+        """Lista pedidos con filtros y paginación en SQL.
+
+        Fecha/comida/menú/condición se aplican con EXISTS sobre viandas.
+        El estado consolidado no se filtra acá (se calcula en el servicio).
         """
-        Obtiene la lista de pedidos, opcionalmente filtrada por sector.
-        Carga las solicitudes y autorizaciones asociadas (selectinload) para evitar N+1 queries al
-        calcular estados.
-        """
-        query = (
-            select(Order)
-            .options(
-                selectinload(Order.sector),
-                selectinload(Order.service_chief),
-                selectinload(Order.requests).selectinload(RequestDetail.personnel),
-                selectinload(Order.requests).selectinload(RequestDetail.meal_type),
-                selectinload(Order.requests).selectinload(RequestDetail.menu_type),
-                selectinload(Order.requests)
-                .selectinload(RequestDetail.authorization)
-                .selectinload(Authorization.delivery),
-            )
-            .order_by(Order.load_date.desc())
-        )
+        id_stmt = select(Order.id)
 
         if sector_id is not None:
-            query = query.filter_by(sector_id=sector_id)
+            id_stmt = id_stmt.where(Order.sector_id == sector_id)
 
-        return list(db.session.scalars(query).all())
+        detail_clauses = [RequestDetail.order_id == Order.id]
+        if start_date is not None:
+            detail_clauses.append(RequestDetail.meal_date >= start_date)
+        if end_date is not None:
+            detail_clauses.append(RequestDetail.meal_date <= end_date)
+        if meal_type_id is not None:
+            detail_clauses.append(RequestDetail.meal_type_id == meal_type_id)
+        if menu_type_id is not None:
+            detail_clauses.append(RequestDetail.menu_type_id == menu_type_id)
+        if condition is not None:
+            detail_clauses.append(RequestDetail.condition == condition)
+        if len(detail_clauses) > 1:
+            id_stmt = id_stmt.where(exists(select(1).where(and_(*detail_clauses))))
+
+        count_stmt = select(func.count()).select_from(id_stmt.subquery())
+        total = db.session.scalar(count_stmt) or 0
+        if total == 0:
+            return [], 0
+
+        id_stmt = id_stmt.order_by(Order.load_date.desc(), Order.id.desc())
+        if page is not None and per_page is not None:
+            page = max(1, page)
+            per_page = max(1, per_page)
+            id_stmt = id_stmt.offset((page - 1) * per_page).limit(per_page)
+
+        order_ids = list(db.session.scalars(id_stmt).all())
+        if not order_ids:
+            return [], total
+
+        orders_stmt = (
+            select(Order)
+            .where(Order.id.in_(order_ids))
+            .options(
+                selectinload(Order.sector),
+                selectinload(Order.requests).selectinload(RequestDetail.meal_type),
+                selectinload(Order.requests).selectinload(RequestDetail.menu_type),
+                selectinload(Order.requests).selectinload(RequestDetail.authorization),
+            )
+        )
+        by_id = {order.id: order for order in db.session.scalars(orders_stmt).all()}
+        return [by_id[oid] for oid in order_ids if oid in by_id], total
 
     @staticmethod
     def delete(order: Order) -> None:

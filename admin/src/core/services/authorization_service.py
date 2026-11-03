@@ -26,7 +26,10 @@ from core.constants.authorizations import (
     AUTHORIZATION_STATUS_RECHAZADA,
     AUTHORIZATION_STATUSES,
     ORDER_STATUS_AUTORIZADO,
+    ORDER_STATUS_CONFIRMADO,
+    ORDER_STATUS_EN_REVISION,
     ORDER_STATUS_RECHAZADO,
+    ORDER_STATUSES,
 )
 from core.utils.dates import (
     format_api_date,
@@ -37,6 +40,30 @@ from core.utils.dates import (
     same_instant_ms,
 )
 from core.validators.authorization_validator import AuthorizationItemDTO
+
+
+def _resolve_order_statuses(
+    status: str | None, *, pending_includes_review: bool
+) -> list[str] | None:
+    """Normaliza el query `status`/`pendiente` a estados de dominio."""
+    if not status or not status.strip():
+        return None
+    st_clean = status.strip().lower()
+    if st_clean == "pendiente":
+        if pending_includes_review:
+            return [ORDER_STATUS_CONFIRMADO, ORDER_STATUS_EN_REVISION]
+        return [ORDER_STATUS_CONFIRMADO]
+    matched = next((s for s in ORDER_STATUSES if s.lower() == st_clean), None)
+    if matched is None:
+        raise AuthorizationBadRequestError(
+            {
+                "status": (
+                    f"Estado inválido '{status}'. Use confirmado, autorizado, "
+                    "rechazado, en revisión o pendiente."
+                )
+            }
+        )
+    return [matched]
 
 
 class AuthorizationService:
@@ -504,57 +531,20 @@ class AuthorizationService:
                     }
                 )
 
-        # Obtenemos pedidos mediante OrderService
-        orders = OrderService.list_orders(sector_id=sector_id)
-
-        # Filtros en memoria para consistencia con OrderService.get_order_status
-        filtered_orders: list[Order] = []
-        for o in orders:
-            # 1. Filtro por estado calculado
-            order_status = OrderService.get_order_status(o)
-            if status:
-                st_clean = status.strip().lower()
-                # Compatibilidad: 'confirmado' equivale a pendiente
-                if st_clean == "pendiente" and order_status.lower() != "confirmado":
-                    continue
-                elif st_clean != "pendiente" and order_status.lower() != st_clean:
-                    continue
-
-            # 2. Filtro por rango de fechas
-            order_requests = o.requests
-            if start_date is not None:
-                order_requests = [r for r in order_requests if r.meal_date >= start_date]
-            if end_date is not None:
-                order_requests = [r for r in order_requests if r.meal_date <= end_date]
-
-            # 3. Filtro por tipo de comida
-            if meal_type_id is not None:
-                order_requests = [r for r in order_requests if r.meal_type_id == meal_type_id]
-
-            # 4. Filtro por tipo de menú
-            if menu_type_id is not None:
-                order_requests = [r for r in order_requests if r.menu_type_id == menu_type_id]
-
-            # 5. Filtro por condición (Regular / Excepcion)
-            if normalized_condition is not None:
-                order_requests = [r for r in order_requests if r.condition == normalized_condition]
-
-            # Si el pedido no tiene viandas que cumplan los filtros de fecha/comida/menú/condición,
-            # se excluye
-            if not order_requests and o.requests:
-                continue
-
-            filtered_orders.append(o)
-
-        total_count = len(filtered_orders)
-
-        # Paginación
-        start_idx = (page - 1) * per_page
-        end_idx = start_idx + per_page
-        paginated = filtered_orders[start_idx:end_idx]
+        orders, total_count = OrderService.list_orders(
+            sector_id=sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            meal_type_id=meal_type_id,
+            menu_type_id=menu_type_id,
+            condition=normalized_condition,
+            statuses=_resolve_order_statuses(status, pending_includes_review=False),
+            page=page,
+            per_page=per_page,
+        )
 
         results: list[dict[str, Any]] = []
-        for o in paginated:
+        for o in orders:
             totals = AuthorizationService.calculate_order_totals(o)
             results.append(
                 {
@@ -738,22 +728,18 @@ class AuthorizationService:
         if end_date < start_date:
             raise AuthorizationBadRequestError("El rango de fechas es inválido.")
 
-        orders = OrderService.list_orders(sector_id=sector_id)
+        orders, _total = OrderService.list_orders(
+            sector_id=sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            statuses=_resolve_order_statuses(status, pending_includes_review=True),
+        )
         buckets: dict[date, dict[str, int]] = {}
-
-        st_filter = status.strip().lower() if status and status.strip() else None
 
         for o in orders:
             order_status = OrderService.get_order_status(o)
             if order_status == "Vacío":
                 continue
-
-            if st_filter:
-                if st_filter == "pendiente":
-                    if order_status not in ("Confirmado", "En Revisión"):
-                        continue
-                elif order_status.lower() != st_filter:
-                    continue
 
             for day in OrderService.dates_of(o):
                 if start_date <= day <= end_date:

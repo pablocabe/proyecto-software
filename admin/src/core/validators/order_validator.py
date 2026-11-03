@@ -7,7 +7,8 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from core.constants.authorizations import ORDER_STATUSES
-from core.utils.dates import parse_optional_date
+from core.constants.orders import PERIODICITIES
+from core.utils.dates import parse_optional_date, period_range_is_valid
 
 
 def _parse_date_field(value: Any) -> date | None:
@@ -96,17 +97,36 @@ class OrderListQueryDTO(BaseModel):
 
 
 class OrderPayloadDTO(BaseModel):
-    """Cuerpo de POST/PUT /api/requests: fechas y detalle nominado por comida.
+    """Cuerpo de POST/PUT /api/requests: periodicidad, fechas y detalle por comida.
 
-    Acepta `meal_data` ({meal_type_id: [person_id, ...]}) o la lista `requests`
-    con `meal_type_id` + `person_id`/`personnel_id`. Las fechas aceptan
-    `start_date`/`end_date` o el alias `date`/`fecha`.
+    Entrada del enunciado: periodicidad (diaria/semanal/mensual) + fecha o rango.
+    El cliente define el período (`start_date`/`end_date`, o un día vía
+    `date`/`fecha`/`load_date`); la API no inventa semana ni mes. Una sola fecha
+    implica ese único día. `excluded_dates` saca días de una carga semanal/mensual.
     """
 
+    periodicity: str
     start_date: date | None = None
     end_date: date | None = None
     excluded_dates: list[date] = Field(default_factory=list)
     meal_data: dict[str, list[int]] = Field(default_factory=dict)
+
+    @field_validator("periodicity", mode="before")
+    @classmethod
+    def normalize_periodicity(cls, value: Any) -> str:
+        """Exige exactamente diaria, semanal o mensual."""
+        if value is None or (isinstance(value, str) and not value.strip()):
+            raise PydanticCustomError(
+                "periodicity_required",
+                "periodicity is required (diaria, semanal or mensual)",
+            )
+        cleaned = str(value).strip().lower()
+        if cleaned not in PERIODICITIES:
+            raise PydanticCustomError(
+                "periodicity_invalid",
+                "periodicity must be one of: diaria, semanal, mensual",
+            )
+        return cleaned
 
     @model_validator(mode="before")
     @classmethod
@@ -116,12 +136,14 @@ class OrderPayloadDTO(BaseModel):
             return data
 
         payload = dict(data)
-        raw_single = payload.get("date") or payload.get("fecha")
+        raw_single = payload.get("date") or payload.get("fecha") or payload.get("load_date")
         raw_start = payload.get("start_date") or raw_single
-        raw_end = payload.get("end_date") or raw_single or raw_start
+        raw_end = payload.get("end_date")
+        end_explicit = raw_end is not None and raw_end != ""
 
         payload["start_date"] = _parse_date_field(raw_start)
-        payload["end_date"] = _parse_date_field(raw_end)
+        # Sin end_date: una sola fecha (queda start=end en resolve_period_dates).
+        payload["end_date"] = _parse_date_field(raw_end) if end_explicit else None
 
         raw_excluded = payload.get("excluded_dates") or []
         if not isinstance(raw_excluded, list):
@@ -206,8 +228,28 @@ class OrderPayloadDTO(BaseModel):
             if request_dates:
                 if payload.get("start_date") is None:
                     payload["start_date"] = min(request_dates)
-                if payload.get("end_date") is None:
-                    payload["end_date"] = max(request_dates)
+                if payload.get("end_date") is None and not end_explicit:
+                    # Varias meal_date → rango; una sola → lo completa resolve_period_dates.
+                    if min(request_dates) != max(request_dates):
+                        payload["end_date"] = max(request_dates)
 
         payload["meal_data"] = normalized
         return payload
+
+    @model_validator(mode="after")
+    def resolve_period_dates(self) -> "OrderPayloadDTO":
+        """Completa fecha única y valida el rango contra la periodicidad declarada."""
+        if self.start_date is None and self.end_date is None:
+            return self
+
+        if self.end_date is None:
+            self.end_date = self.start_date
+        elif self.start_date is None:
+            self.start_date = self.end_date
+
+        if not period_range_is_valid(self.periodicity, self.start_date, self.end_date):
+            raise PydanticCustomError(
+                "periodicity_range_mismatch",
+                "start_date/end_date do not match the declared periodicity",
+            )
+        return self

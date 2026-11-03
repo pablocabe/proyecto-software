@@ -2,6 +2,12 @@
 
 from datetime import datetime, date, time, timedelta, timezone
 
+from core.constants.orders import (
+    PERIODICITY_DAILY,
+    PERIODICITY_MONTHLY,
+    PERIODICITY_WEEKLY,
+)
+
 
 def parse_optional_date(date_string: str | None, default: date | None = None) -> date | None:
     """
@@ -87,3 +93,21 @@ def generate_date_range(start_date: date, end_date: date) -> list[date]:
     """
     delta = end_date - start_date
     return [start_date + timedelta(days=i) for i in range(delta.days + 1)]
+
+
+def period_range_is_valid(periodicity: str, start_date: date, end_date: date) -> bool:
+    """True si el rango encaja con la periodicidad declarada (enunciado: fecha o rango).
+
+    - diaria: un solo día
+    - semanal: como máximo 7 días corridos (el cliente manda el rango; la UI excluye francos)
+    - mensual: ambas fechas del mismo mes calendario
+    """
+    if start_date > end_date:
+        return False
+    if periodicity == PERIODICITY_DAILY:
+        return start_date == end_date
+    if periodicity == PERIODICITY_WEEKLY:
+        return (end_date - start_date).days <= 6
+    if periodicity == PERIODICITY_MONTHLY:
+        return start_date.year == end_date.year and start_date.month == end_date.month
+    return False

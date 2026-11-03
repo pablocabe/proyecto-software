@@ -149,10 +149,12 @@
                             </td>
                             <td>{{ user.created_at | hora_ar }}</td>
                             <td class="text-end text-nowrap">
-                                <button type="button"
-                                        class="btn btn-sm btn-outline-secondary"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#modalShowUser{{ user.id }}">Ver</button>
+                                {% if 'user_show' in session.get('permissions', []) %}
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalShowUser{{ user.id }}">Ver</button>
+                                {% endif %}
                                 <button type="button"
                                         class="btn btn-sm btn-outline-primary"
                                         data-bs-toggle="modal"
@@ -179,6 +181,7 @@
         </div>
 
         {% for user in users %}
+            {% if 'user_show' in session.get('permissions', []) %}
             <div class="modal fade" id="modalShowUser{{ user.id }}" tabindex="-1" aria-labelledby="modalShowUserLabel{{ user.id }}" aria-hidden="true">
                 <div class="modal-dialog modal-detail modal-dialog-centered text-start">
                     <div class="modal-content">
@@ -219,6 +222,7 @@
                     </div>
                 </div>
             </div>
+            {% endif %}
 
             <div class="modal fade" id="modalEditUser{{ user.id }}" tabindex="-1" aria-labelledby="modalEditUserLabel{{ user.id }}" aria-hidden="true">
                 <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable text-start">

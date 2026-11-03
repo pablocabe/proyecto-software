@@ -54,28 +54,6 @@ class RequestDetailRepository:
         return list(db.session.scalars(stmt).all())
 
     @staticmethod
-    def count_regular_excluding_order(
-        sector_id: int,
-        meal_date: date,
-        meal_type_id: int,
-        exclude_order_id: int,
-    ) -> int:
-        """Cuenta viandas regulares de un sector para una fecha y comida, excluyendo un pedido."""
-        count = (
-            db.session.query(func.count(RequestDetail.id))
-            .join(Order, RequestDetail.order_id == Order.id)
-            .filter(
-                Order.sector_id == sector_id,
-                RequestDetail.meal_date == meal_date,
-                RequestDetail.meal_type_id == meal_type_id,
-                RequestDetail.condition == "Regular",
-                RequestDetail.order_id != exclude_order_id,
-            )
-            .scalar()
-        )
-        return count or 0
-
-    @staticmethod
     def count_regular_grouped(
         sector_id: int,
         meal_type_ids: list[int] | set[int],
@@ -107,32 +85,6 @@ class RequestDetailRepository:
         )
         rows = db.session.execute(stmt).all()
         return {(r[0], r[1]): r[2] for r in rows}
-
-    @staticmethod
-    def get_existing_assigned_keys(
-        personnel_ids: set[int],
-        start_date: date,
-        end_date: date,
-        exclude_order_id: int | None = None,
-    ) -> set[tuple[int, date, int]]:
-        """Retorna las tuplas (personnel_id, meal_date, meal_type_id) asignadas en el rango."""
-        if not personnel_ids:
-            return set()
-
-        stmt = select(
-            RequestDetail.personnel_id,
-            RequestDetail.meal_date,
-            RequestDetail.meal_type_id,
-        ).where(
-            RequestDetail.personnel_id.in_(personnel_ids),
-            RequestDetail.meal_date >= start_date,
-            RequestDetail.meal_date <= end_date,
-        )
-        if exclude_order_id is not None:
-            stmt = stmt.where(RequestDetail.order_id != exclude_order_id)
-
-        rows = db.session.execute(stmt).all()
-        return {(r[0], r[1], r[2]) for r in rows}
 
     @staticmethod
     def get_existing_assignments_with_sector(

@@ -1,16 +1,19 @@
 <!--
-  Formulario de email y contraseña de la ruta "/".
-  El store guarda el token y completa la sesión con GET /api/auth/me.
+  Formulario de email y contraseña y Google Identity Services de la ruta "/".
+  El store guarda el token y redirige según el rol con Vue Router.
 -->
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import { ApiError } from '../services/api.js';
 import { useSessionStore } from '../stores/session.js';
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+const router = useRouter();
+const route = useRoute();
 const session = useSessionStore();
 
 const email = ref('');
@@ -18,19 +21,37 @@ const password = ref('');
 const fieldErrors = ref({ email: '', password: '' });
 const notice = ref('');
 const pending = ref(false);
+const googleBtnRef = ref(null);
 
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
-const signedInLabel = computed(() => {
-  const current = session.user;
-  if (!current) {
-    return 'Ingresaste.';
+const isDarkMode = ref(false);
+
+const toggleDarkMode = () => {
+  isDarkMode.value = !isDarkMode.value;
+  const theme = isDarkMode.value ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-bs-theme', theme);
+  localStorage.setItem('theme', theme);
+  initGoogleSignIn();
+};
+
+function redirectByRole() {
+  const redirectPath = route.query.redirect;
+  if (redirectPath) {
+    router.replace({ path: redirectPath });
+    return;
   }
-  const name = [current.first_name, current.last_name]
-    .filter((part) => typeof part === 'string' && part.trim() !== '')
-    .join(' ');
-  return name !== '' ? `Ingresaste como ${name}.` : 'Ingresaste.';
-});
+  const role = session.user?.role;
+  if (role === 'Jefe de Servicio') {
+    router.replace({ name: 'jefe-pedidos' });
+  } else if (role === 'Servicio de Alimentación' || role === 'Servicio de Alimentacion') {
+    router.replace({ name: 'alimentacion-autorizaciones' });
+  } else if (role === 'Sector Comedor') {
+    router.replace({ name: 'comedor-kiosco' });
+  } else {
+    console.error('No se encontró redirección para el rol:', role);
+  }
+}
 
 function validate() {
   const errors = { email: '', password: '' };
@@ -57,21 +78,10 @@ async function submit() {
   try {
     await session.login(email.value.trim(), password.value);
     password.value = '';
+    redirectByRole();
   } catch (error) {
+    console.error('Error capturado en login:', error);
     notice.value = error instanceof ApiError ? error.message : 'No se pudo iniciar sesión.';
-  } finally {
-    pending.value = false;
-  }
-}
-
-async function signOut() {
-  pending.value = true;
-  try {
-    await session.logout();
-    password.value = '';
-    notice.value = '';
-    await nextTick();
-    initGoogleSignIn();
   } finally {
     pending.value = false;
   }
@@ -83,20 +93,16 @@ function initGoogleSignIn() {
   }
 
   const render = () => {
-    if (!window.google?.accounts?.id) {
+    if (!window.google?.accounts?.id || !googleBtnRef.value) {
       return;
     }
-    const container = document.getElementById('googleSignInBtn');
-    if (!container) {
-      return;
-    }
-    container.replaceChildren();
+    googleBtnRef.value.replaceChildren();
     window.google.accounts.id.initialize({
       client_id: googleClientId,
       callback: handleGoogleCallback,
     });
-    window.google.accounts.id.renderButton(container, {
-      theme: 'outline',
+    window.google.accounts.id.renderButton(googleBtnRef.value, {
+      theme: isDarkMode.value ? 'filled_black' : 'outline',
       size: 'large',
       text: 'signin_with',
       shape: 'rectangular',
@@ -142,7 +148,9 @@ async function handleGoogleCallback(response) {
   notice.value = '';
   try {
     await session.loginWithGoogle(response.credential);
+    redirectByRole();
   } catch (error) {
+    console.error('Error capturado en Google login:', error);
     notice.value =
       error instanceof ApiError ? error.message : 'No se pudo iniciar sesión con Google.';
   } finally {
@@ -150,64 +158,31 @@ async function handleGoogleCallback(response) {
   }
 }
 
-watch(
-  () => session.user,
-  async (currentUser) => {
-    if (!currentUser) {
-      await nextTick();
-      initGoogleSignIn();
-    }
-  },
-);
-
 onMounted(() => {
+  const savedTheme = localStorage.getItem('theme') || 'light';
+  isDarkMode.value = savedTheme === 'dark';
+  document.documentElement.setAttribute('data-bs-theme', savedTheme);
   initGoogleSignIn();
 });
 </script>
 
 <template>
-  <main class="min-vh-100 d-flex align-items-center justify-content-center p-3">
+  <main class="min-vh-100 d-flex align-items-center justify-content-center p-3 position-relative">
+    <div class="position-absolute top-0 end-0 p-3">
+      <button
+        class="btn btn-secondary rounded-circle shadow d-flex align-items-center justify-content-center"
+        type="button"
+        title="Alternar tema"
+        style="width: 44px; height: 44px"
+        @click="toggleDarkMode"
+      >
+        <span class="fs-5">{{ isDarkMode ? '☀️' : '🌙' }}</span>
+      </button>
+    </div>
+
     <div class="card shadow-sm border w-100" style="max-width: 440px">
       <div class="card-body p-4 p-sm-5">
-        <div v-if="session.user" class="text-center">
-          <div class="mb-3 text-primary">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="48"
-              height="48"
-              fill="currentColor"
-              class="bi bi-person-check-fill"
-              viewBox="0 0 16 16"
-              aria-hidden="true"
-            >
-              <path
-                fill-rule="evenodd"
-                d="M15.854 5.146a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 0 1 .708-.708L12.5 7.793l2.646-2.647a.5.5 0 0 1 .708 0"
-              />
-              <path d="M1 14s-1 0-1-1 1-4 6-4 6 3 6 4-1 1-1 1zm5-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6" />
-            </svg>
-          </div>
-          <h1 class="h4 fw-bold mb-2">Ingresaste al Portal</h1>
-          <p class="text-secondary mb-4" role="status">
-            {{ signedInLabel }}
-          </p>
-          <button
-            type="button"
-            class="btn btn-outline-danger w-100 py-2 d-flex align-items-center justify-content-center gap-2"
-            :disabled="pending"
-            @click="signOut"
-          >
-            <span
-              v-if="pending"
-              class="spinner-border spinner-border-sm"
-              role="status"
-              aria-hidden="true"
-            ></span>
-            <span>Cerrar sesión</span>
-          </button>
-        </div>
-
-        <form v-else novalidate @submit.prevent="submit">
+        <form novalidate @submit.prevent="submit">
           <div class="text-center mb-4">
             <h1 class="h4 fw-bold mb-1">Iniciar sesión</h1>
             <p class="text-secondary small mb-0">
@@ -276,7 +251,7 @@ onMounted(() => {
 
           <div
             v-if="googleClientId"
-            id="googleSignInBtn"
+            ref="googleBtnRef"
             class="d-flex justify-content-center w-100"
           ></div>
 
