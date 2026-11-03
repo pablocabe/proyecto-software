@@ -105,7 +105,8 @@ class AuthorizationRepository:
             )
 
         if sector_id is not None:
-            stmt = stmt.where(Personnel.sector_id == sector_id)
+            # Sector del pedido (residentes sin sector; personal que rotó).
+            stmt = stmt.join(RequestDetail.order).where(Order.sector_id == sector_id)
 
         if meal_type_id is not None:
             stmt = stmt.where(RequestDetail.meal_type_id == meal_type_id)
