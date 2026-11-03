@@ -10,7 +10,6 @@ GET    /api/sectors/<sector_id>/personnel
 
 from __future__ import annotations
 
-from math import ceil
 from flask import Blueprint, g, jsonify, request, url_for
 from pydantic import ValidationError
 
@@ -22,8 +21,8 @@ from core.services.personnel_service import (
     PersonnelValidationError,
 )
 from core.services.sector_service import SectorNotFoundError
-from core.services.system_setting_service import SystemSettingService
 from core.validators.personnel_validator import PersonnelFormDTO
+from web.helpers.api_pagination import paginated_json, parse_page_args
 from web.helpers.jwt_auth import api_permission_required
 
 personnel_api_bp = Blueprint("api_personnel", __name__, url_prefix="/api/personnel")
@@ -93,37 +92,12 @@ def _person_dict(person: Personnel) -> dict:
     }
 
 
-def _get_pagination_args():
-    page = max(1, request.args.get("page", 1, type=int))
-    max_pp = SystemSettingService.get_items_per_page()
-    per_page = request.args.get("per_page", max_pp, type=int)
-    per_page = per_page if 1 <= per_page <= max_pp else max_pp
-    return page, per_page
-
-
-def _paginated_response(items: list[Personnel], total: int, page: int, per_page: int):
-    return (
-        jsonify(
-            {
-                "data": [_person_dict(p) for p in items],
-                "pagination": {
-                    "page": page,
-                    "per_page": per_page,
-                    "total": total,
-                    "pages": ceil(total / per_page) if per_page else 0,
-                },
-            }
-        ),
-        200,
-    )
-
-
 @personnel_api_bp.get("")
 @personnel_api_bp.get("/")
 @api_permission_required("personnel_show")
 def list_personnel():
     """Buscar y listar personal con scoping automático por rol."""
-    page, per_page = _get_pagination_args()
+    page, per_page = parse_page_args()
     estado = (request.args.get("estado") or "activo").strip().lower()
     is_active = True if estado == "activo" else (False if estado == "inactivo" else None)
 
@@ -146,7 +120,7 @@ def list_personnel():
             page=page,
             per_page=per_page,
         )
-        return _paginated_response(items, total, page, per_page)
+        return paginated_json([_person_dict(p) for p in items], total, page, per_page)
     except PersonnelForbiddenError:
         return _error("forbidden", "No tenés permisos para esta operación.", 403)
     except PersonnelValidationError as error:
@@ -241,7 +215,7 @@ def delete_personnel(person_id: int):
 @api_permission_required("personnel_show")
 def list_sector_personnel(sector_id: int):
     """Personal activo de un sector (Jefe: solo su propio sector_id)."""
-    page, per_page = _get_pagination_args()
+    page, per_page = parse_page_args()
 
     try:
         items, total = PersonnelService.list_by_sector_for_actor(
@@ -260,7 +234,7 @@ def list_sector_personnel(sector_id: int):
                 else "asc"
             ),
         )
-        return _paginated_response(items, total, page, per_page)
+        return paginated_json([_person_dict(p) for p in items], total, page, per_page)
     except SectorNotFoundError:
         return _error("not_found", "El sector no existe.", 404)
     except PersonnelForbiddenError:

@@ -21,10 +21,10 @@ from core.exceptions.quota import (
     QuotaValidationError,
 )
 from core.services.quota_service import QuotaService
-from core.services.system_setting_service import SystemSettingService
 
 from core.validators.quota_validator import QuotaFormDTO
 
+from web.helpers.api_pagination import paginated_json, parse_page_args
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 quotas_api_bp = Blueprint(
@@ -121,10 +121,7 @@ def list_quotas():
 
     sector_id = request.args.get("sector_id", type=int)
     meal_type_id = request.args.get("meal_type_id", type=int)
-    page = max(1, request.args.get("page", default=1, type=int))
-    max_pp = SystemSettingService.get_items_per_page()
-    req_pp = request.args.get("per_page", type=int)
-    per_page = req_pp if (req_pp and 1 <= req_pp <= max_pp) else max_pp
+    page, per_page = parse_page_args()
 
     sort_by = (request.args.get("sort_by") or "id").strip().lower()
     sort_by = sort_by if sort_by in _SORT_FIELDS else "id"
@@ -156,20 +153,7 @@ def list_quotas():
             403,
         )
 
-    return (
-        jsonify(
-            {
-                "data": [_quota_dict(quota) for quota in quotas],
-                "meta": {
-                    "page": page,
-                    "per_page": per_page,
-                    "total": total,
-                    "total_pages": (max(1, (total + per_page - 1) // per_page) if total else 1),
-                },
-            }
-        ),
-        200,
-    )
+    return paginated_json([_quota_dict(quota) for quota in quotas], total, page, per_page)
 
 
 # --------------------------------------------------

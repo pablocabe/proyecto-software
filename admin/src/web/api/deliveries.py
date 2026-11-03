@@ -18,9 +18,9 @@ from core.exceptions.delivery import (
     DeliveryValidationError,
 )
 from core.services.delivery_service import DeliveryService
-from core.services.system_setting_service import SystemSettingService
 from core.validators.delivery_validator import DeliveryCreateDTO
 from core.utils.dates import parse_optional_date
+from web.helpers.api_pagination import clip_per_page, paginated_json
 from web.helpers.jwt_auth import api_permission_required
 
 deliveries_api_bp = Blueprint("api_deliveries", __name__, url_prefix="/api/deliveries")
@@ -49,9 +49,7 @@ def list_deliveries():
         sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
         meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
         page = max(1, _parse_int(request.args.get("page")) or 1)
-        max_pp = SystemSettingService.get_items_per_page()
-        raw_pp = _parse_int(request.args.get("per_page"))
-        per_page = raw_pp if (raw_pp and 1 <= raw_pp <= max_pp) else max_pp
+        per_page = clip_per_page(_parse_int(request.args.get("per_page")))
     except ValueError:
         return _api_error(
             "bad_request",
@@ -67,18 +65,7 @@ def list_deliveries():
         per_page=per_page,
     )
 
-    return (
-        jsonify(
-            {
-                "page": page,
-                "per_page": per_page,
-                "total": total,
-                "total_pages": (max(1, (total + per_page - 1) // per_page) if total else 1),
-                "data": data,
-            }
-        ),
-        200,
-    )
+    return paginated_json(data, total, page, per_page)
 
 
 @deliveries_api_bp.route("/summary", methods=["GET"])
