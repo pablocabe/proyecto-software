@@ -180,7 +180,6 @@ def edit(sector_id: int):
 
 
 @sectors_bp.route("/<int:sector_id>/delete", methods=["POST"])
-@sectors_bp.route("/<int:sector_id>/toggle-active", methods=["POST"])
 @permission_required("sector_destroy")
 def delete(sector_id: int):
     """Baja de sector o reactivación. Si tiene historial se desactiva, si no se borra

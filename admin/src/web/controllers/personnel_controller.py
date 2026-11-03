@@ -207,7 +207,6 @@ def edit(person_id: int):
 
 
 @personnel_bp.route("/<int:person_id>/delete", methods=["POST"])
-@personnel_bp.route("/<int:person_id>/toggle-active", methods=["POST"])
 @permission_required("personnel_destroy")
 def delete(person_id: int):
     """Baja de personal o reactivación. Si tiene historial se desactiva, si no se borra

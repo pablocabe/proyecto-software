@@ -185,7 +185,6 @@ def edit(user_id: int):
 
 
 @users_bp.route("/<int:user_id>/delete", methods=["POST"])
-@users_bp.route("/<int:user_id>/toggle-active", methods=["POST"])
 @permission_required("user_destroy")
 def delete(user_id: int):
     """Baja de usuario o reactivación. Si tiene historial se desactiva, si no se borra
