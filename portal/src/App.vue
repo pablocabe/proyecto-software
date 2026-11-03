@@ -1,26 +1,32 @@
-<!--
-  Al abrir lee GET /api/configuration. En mantenimiento muestra el mensaje
-  y no se opera.
--->
-
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue';
-import { RouterView } from 'vue-router';
+import { onMounted, onUnmounted, ref, computed } from 'vue';
+import { RouterView, useRoute } from 'vue-router';
 
 import { ApiError } from './services/api.js';
 import { useConfigurationStore } from './stores/configuration.js';
 import { useSessionStore } from './stores/session.js';
 import MaintenanceView from './views/MaintenanceView.vue';
 
+import AppLayout from './layouts/AppLayout.vue';
+import KioskLayout from './layouts/KioskLayout.vue';
+import AppFeedback from './components/layout/AppFeedback.vue';
+
 const MAINTENANCE_POLL_MS = 15000;
 
 const configuration = useConfigurationStore();
 const session = useSessionStore();
+const route = useRoute();
 
 const status = ref('loading');
 const message = ref('');
 const pending = ref(false);
 let pollTimer = null;
+
+const currentLayout = computed(() => {
+  if (route.meta.layout === 'app') return AppLayout;
+  if (route.meta.layout === 'kiosk') return KioskLayout;
+  return 'div'; // Para el login o error (sin menú)
+});
 
 function stopPolling() {
   if (pollTimer !== null) {
@@ -76,6 +82,8 @@ onUnmounted(stopPolling);
 </script>
 
 <template>
+  <AppFeedback />
+
   <p v-if="status === 'loading'" class="loading">Cargando…</p>
   <MaintenanceView
     v-else-if="status === 'maintenance'"
@@ -90,7 +98,9 @@ onUnmounted(stopPolling);
     :pending="pending"
     @retry="refresh"
   />
-  <RouterView v-else />
+  <component :is="currentLayout" v-else>
+    <RouterView />
+  </component>
 </template>
 
 <style>
