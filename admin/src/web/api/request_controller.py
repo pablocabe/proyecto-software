@@ -129,14 +129,21 @@ def list_requests():
         filters.per_page if (filters.per_page and 1 <= filters.per_page <= max_pp) else max_pp
     )
 
-    filtered = []
-    for order in OrderService.list_orders(sector_id=sector_id):
-        status = OrderService.get_order_status(order)
-        # filters.status ya viene normalizado a un valor de ORDER_STATUSES
-        if filters.status and status != filters.status:
-            continue
+    orders, total = OrderService.list_orders(
+        sector_id=sector_id,
+        start_date=filters.start_date,
+        end_date=filters.end_date,
+        meal_type_id=filters.meal_type_id,
+        menu_type_id=filters.menu_type_id,
+        statuses=[filters.status] if filters.status else None,
+        page=filters.page,
+        per_page=per_page,
+    )
 
-        reqs = order.requests
+    # Totales del summary solo con las viandas que matchean los filtros de detalle.
+    data = []
+    for order in orders:
+        reqs = list(order.requests)
         if filters.start_date:
             reqs = [r for r in reqs if r.meal_date >= filters.start_date]
         if filters.end_date:
@@ -145,16 +152,7 @@ def list_requests():
             reqs = [r for r in reqs if r.meal_type_id == filters.meal_type_id]
         if filters.menu_type_id:
             reqs = [r for r in reqs if r.menu_type_id == filters.menu_type_id]
-
-        if (
-            filters.start_date or filters.end_date or filters.meal_type_id or filters.menu_type_id
-        ) and not reqs:
-            continue
-
-        filtered.append(OrderService.serialize_order_summary(order, reqs))
-
-    total = len(filtered)
-    start_idx = (filters.page - 1) * per_page
+        data.append(OrderService.serialize_order_summary(order, reqs))
 
     return (
         jsonify(
@@ -162,8 +160,8 @@ def list_requests():
                 "page": filters.page,
                 "per_page": per_page,
                 "total": total,
-                "total_pages": max(1, (total + per_page - 1) // per_page),
-                "data": filtered[start_idx : start_idx + per_page],
+                "total_pages": max(1, (total + per_page - 1) // per_page) if total else 1,
+                "data": data,
             }
         ),
         200,
