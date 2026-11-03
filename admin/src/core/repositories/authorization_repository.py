@@ -19,27 +19,6 @@ class AuthorizationRepository:
     """
 
     @staticmethod
-    def save(authorization: Authorization) -> Authorization:
-        """Guarda o actualiza una autorización realizando commit inmediato."""
-        db.session.add(authorization)
-        db.session.commit()
-        return authorization
-
-    @staticmethod
-    def save_with_flush(authorization: Authorization) -> Authorization:
-        """Sincroniza una autorización dentro de la transacción activa (flush)."""
-        db.session.add(authorization)
-        db.session.flush()
-        return authorization
-
-    @staticmethod
-    def save_all(authorizations: list[Authorization]) -> list[Authorization]:
-        """Guarda un lote de autorizaciones realizando commit."""
-        db.session.add_all(authorizations)
-        db.session.commit()
-        return authorizations
-
-    @staticmethod
     def save_all_with_flush(authorizations: list[Authorization]) -> list[Authorization]:
         """Sincroniza un lote de autorizaciones dentro de la transacción activa (flush)."""
         db.session.add_all(authorizations)
@@ -57,21 +36,6 @@ class AuthorizationRepository:
         db.session.rollback()
 
     @staticmethod
-    def get_by_request_detail_ids(request_detail_ids: list[int]) -> list[Authorization]:
-        """Recupera autorizaciones para una lista de IDs de RequestDetail."""
-        if not request_detail_ids:
-            return []
-        stmt = (
-            select(Authorization)
-            .where(Authorization.request_detail_id.in_(request_detail_ids))
-            .options(
-                selectinload(Authorization.delivery),
-                selectinload(Authorization.authorizer),
-            )
-        )
-        return list(db.session.scalars(stmt).all())
-
-    @staticmethod
     def exists_for_authorizer(user_id: int) -> bool:
         """True si el usuario firmó al menos una autorización."""
         return (
@@ -80,20 +44,6 @@ class AuthorizationRepository:
             )
             is not None
         )
-
-    @staticmethod
-    def list_by_order_id(order_id: int) -> list[Authorization]:
-        """Recupera todas las autorizaciones vinculadas a un pedido determinado."""
-        stmt = (
-            select(Authorization)
-            .join(Authorization.request_detail)
-            .where(RequestDetail.order_id == order_id)
-            .options(
-                selectinload(Authorization.delivery),
-                selectinload(Authorization.authorizer),
-            )
-        )
-        return list(db.session.scalars(stmt).all())
 
     @staticmethod
     def get_authorized_meals(
