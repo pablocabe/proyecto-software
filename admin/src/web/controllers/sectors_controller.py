@@ -4,7 +4,6 @@ Flujo: Controlador → DTO (capa 1) → SectorService (capa 2) → repos vía se
 Español solo acá / form_errors. Gates: login + permisos user_*.
 """
 
-
 from flask import (
     Blueprint,
     abort,
@@ -32,34 +31,21 @@ from core.validators.sector_validator import SectorFormDTO
 from ..helpers.auth import permission_required
 from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
 from ..helpers.http import wants_json
+from ..helpers.query_args import optional_bool, optional_int, optional_str
 
 sectors_bp = Blueprint("sectors", __name__, url_prefix="/sectors")
-
-
-def _optional_str(value: str | None) -> str | None:
-    return value.strip() if value and value.strip() else None
-
-
-def _optional_int(value: str | None) -> int | None:
-    return int(value) if value and value.strip().isdigit() else None
-
-
-def _optional_bool(value: str | None) -> bool | None:
-    if value is None:
-        return None
-    return str(value).strip() in ("1", "true", "True")
 
 
 @sectors_bp.route("/", methods=["GET"])
 @permission_required("sector_index")
 def index():
     """Listado de sectores con paginación y filtros."""
-    name = _optional_str(request.args.get("name"))
-    is_active = _optional_bool(request.args.get("is_active"))
-    chief_id = _optional_int(request.args.get("chief_id"))
+    name = optional_str("name")
+    is_active = optional_bool("is_active")
+    chief_id = optional_int("chief_id")
     sort_by = request.args.get("sort_by", "name")
     sort_dir = request.args.get("sort_dir", "asc")
-    page = _optional_int(request.args.get("page")) or 1
+    page = optional_int("page") or 1
 
     per_page = SystemSettingService.get_items_per_page()
 

@@ -21,55 +21,31 @@ from pydantic import ValidationError
 from core.exceptions.user import UserNotFoundError, UserValidationError
 from core.services.role_service import RoleService
 from core.services.sector_service import SectorService
+from core.services.system_setting_service import SystemSettingService
 from core.services.user_service import UserService
 from core.validators.user_validators import UserCreateDTO, UserUpdateDTO
 
 from ..helpers.auth import permission_required
 from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
 from ..helpers.http import wants_json
-
-from core.services.system_setting_service import SystemSettingService
+from ..helpers.query_args import optional_bool, optional_int, optional_str
 
 users_bp = Blueprint("users", __name__, url_prefix="/users")
-
-
-def _optional_str(name: str) -> str | None:
-    value = request.args.get(name, "").strip()
-    return value or None
-
-
-def _optional_int(name: str) -> int | None:
-    raw = request.args.get(name, "").strip()
-    if not raw:
-        return None
-    try:
-        return int(raw)
-    except ValueError:
-        return None
-
-
-def _optional_bool(name: str) -> bool | None:
-    raw = request.args.get(name, "").strip().lower()
-    if raw in {"1", "true", "si", "sí", "yes"}:
-        return True
-    if raw in {"0", "false", "no"}:
-        return False
-    return None
 
 
 @users_bp.route("/")
 @permission_required("user_index")
 def index():
     """Listado con filtros, orden y paginación."""
-    email = _optional_str("email")
-    name = _optional_str("name")
-    dni = _optional_str("dni")
-    is_active = _optional_bool("is_active")
-    role_id = _optional_int("role_id")
-    sector_id = _optional_int("sector_id")
+    email = optional_str("email")
+    name = optional_str("name")
+    dni = optional_str("dni")
+    is_active = optional_bool("is_active")
+    role_id = optional_int("role_id")
+    sector_id = optional_int("sector_id")
     sort_by = request.args.get("sort_by", "created_at").strip() or "created_at"
     sort_dir = request.args.get("sort_dir", "desc").strip() or "desc"
-    page = _optional_int("page") or 1
+    page = optional_int("page") or 1
 
     per_page = SystemSettingService.get_items_per_page()
 
