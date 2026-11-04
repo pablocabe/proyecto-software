@@ -193,9 +193,55 @@ class OrderService:
         return errors
 
     @staticmethod
-    def list_orders(sector_id: int | None = None) -> list[Order]:
-        """Obtiene la lista de pedidos."""
-        return OrderRepository.list_orders(sector_id)
+    def list_orders(
+        *,
+        sector_id: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        meal_type_id: int | None = None,
+        menu_type_id: int | None = None,
+        condition: str | None = None,
+        statuses: list[str] | None = None,
+        page: int | None = None,
+        per_page: int | None = None,
+    ) -> tuple[list[Order], int]:
+        """Lista pedidos filtrados. Fecha/sector/comida van a SQL; el estado se aplica acá.
+
+        Sin filtro de estado, la paginación es SQL. Con estado, se trae el set ya
+        acotado por fecha (vistas diarias/semanales) y se pagina en memoria.
+        """
+        # El estado consolidado no vive en una columna: si hay que filtrarlo,
+        # no se puede paginar en SQL sin duplicar la regla. El rango de fechas
+        # mantiene el set chico (Etapa 2).
+        repo_page = None if statuses else page
+        repo_per_page = None if statuses else per_page
+
+        orders, total = OrderRepository.list_orders(
+            sector_id=sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            meal_type_id=meal_type_id,
+            menu_type_id=menu_type_id,
+            condition=condition,
+            page=repo_page,
+            per_page=repo_per_page,
+        )
+
+        if statuses:
+            allowed = {value.lower() for value in statuses}
+            orders = [
+                order
+                for order in orders
+                if OrderService.get_order_status(order).lower() in allowed
+            ]
+            total = len(orders)
+            if page is not None and per_page is not None:
+                page = max(1, page)
+                per_page = max(1, per_page)
+                start = (page - 1) * per_page
+                orders = orders[start : start + per_page]
+
+        return orders, total
 
     @staticmethod
     def get_by_id(order_id: int) -> Order | None:

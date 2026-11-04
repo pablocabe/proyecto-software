@@ -7,7 +7,7 @@ GET /api/sectors/<sector_id>
 from flask import Blueprint, jsonify, request
 
 from core.services.sector_service import SectorNotFoundError, SectorService
-from core.services.system_setting_service import SystemSettingService
+from web.helpers.api_pagination import paginated_json, parse_page_args
 from web.helpers.jwt_auth import api_permission_required
 
 sectors_api_bp = Blueprint("api_sectors", __name__, url_prefix="/api/sectors")
@@ -48,10 +48,7 @@ def list_sectors():
             400,
         )
 
-    page = max(1, request.args.get("page", default=1, type=int))
-    max_pp = SystemSettingService.get_items_per_page()
-    req_pp = request.args.get("per_page", type=int)
-    per_page = req_pp if (req_pp and 1 <= req_pp <= max_pp) else max_pp
+    page, per_page = parse_page_args()
 
     sectors, total = SectorService.list(
         is_active=is_active,
@@ -61,20 +58,7 @@ def list_sectors():
         per_page=per_page,
     )
 
-    return (
-        jsonify(
-            {
-                "data": [_sector_dict(s) for s in sectors],
-                "meta": {
-                    "page": page,
-                    "per_page": per_page,
-                    "total": total,
-                    "total_pages": (max(1, (total + per_page - 1) // per_page) if total else 1),
-                },
-            }
-        ),
-        200,
-    )
+    return paginated_json([_sector_dict(s) for s in sectors], total, page, per_page)
 
 
 @sectors_api_bp.get("/<int:sector_id>")

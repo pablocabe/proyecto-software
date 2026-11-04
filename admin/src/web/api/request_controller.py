@@ -14,12 +14,12 @@ from core.exceptions.order import (
     OrderValidationError,
 )
 from core.services.order_service import OrderService
-from core.services.system_setting_service import SystemSettingService
 from core.validators.order_validator import (
     OrderCreateDTO,
     OrderListQueryDTO,
     OrderPayloadDTO,
 )
+from web.helpers.api_pagination import clip_per_page, paginated_json
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 request_api_bp = Blueprint("request_api", __name__, url_prefix="/api/requests")
@@ -124,19 +124,23 @@ def list_requests():
     except ValidationError as e:
         return _validation_error(e, "Parámetros de filtro o paginación inválidos.")
 
-    max_pp = SystemSettingService.get_items_per_page()
-    per_page = (
-        filters.per_page if (filters.per_page and 1 <= filters.per_page <= max_pp) else max_pp
+    per_page = clip_per_page(filters.per_page)
+
+    orders, total = OrderService.list_orders(
+        sector_id=sector_id,
+        start_date=filters.start_date,
+        end_date=filters.end_date,
+        meal_type_id=filters.meal_type_id,
+        menu_type_id=filters.menu_type_id,
+        statuses=[filters.status] if filters.status else None,
+        page=filters.page,
+        per_page=per_page,
     )
 
-    filtered = []
-    for order in OrderService.list_orders(sector_id=sector_id):
-        status = OrderService.get_order_status(order)
-        # filters.status ya viene normalizado a un valor de ORDER_STATUSES
-        if filters.status and status != filters.status:
-            continue
-
-        reqs = order.requests
+    # Totales del summary solo con las viandas que matchean los filtros de detalle.
+    data = []
+    for order in orders:
+        reqs = list(order.requests)
         if filters.start_date:
             reqs = [r for r in reqs if r.meal_date >= filters.start_date]
         if filters.end_date:
@@ -145,29 +149,9 @@ def list_requests():
             reqs = [r for r in reqs if r.meal_type_id == filters.meal_type_id]
         if filters.menu_type_id:
             reqs = [r for r in reqs if r.menu_type_id == filters.menu_type_id]
+        data.append(OrderService.serialize_order_summary(order, reqs))
 
-        if (
-            filters.start_date or filters.end_date or filters.meal_type_id or filters.menu_type_id
-        ) and not reqs:
-            continue
-
-        filtered.append(OrderService.serialize_order_summary(order, reqs))
-
-    total = len(filtered)
-    start_idx = (filters.page - 1) * per_page
-
-    return (
-        jsonify(
-            {
-                "page": filters.page,
-                "per_page": per_page,
-                "total": total,
-                "total_pages": max(1, (total + per_page - 1) // per_page),
-                "data": filtered[start_idx : start_idx + per_page],
-            }
-        ),
-        200,
-    )
+    return paginated_json(data, total, filters.page, per_page)
 
 
 @request_api_bp.route("", methods=["POST"])
