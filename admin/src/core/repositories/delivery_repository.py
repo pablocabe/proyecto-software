@@ -12,7 +12,6 @@ from core.models.delivery import Delivery
 from core.models.authorization import Authorization
 from core.models.request_detail import RequestDetail
 from core.models.order import Order
-from core.constants.authorizations import AUTHORIZATION_STATUS_AUTORIZADA
 
 
 class DeliveryRepository:
@@ -131,34 +130,3 @@ class DeliveryRepository:
 
         items = list(db.session.scalars(stmt).all())
         return items, total
-
-    @staticmethod
-    def get_authorized_meals_for_summary(
-        *,
-        target_date: date,
-        meal_type_id: int | None = None,
-        sector_id: int | None = None,
-    ) -> list[RequestDetail]:
-        """Recupera solicitudes autorizadas para cálculo de resúmenes de entregas."""
-        stmt = (
-            select(RequestDetail)
-            .join(RequestDetail.authorization)
-            .options(
-                selectinload(RequestDetail.meal_type),
-                selectinload(RequestDetail.menu_type),
-                selectinload(RequestDetail.order),
-                selectinload(RequestDetail.authorization).selectinload(Authorization.delivery),
-            )
-            .where(
-                RequestDetail.meal_date == target_date,
-                Authorization.status == AUTHORIZATION_STATUS_AUTORIZADA,
-            )
-        )
-
-        if meal_type_id is not None:
-            stmt = stmt.where(RequestDetail.meal_type_id == meal_type_id)
-
-        if sector_id is not None:
-            stmt = stmt.join(RequestDetail.order).where(Order.sector_id == sector_id)
-
-        return list(db.session.scalars(stmt).all())

@@ -18,6 +18,7 @@ from core.exceptions.delivery import (
 )
 from core.models.delivery import Delivery
 from core.models.request_detail import RequestDetail
+from core.repositories.authorization_repository import AuthorizationRepository
 from core.repositories.delivery_repository import DeliveryRepository
 from core.services.request_detail_service import RequestDetailService
 from core.services.user_service import UserService
@@ -293,9 +294,8 @@ class DeliveryService:
         """
         the_date = target_date or date.today()
 
-        # Consultar mediante el repositorio propio
-        authorized_meals = DeliveryRepository.get_authorized_meals_for_summary(
-            target_date=the_date,
+        authorized_meals, _total = AuthorizationRepository.get_authorized_meals(
+            specific_date=the_date,
             meal_type_id=meal_type_id,
             sector_id=sector_id,
         )
