@@ -94,9 +94,9 @@ class QuotaRepository:
         else:
             stmt = stmt.order_by(order_column.asc(), Quota.id.asc())
 
-        # Limitar la paginación a un máximo de 25 registros
+        # El tope (≤25) lo impone Ajustes / callers vía items_per_page.
         page = max(1, page)
-        per_page = max(1, min(per_page, 25))
+        per_page = max(1, per_page)
 
         stmt = stmt.offset((page - 1) * per_page).limit(per_page)
         items = list(db.session.scalars(stmt).all())

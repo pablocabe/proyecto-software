@@ -7,9 +7,6 @@ from core.database import db
 from core.models.personnel import Personnel
 from core.models.request_detail import RequestDetail
 
-# Tope del enunciado (§6 personal: máx. 25 por página).
-# _MAX_PER_PAGE = 25 (Eliminado para permitir configuración dinámica desde BD)
-
 _SORT_FIELDS = frozenset({"created_at", "name", "dni"})
 
 
@@ -90,8 +87,9 @@ class PersonnelRepository:
 
         stmt = PersonnelRepository._apply_sort(stmt, sort_by=sort_by, sort_dir=sort_dir)
 
+        # El tope (≤25) lo impone Ajustes / callers vía items_per_page.
         page = max(1, page)
-        per_page = max(1, per_page)  # Sin límite duro
+        per_page = max(1, per_page)
         stmt = stmt.offset((page - 1) * per_page).limit(per_page)
 
         items = list(db.session.scalars(stmt).all())
