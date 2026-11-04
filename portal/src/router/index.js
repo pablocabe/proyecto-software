@@ -1,5 +1,5 @@
-// Mapa de URLs del portal. Asocia cada ruta con la vista que debe
-// mostrarse, sin recargar la página.
+﻿// Mapa de URLs del portal. Asocia cada ruta con la vista que debe
+// mostrarse, sin recargar la pÃ¡gina.
 
 import { createRouter, createWebHistory } from 'vue-router';
 import { readAccessToken } from '../services/api.js';
@@ -10,7 +10,7 @@ const routes = [
   {
     path: '/pedidos',
     name: 'jefe-pedidos',
-    component: () => import('../views/stubs/OrdersStub.vue'),
+    component: () => import('../views/pedidos/PedidoCargaView.vue'),
     meta: {
       layout: 'app',
       roles: ['Jefe de Servicio'],
@@ -37,7 +37,7 @@ const routes = [
     component: () => import('../views/stubs/AuthPendingStub.vue'),
     meta: {
       layout: 'app',
-      roles: ['Servicio de Alimentación'],
+      roles: ['Servicio de AlimentaciÃ³n'],
       title: 'Autorizaciones',
       navLabel: 'Autorizaciones',
     },
@@ -49,7 +49,7 @@ const routes = [
     component: () => import('../views/stubs/QuotasStub.vue'),
     meta: {
       layout: 'app',
-      roles: ['Servicio de Alimentación'],
+      roles: ['Servicio de AlimentaciÃ³n'],
       title: 'Cupos',
       navLabel: 'Cupos',
     },
@@ -61,7 +61,7 @@ const routes = [
     component: () => import('../views/stubs/ReportsStub.vue'),
     meta: {
       layout: 'app',
-      roles: ['Servicio de Alimentación'],
+      roles: ['Servicio de AlimentaciÃ³n'],
       title: 'Reportes',
       navLabel: 'Reportes',
     },
@@ -90,7 +90,7 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', name: 'login', component: HomeView },
-    ...routes // <-- Esto inyecta todas las rutas que definiste arriba
+    ...routes, // <-- Esto inyecta todas las rutas que definiste arriba
   ],
 });
 
@@ -101,18 +101,18 @@ router.beforeEach(async (to, from, next) => {
     try {
       await session.restore();
     } catch {
-      // Si el token es inválido o expiró, restore limpia la sesión local
+      // Si el token es invÃ¡lido o expirÃ³, restore limpia la sesiÃ³n local
     }
   }
 
   const isAuthenticated = !!session.user;
   const isPublic = to.name === 'login';
 
-  // Si es pública y hay sesión, redirige al home de su rol
+  // Si es pÃºblica y hay sesiÃ³n, redirige al home de su rol
   if (isPublic && isAuthenticated) {
     if (session.user.role === 'Jefe de Servicio') return next({ name: 'jefe-pedidos' });
     if (
-      session.user.role === 'Servicio de Alimentación' ||
+      session.user.role === 'Servicio de AlimentaciÃ³n' ||
       session.user.role === 'Servicio de Alimentacion'
     ) {
       return next({ name: 'alimentacion-autorizaciones' });
@@ -125,12 +125,15 @@ router.beforeEach(async (to, from, next) => {
     return next({ name: 'login', query: { redirect: to.fullPath } });
   }
 
-  //Si hay sesión pero el rol no esta en meta.roles, denega acceso
+  //Si hay sesiÃ³n pero el rol no esta en meta.roles, denega acceso
   if (!isPublic && isAuthenticated && to.meta.roles && !to.meta.roles.includes(session.user.role)) {
-    console.error(`Bloqueado. La ruta pide: ${to.meta.roles}. El usuario tiene: "${session.user.role}"`);
+    console.error(
+      `Bloqueado. La ruta pide: ${to.meta.roles}. El usuario tiene: "${session.user.role}"`,
+    );
     return next({ name: 'forbidden' });
   }
   next();
 });
 
 export default router;
+
