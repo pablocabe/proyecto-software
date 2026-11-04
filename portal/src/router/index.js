@@ -1,5 +1,5 @@
 ﻿// Mapa de URLs del portal. Asocia cada ruta con la vista que debe
-// mostrarse, sin recargar la pÃ¡gina.
+// mostrarse, sin recargar la página.
 
 import { createRouter, createWebHistory } from 'vue-router';
 import { readAccessToken } from '../services/api.js';
@@ -37,7 +37,7 @@ const routes = [
     component: () => import('../views/stubs/AuthPendingStub.vue'),
     meta: {
       layout: 'app',
-      roles: ['Servicio de AlimentaciÃ³n'],
+      roles: ['Servicio de Alimentación'],
       title: 'Autorizaciones',
       navLabel: 'Autorizaciones',
     },
@@ -49,7 +49,7 @@ const routes = [
     component: () => import('../views/stubs/QuotasStub.vue'),
     meta: {
       layout: 'app',
-      roles: ['Servicio de AlimentaciÃ³n'],
+      roles: ['Servicio de Alimentación'],
       title: 'Cupos',
       navLabel: 'Cupos',
     },
@@ -61,7 +61,7 @@ const routes = [
     component: () => import('../views/stubs/ReportsStub.vue'),
     meta: {
       layout: 'app',
-      roles: ['Servicio de AlimentaciÃ³n'],
+      roles: ['Servicio de Alimentación'],
       title: 'Reportes',
       navLabel: 'Reportes',
     },
@@ -101,18 +101,18 @@ router.beforeEach(async (to, from, next) => {
     try {
       await session.restore();
     } catch {
-      // Si el token es invÃ¡lido o expirÃ³, restore limpia la sesiÃ³n local
+      // Si el token es inválido o expiró, restore limpia la sesión local
     }
   }
 
   const isAuthenticated = !!session.user;
   const isPublic = to.name === 'login';
 
-  // Si es pÃºblica y hay sesiÃ³n, redirige al home de su rol
+  // Si es pública y hay sesión, redirige al home de su rol
   if (isPublic && isAuthenticated) {
     if (session.user.role === 'Jefe de Servicio') return next({ name: 'jefe-pedidos' });
     if (
-      session.user.role === 'Servicio de AlimentaciÃ³n' ||
+      session.user.role === 'Servicio de Alimentación' ||
       session.user.role === 'Servicio de Alimentacion'
     ) {
       return next({ name: 'alimentacion-autorizaciones' });
@@ -125,7 +125,7 @@ router.beforeEach(async (to, from, next) => {
     return next({ name: 'login', query: { redirect: to.fullPath } });
   }
 
-  //Si hay sesiÃ³n pero el rol no esta en meta.roles, denega acceso
+  //Si hay sesión pero el rol no esta en meta.roles, denega acceso
   if (!isPublic && isAuthenticated && to.meta.roles && !to.meta.roles.includes(session.user.role)) {
     console.error(
       `Bloqueado. La ruta pide: ${to.meta.roles}. El usuario tiene: "${session.user.role}"`,

@@ -22,5 +22,5 @@ export const useFeedbackStore = defineStore('feedback', () => {
   const warning = (msg) => push(msg, 'warning');
   const info = (msg) => push(msg, 'info');
 
-  return { messages, dismiss, success, error, warning, info };
+  return { messages, dismiss, success, error, warning, info, setSuccess: success, setGlobalError: error };
 });

@@ -1,4 +1,4 @@
-// Regla de corte de pedidos (enunciado § Carga de Pedidos).
+// Regla de corte de pedidos.
 // Un pedido para la fecha D puede cargarse, modificarse o eliminarse
 // hasta las {order_cutoff} del día anterior (D - 1).
 // A las 18:00:00 en punto el pedido SIGUE ABIERTO. Un instante después, cierra.

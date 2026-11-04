@@ -65,18 +65,18 @@ const mealHours = computed(
     ],
 );
 
-// CÃ¡lculo de si la fecha seleccionada estÃ¡ abierta
+// Cálculo de si la fecha seleccionada está abierta
 const isCurrentDateOpen = computed(() => {
   if (periodicity.value === 'diaria') {
     return isOrderDateOpen(singleDate.value, cutoffTime.value);
   }
-  // En semanal o mensual, chequeamos los dÃ­as que efectivamente se van a cargar
+  // En semanal o mensual, chequeamos los días que efectivamente se van a cargar
   const activeDays = targetDays.value;
   if (activeDays.length === 0) return false;
   return activeDays.every((d) => isOrderDateOpen(d, cutoffTime.value));
 });
 
-// Lista de dÃ­as que abarca el perÃ­odo menos los excluidos
+// Lista de días que abarca el período menos los excluidos
 const targetDays = computed(() => {
   let range = [];
   if (periodicity.value === 'diaria') {
@@ -87,7 +87,7 @@ const targetDays = computed(() => {
   return range.filter((d) => !excludedDates.value.includes(d));
 });
 
-// EstimaciÃ³n en vivo de cupos regulares vs excepciones
+// Estimación en vivo de cupos regulares vs excepciones
 const estimates = computed(() => {
   return estimateQuotaConditions(selectedMeals.value, quotas.value);
 });
@@ -107,19 +107,35 @@ onMounted(async () => {
   endDate.value = addDays(firstOpen, 6);
 
   try {
-    const [personnelRes, quotasRes, typesRes] = await Promise.all([
+    const [personnelRes, quotasRes, typesRes] = await Promise.allSettled([
       getSectorPersonnel(sectorId, { perPage: 150 }),
       getSectorQuotas(),
       getPersonnelTypes(),
     ]);
 
-    personnelList.value = Array.isArray(personnelRes.data) ? personnelRes.data : [];
-    quotas.value = Array.isArray(quotasRes) ? quotasRes : quotasRes.data || [];
+    if (personnelRes.status === 'fulfilled') {
+      const val = personnelRes.value;
+      const pData = Array.isArray(val) ? val : val?.data;
+      personnelList.value = Array.isArray(pData) ? pData : [];
+    } else {
+      console.error('Error cargando personal del sector:', personnelRes.reason);
+      feedback.error('No se pudo cargar el personal del sector.');
+    }
 
-    const resType = (typesRes || []).find((t) => t.name?.toLowerCase() === 'residente');
-    if (resType) residenteTypeId.value = resType.id;
+    if (quotasRes.status === 'fulfilled') {
+      const qVal = quotasRes.value;
+      quotas.value = Array.isArray(qVal) ? qVal : qVal?.data || [];
+    }
+
+    if (typesRes.status === 'fulfilled') {
+      const tVal = typesRes.value?.data || typesRes.value || [];
+      const resType = (Array.isArray(tVal) ? tVal : []).find(
+        (t) => t.name?.toLowerCase() === 'residente',
+      );
+      if (resType) residenteTypeId.value = resType.id;
+    }
   } catch (error) {
-    feedback.setGlobalError(error.message || 'Error al cargar datos del sector.');
+    feedback.error(error.message || 'Error al cargar datos del sector.');
   } finally {
     loading.value = false;
   }
@@ -138,9 +154,9 @@ watch(periodicity, (newVal) => {
     const d = new Date(base + 'T00:00:00');
     const y = d.getFullYear();
     const m = d.getMonth();
-    // Primer dÃ­a disponible del mes o base
+    // Primer día disponible del mes o base
     startDate.value = base;
-    // Ãšltimo dÃ­a de ese mes
+    // Último día de ese mes
     const lastDay = new Date(y, m + 1, 0).getDate();
     const monthStr = String(m + 1).padStart(2, '0');
     endDate.value = `${y}-${monthStr}-${String(lastDay).padStart(2, '0')}`;
@@ -160,7 +176,7 @@ function handleToggleMeal({ mealId, personId }) {
   selectedMeals.value[mealId] = list;
 }
 
-// AcciÃ³n masiva: marcar/desmarcar comida para todos
+// Acción masiva: marcar/desmarcar comida para todos
 function handleSelectAllMeal(mealId) {
   const currentList = selectedMeals.value[mealId] || [];
   const allIds = personnelList.value.map((p) => p.id);
@@ -178,7 +194,7 @@ function handleSelectAllMeal(mealId) {
   }
 }
 
-// AcciÃ³n masiva: marcar/desmarcar las 4 comidas para una persona
+// Acción masiva: marcar/desmarcar las 4 comidas para una persona
 function handleSelectAllPerson(personId) {
   const ids = mealHours.value.map((m) => m.id);
   const hasAll = ids.every((mId) => (selectedMeals.value[mId] || []).includes(personId));
@@ -201,7 +217,7 @@ function handleAddResident(resident) {
     personnelList.value.push(resident);
   }
   showResidentModal.value = false;
-  feedback.setSuccess(
+  feedback.success(
     `Residente ${resident.first_name} ${resident.last_name} incorporado a la lista.`,
   );
 }
@@ -214,7 +230,7 @@ function handleRemoveResident(personId) {
   });
 }
 
-// Toggle de exclusiÃ³n de dÃ­a puntual en semanal/mensual
+// Toggle de exclusión de día puntual en semanal/mensual
 function toggleExcludeDay(dateStr) {
   const idx = excludedDates.value.indexOf(dateStr);
   if (idx >= 0) {
@@ -224,30 +240,30 @@ function toggleExcludeDay(dateStr) {
   }
 }
 
-// EnvÃ­o del pedido a la API
+// Envío del pedido a la API
 async function handleSubmit() {
   conflictDates.value = [];
   residentConflict.value = null;
 
-  // ValidaciÃ³n: al menos una vianda seleccionada
+  // Validación: al menos una vianda seleccionada
   const totalSelected = Object.values(selectedMeals.value).reduce(
     (acc, l) => acc + (l?.length || 0),
     0,
   );
   if (totalSelected === 0) {
-    feedback.setGlobalError('DebÃ©s seleccionar al menos una comida para alguna persona.');
+    feedback.error('Debés seleccionar al menos una comida para alguna persona.');
     return;
   }
 
-  // ValidaciÃ³n de dÃ­as a cargar
+  // Validación de días a cargar
   if (targetDays.value.length === 0) {
-    feedback.setGlobalError(
-      'No hay dÃ­as vÃ¡lidos para registrar (excluiste todos los dÃ­as del perÃ­odo).',
+    feedback.error(
+      'No hay días válidos para registrar (excluiste todos los días del período).',
     );
     return;
   }
 
-  // ConstrucciÃ³n del payload
+  // Construcción del payload
   const payload = {
     periodicity: periodicity.value,
     meal_data: selectedMeals.value,
@@ -266,7 +282,7 @@ async function handleSubmit() {
   submitting.value = true;
   try {
     const res = await createOrders(payload);
-    feedback.setSuccess(res.message || 'Pedidos registrados con Ã©xito.');
+    feedback.success(res.message || 'Pedidos registrados con éxito.');
     router.push({ name: 'jefe-historial' });
   } catch (error) {
     // Manejo de conflictos 409
@@ -277,14 +293,14 @@ async function handleSubmit() {
         residentConflict.value =
           error.message || 'Conflicto con un residente ya asignado en otro sector.';
       } else {
-        feedback.setGlobalError(error.message || 'Conflicto al crear pedido.');
+        feedback.error(error.message || 'Conflicto al crear pedido.');
       }
     } else if (error.status === 400 && error.fields?.dates) {
-      feedback.setGlobalError(
+      feedback.error(
         `Fechas con horario de corte superado: ${error.fields.dates.map(toDisplayDate).join(', ')}`,
       );
     } else {
-      feedback.setGlobalError(error.message || 'No se pudo guardar el pedido.');
+      feedback.error(error.message || 'No se pudo guardar el pedido.');
     }
   } finally {
     submitting.value = false;
@@ -294,7 +310,7 @@ async function handleSubmit() {
 
 <template>
   <div class="container-fluid py-3">
-    <!-- Encabezado con tÃ­tulo y sector -->
+    <!-- Encabezado con título y sector -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>
         <h1 class="h3 mb-0">Carga de Pedidos de Comida</h1>
@@ -337,7 +353,7 @@ async function handleSubmit() {
         </li>
       </ul>
       <div class="small text-muted">
-        Para no sobrescribir informaciÃ³n, la carga no se registrÃ³. PodÃ©s abrir los pedidos
+        Para no sobrescribir información, la carga no se registró. Podés abrir los pedidos
         existentes para modificarlos.
       </div>
     </div>
@@ -352,18 +368,18 @@ async function handleSubmit() {
       <!-- Selector de Periodicidad y Fechas -->
       <div class="card mb-3 shadow-sm border-0">
         <div class="card-body p-3">
-          <div class="row g-3 align-items-end">
+          <div class="row g-3 align-items-start">
             <!-- Selector de tipo de periodicidad -->
             <div class="col-md-3">
               <label class="form-label fw-semibold">Periodicidad</label>
               <select v-model="periodicity" class="form-select">
-                <option value="diaria">Diaria (1 dÃ­a)</option>
-                <option value="semanal">Semanal (hasta 7 dÃ­as)</option>
+                <option value="diaria">Diaria (1 día)</option>
+                <option value="semanal">Semanal (hasta 7 días)</option>
                 <option value="mensual">Mensual (mes completo)</option>
               </select>
             </div>
 
-            <!-- Input fecha Ãºnica para carga diaria -->
+            <!-- Input fecha única para carga diaria -->
             <div v-if="periodicity === 'diaria'" class="col-md-4">
               <label class="form-label fw-semibold">Fecha del pedido</label>
               <input v-model="singleDate" type="date" class="form-control" />
@@ -385,13 +401,13 @@ async function handleSubmit() {
             </template>
           </div>
 
-          <!-- DÃ­as a excluir en semanal o mensual -->
+          <!-- Días a excluir en semanal o mensual -->
           <div
             v-if="periodicity !== 'diaria' && targetDays.length > 0"
             class="mt-3 pt-3 border-top"
           >
             <label class="form-label fw-semibold small d-block">
-              DÃ­as incluidos en el lote (hacÃ© clic en un dÃ­a para excluirlo si es franco o fin de
+              Días incluidos en el lote (hacé clic en un día para excluirlo si es franco o fin de
               semana):
             </label>
             <div class="d-flex flex-wrap gap-2">
@@ -412,7 +428,7 @@ async function handleSubmit() {
               </button>
             </div>
             <div class="small text-muted mt-1">
-              Total de pedidos que se registrarÃ¡n: <strong>{{ targetDays.length }} dÃ­as</strong>.
+              Total de pedidos que se registrarán: <strong>{{ targetDays.length }} días</strong>.
             </div>
           </div>
         </div>
@@ -434,7 +450,7 @@ async function handleSubmit() {
         @remove-resident="handleRemoveResident"
       />
 
-      <!-- BotÃ³n de ConfirmaciÃ³n -->
+      <!-- Botón de Confirmación -->
       <div class="d-flex justify-content-between align-items-center mt-3 pt-2">
         <router-link :to="{ name: 'jefe-historial' }" class="btn btn-outline-secondary">
           Volver al historial
