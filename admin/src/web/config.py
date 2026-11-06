@@ -68,7 +68,10 @@ class ProductionConfig(Config):
 
     SESSION_COOKIE_SECURE = True
     SQLALCHEMY_ENGINES = {"default": os.environ.get("DATABASE_URL")}
-    # Solo el dominio real, sin barra final. Con "*" cualquier sitio podría usar la API.
+    # Origen del portal Vue (browser), no el de admin/API.
+    # API:  https://admin-grupo11.proyecto2026.linti.unlp.edu.ar
+    # Front: https://grupo11.proyecto2026.linti.unlp.edu.ar
+    # Sin barra final. Con "*" cualquier sitio podría usar la API.
     CORS_ORIGINS = ["https://grupo11.proyecto2026.linti.unlp.edu.ar"]
 
 
