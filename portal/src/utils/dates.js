@@ -64,3 +64,16 @@ export function getDayName(apiDateStr) {
   const date = new Date(year, month - 1, day);
   return date.toLocaleDateString('es-AR', { weekday: 'long' });
 }
+
+/**
+ * Convierte un timestamp ISO a formato dd/mm/aaaa HH:MM.
+ */
+export function toDisplayDateTime(isoStr) {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return isoStr;
+  const datePart = toDisplayDate(isoStr);
+  const hours = String(d.getHours()).padStart(2, '0');
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  return `${datePart} ${hours}:${minutes}`;
+}
