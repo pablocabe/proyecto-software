@@ -258,8 +258,9 @@ def create_quota():
     except QuotaValidationError as error:
         return _business_validation_error(error)
 
+    # Mismo cuerpo que GET/PUT: el cupo plano (sin wrapper `data`).
     return (
-        jsonify({"data": _quota_dict(quota)}),
+        jsonify(_quota_dict(quota)),
         201,
         {"Location": url_for("api_quotas.get_quota", quota_id=quota.id)},
     )
@@ -328,7 +329,7 @@ def update_quota(quota_id: int):
     except QuotaValidationError as error:
         return _business_validation_error(error)
 
-    return jsonify({"data": _quota_dict(quota)}), 200
+    return jsonify(_quota_dict(quota)), 200
 
 
 # --------------------------------------------------

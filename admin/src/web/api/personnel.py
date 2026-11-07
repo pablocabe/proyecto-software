@@ -175,9 +175,12 @@ def create_personnel():
 def update_personnel(person_id: int):
     """Actualiza una persona existente."""
     try:
-        existing = PersonnelService.get(person_id)
+        # Mismo alcance que GET: el Jefe no distingue existencia fuera de su vista.
+        existing = PersonnelService.get_for_actor(g.api_user, person_id)
     except PersonnelNotFoundError:
         return _error("not_found", "La persona no existe.", 404)
+    except PersonnelForbiddenError:
+        return _error("forbidden", "No tenés permisos para modificar esta persona.", 403)
 
     payload = request.get_json(silent=True)
     if payload is None:

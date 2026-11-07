@@ -162,11 +162,6 @@ class SectorService:
         if existing is not None and existing.id != sector_id:
             errors["name"] = "name_taken"
 
-        # Si se intenta dejar inactivo:
-        # if not data.is_active and sector_id is not None:
-        # if SectorService._has_active_users(sector_id):
-        # errors["is_active"] = "sector_has_active_users"
-
         # No asociar jefes a sector que queda inactivo
         if not data.is_active and data.chief_ids:
             errors["chief_ids"] = "chiefs_require_active_sector"
