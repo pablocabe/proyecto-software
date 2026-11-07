@@ -2,7 +2,9 @@
 // Inicializa el Tooltip en el elemento y destruye la instancia al desmontarse
 // para evitar fugas de memoria.
 
-import { Tooltip } from 'bootstrap';
+import bootstrap from 'bootstrap/dist/js/bootstrap.bundle.min.js';
+
+const { Tooltip } = bootstrap;
 
 export const vTooltip = {
   mounted(el, binding) {

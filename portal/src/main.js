@@ -8,7 +8,9 @@ import router from './router';
 import { setUnauthorizedHandler } from './services/api.js';
 import { useSessionStore } from './stores/session.js';
 // Bootstrap primero; theme.css lo pisa con la paleta del admin (igual que layout.html).
+// El bundle JS abre el offcanvas del menú y el desplegable (data-bs-toggle).
 import 'bootstrap/dist/css/bootstrap.min.css';
+import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import './assets/theme.css';
 import { vTooltip } from './directives/tooltip.js';
 
