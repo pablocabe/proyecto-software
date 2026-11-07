@@ -34,7 +34,7 @@ const routes = [
   {
     path: '/autorizaciones',
     name: 'alimentacion-autorizaciones',
-    component: () => import('../views/stubs/AuthPendingStub.vue'),
+    component: () => import('../views/authorizations/AuthorizationsView.vue'),
     meta: {
       layout: 'app',
       roles: ['Servicio de Alimentación'],
@@ -46,7 +46,7 @@ const routes = [
   {
     path: '/cupos',
     name: 'alimentacion-cupos',
-    component: () => import('../views/stubs/QuotasStub.vue'),
+    component: () => import('../views/quotas/QuotasView.vue'),
     meta: {
       layout: 'app',
       roles: ['Servicio de Alimentación'],
@@ -90,11 +90,11 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', name: 'login', component: HomeView },
-    ...routes // <-- Esto inyecta todas las rutas que definiste arriba
+    ...routes, // <-- Esto inyecta todas las rutas que definiste arriba
   ],
 });
 
-router.beforeEach(async (to, from, next) => {
+router.beforeEach(async (to) => {
   const session = useSessionStore();
 
   if (!session.user && readAccessToken() !== null) {
@@ -110,27 +110,28 @@ router.beforeEach(async (to, from, next) => {
 
   // Si es pública y hay sesión, redirige al home de su rol
   if (isPublic && isAuthenticated) {
-    if (session.user.role === 'Jefe de Servicio') return next({ name: 'jefe-pedidos' });
+    if (session.user.role === 'Jefe de Servicio') return { name: 'jefe-pedidos' };
     if (
       session.user.role === 'Servicio de Alimentación' ||
       session.user.role === 'Servicio de Alimentacion'
     ) {
-      return next({ name: 'alimentacion-autorizaciones' });
+      return { name: 'alimentacion-autorizaciones' };
     }
-    if (session.user.role === 'Sector Comedor') return next({ name: 'comedor-kiosco' });
+    if (session.user.role === 'Sector Comedor') return { name: 'comedor-kiosco' };
   }
 
-  //Sino es publica y no hay sesion, manda al login con redireccion
+  // Sino es pública y no hay sesión, manda al login con redirección
   if (!isPublic && !isAuthenticated) {
-    return next({ name: 'login', query: { redirect: to.fullPath } });
+    return { name: 'login', query: { redirect: to.fullPath } };
   }
 
-  //Si hay sesión pero el rol no esta en meta.roles, denega acceso
+  // Si hay sesión pero el rol no está en meta.roles, deniega acceso
   if (!isPublic && isAuthenticated && to.meta.roles && !to.meta.roles.includes(session.user.role)) {
-    console.error(`Bloqueado. La ruta pide: ${to.meta.roles}. El usuario tiene: "${session.user.role}"`);
-    return next({ name: 'forbidden' });
+    console.error(
+      `Bloqueado. La ruta pide: ${to.meta.roles}. El usuario tiene: "${session.user.role}"`,
+    );
+    return { name: 'forbidden' };
   }
-  next();
 });
 
 export default router;
