@@ -1,11 +1,11 @@
 <!-- Pantalla principal de Carga de Pedidos para el Jefe de Servicio -->
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
-import { createOrders } from '../../services/requests.js';
+import { createOrders, updateOrder, getOrder } from '../../services/requests.js';
 import { getSectorPersonnel, getPersonnelTypes } from '../../services/personnel.js';
 import { getSectorQuotas } from '../../services/quotas.js';
 import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
@@ -19,6 +19,10 @@ import PersonMealGrid from '../../components/pedidos/PersonMealGrid.vue';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 
 const router = useRouter();
+const route = useRoute();
+
+const editingOrderId = computed(() => (route.query.edit ? Number(route.query.edit) : null));
+const isEditing = computed(() => !!editingOrderId.value);
 const sessionStore = useSessionStore();
 const configStore = useConfigurationStore();
 const feedback = useFeedbackStore();
@@ -133,6 +137,41 @@ onMounted(async () => {
         (t) => t.name?.toLowerCase() === 'residente',
       );
       if (resType) residenteTypeId.value = resType.id;
+    }
+
+    // Si viene en modo edición (?edit=ID), precargar los datos del pedido
+    if (editingOrderId.value) {
+      try {
+        const existing = await getOrder(editingOrderId.value);
+        if (existing) {
+          periodicity.value = 'diaria';
+          singleDate.value = existing.load_date;
+
+          const loadedMeals = { 1: [], 2: [], 3: [], 4: [] };
+          for (const req of existing.requests || []) {
+            const mId = req.meal_type_id;
+            const pId = req.personnel_id;
+            if (loadedMeals[mId] && !loadedMeals[mId].includes(pId)) {
+              loadedMeals[mId].push(pId);
+            }
+            const exists = personnelList.value.some((p) => p.id === pId);
+            if (!exists) {
+              personnelList.value.push({
+                id: pId,
+                first_name: req.personnel_first_name || '',
+                last_name: req.personnel_last_name || '',
+                dni: req.personnel_dni || '',
+                menu_type: { id: req.menu_type_id, name: req.menu_type },
+                personnel_type: { name: 'Residente' },
+                is_resident: true,
+              });
+            }
+          }
+          selectedMeals.value = loadedMeals;
+        }
+      } catch (err) {
+        feedback.error('No se pudo cargar el pedido para edición: ' + (err.message || ''));
+      }
     }
   } catch (error) {
     feedback.error(error.message || 'Error al cargar datos del sector.');
@@ -281,8 +320,14 @@ async function handleSubmit() {
 
   submitting.value = true;
   try {
-    const res = await createOrders(payload);
-    feedback.success(res.message || 'Pedidos registrados con éxito.');
+    let res;
+    if (isEditing.value) {
+      res = await updateOrder(editingOrderId.value, payload);
+      feedback.success(res.message || 'Pedido modificado con éxito.');
+    } else {
+      res = await createOrders(payload);
+      feedback.success(res.message || 'Pedidos registrados con éxito.');
+    }
     router.push({ name: 'jefe-historial' });
   } catch (error) {
     // Manejo de conflictos 409
@@ -313,7 +358,9 @@ async function handleSubmit() {
     <!-- Encabezado con título y sector -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>
-        <h1 class="h3 mb-0">Carga de Pedidos de Comida</h1>
+        <h1 class="h3 mb-0">
+          {{ isEditing ? `Modificar Pedido #${editingOrderId}` : 'Carga de Pedidos de Comida' }}
+        </h1>
         <div class="text-muted small">
           Sector a cargo:
           <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6">
@@ -326,6 +373,19 @@ async function handleSubmit() {
           + Buscar y sumar Residente
         </button>
       </div>
+    </div>
+
+    <!-- Banner Informativo de Edición -->
+    <div
+      v-if="isEditing"
+      class="alert alert-info py-2 mb-3 small d-flex justify-content-between align-items-center shadow-sm"
+    >
+      <span>
+        Modificando pedido del día <strong>{{ toDisplayDate(singleDate) }}</strong>. Podés cambiar comensales o comidas antes del horario de corte.
+      </span>
+      <router-link :to="{ name: 'jefe-pedidos' }" class="btn btn-sm btn-outline-secondary py-0">
+        Cancelar edición
+      </router-link>
     </div>
 
     <!-- Banner de Horario de Corte -->
@@ -372,7 +432,7 @@ async function handleSubmit() {
             <!-- Selector de tipo de periodicidad -->
             <div class="col-md-3">
               <label class="form-label fw-semibold">Periodicidad</label>
-              <select v-model="periodicity" class="form-select">
+              <select v-model="periodicity" class="form-select" :disabled="isEditing">
                 <option value="diaria">Diaria (1 día)</option>
                 <option value="semanal">Semanal (hasta 7 días)</option>
                 <option value="mensual">Mensual (mes completo)</option>
@@ -462,7 +522,13 @@ async function handleSubmit() {
           @click="handleSubmit"
         >
           <span v-if="submitting" class="spinner-border spinner-border-sm me-1"></span>
-          {{ submitting ? 'Guardando pedido...' : 'Confirmar y Guardar Pedido' }}
+          {{
+            submitting
+              ? 'Guardando...'
+              : isEditing
+                ? 'Guardar Modificaciones'
+                : 'Confirmar y Guardar Pedido'
+          }}
         </button>
       </div>
     </div>

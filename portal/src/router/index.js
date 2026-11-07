@@ -22,7 +22,7 @@ const routes = [
   {
     path: '/pedidos/historial',
     name: 'jefe-historial',
-    component: () => import('../views/stubs/OrderHistoryStub.vue'),
+    component: () => import('../views/pedidos/PedidoHistorialView.vue'),
     meta: {
       layout: 'app',
       roles: ['Jefe de Servicio'],
