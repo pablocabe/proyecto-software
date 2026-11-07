@@ -5,12 +5,25 @@ const feedback = useFeedbackStore();
 </script>
 
 <template>
-  <div class="position-fixed top-0 end-0 p-3" style="z-index: 1055; min-width: 300px">
+  <div
+    class="position-fixed top-0 end-0 p-3"
+    style="z-index: 2000; min-width: 320px; max-width: 480px; pointer-events: none"
+  >
     <div
       v-for="msg in feedback.messages"
       :key="msg.id"
-      :class="['alert', `alert-${msg.type}`, 'alert-dismissible', 'shadow', 'fade', 'show']"
+      :class="[
+        'alert',
+        `alert-${msg.type}`,
+        'alert-dismissible',
+        'shadow-lg',
+        'border',
+        'fade',
+        'show',
+        'mb-2',
+      ]"
       role="alert"
+      style="pointer-events: auto"
     >
       {{ msg.message }}
       <button

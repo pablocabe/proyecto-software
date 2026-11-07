@@ -10,9 +10,13 @@ import { useSessionStore } from './stores/session.js';
 // Bootstrap primero; theme.css lo pisa con la paleta del admin (igual que layout.html).
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './assets/theme.css';
+import { vTooltip } from './directives/tooltip.js';
 
 const app = createApp(App);
 const pinia = createPinia();
+
+// Registrar directiva global v-tooltip
+app.directive('tooltip', vTooltip);
 
 // Pinia queda disponible para los stores.
 // El router se instala antes de montar para que RouterView resuelva la URL.
