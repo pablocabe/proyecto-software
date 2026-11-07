@@ -20,7 +20,6 @@ const reportes = ref([]);
       title="No hay reportes pendientes"
       description="Actualmente no se registran reportes para tu sector."
     >
-
       <template #action>
         <button class="btn btn-primary mt-2">Nuevo Reporte</button>
       </template>

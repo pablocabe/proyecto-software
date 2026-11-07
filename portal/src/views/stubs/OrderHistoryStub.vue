@@ -20,7 +20,6 @@ const historialPedidos = ref([]);
       title="Historial vacio"
       description="Actualmente, el historial de pedidos del sector esta vacio."
     >
-
       <template #action>
         <button class="btn btn-primary mt-2">Historial</button>
       </template>

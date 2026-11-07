@@ -20,7 +20,6 @@ const autorizaciones = ref([]);
       title="Sin autorizaciones"
       description="No se registran autorizaciones."
     >
-
       <template #action>
         <button class="btn btn-primary mt-2">Nueva Autorizacion</button>
       </template>

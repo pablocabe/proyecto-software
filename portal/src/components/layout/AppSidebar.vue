@@ -26,7 +26,6 @@ const visibleItems = computed(() => {
 </script>
 
 <template>
-
   <div
     class="offcanvas-md offcanvas-start border-end bg-body-tertiary"
     tabindex="-1"
@@ -35,7 +34,13 @@ const visibleItems = computed(() => {
   >
     <div class="offcanvas-header d-md-none border-bottom">
       <h5 class="offcanvas-title">Menú</h5>
-      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebarMenu" aria-label="Cerrar menú"></button>
+      <button
+        type="button"
+        class="btn-close"
+        data-bs-dismiss="offcanvas"
+        data-bs-target="#sidebarMenu"
+        aria-label="Cerrar menú"
+      ></button>
     </div>
     <div class="offcanvas-body p-3">
       <nav aria-label="Menú principal" class="w-100">
@@ -46,8 +51,6 @@ const visibleItems = computed(() => {
               class="nav-link text-body"
               active-class="active text-white"
               :aria-current="route.name === item.name ? 'page' : undefined"
-              data-bs-dismiss="offcanvas"
-              data-bs-target="#sidebarMenu"
             >
               {{ item.label }}
             </RouterLink>

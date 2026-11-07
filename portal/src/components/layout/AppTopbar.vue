@@ -25,7 +25,7 @@ const handleLogout = async () => {
   try {
     await session.logout();
   } catch (error) {
-    console.error("Error al cerrar sesión:", error);
+    console.error('Error al cerrar sesión:', error);
   } finally {
     router.push({ name: 'login' });
   }
@@ -61,10 +61,13 @@ const handleLogout = async () => {
         </small>
       </div>
 
-      <button @click="toggleDarkMode" class="btn btn-sm btn-outline-secondary" title="Alternar tema oscuro/claro">
+      <button
+        @click="toggleDarkMode"
+        class="btn btn-sm btn-outline-secondary"
+        title="Alternar tema oscuro/claro"
+      >
         {{ isDarkMode ? '☀️' : '🌙' }}
       </button>
-
 
       <button @click="handleLogout" class="btn btn-outline-danger btn-sm">Cerrar sesión</button>
     </div>

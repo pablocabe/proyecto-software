@@ -4,7 +4,6 @@ import { ref } from 'vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 
-
 const isLoading = ref(false);
 const pedidos = ref([]);
 </script>
@@ -22,7 +21,6 @@ const pedidos = ref([]);
       title="No hay pedidos pendientes"
       description="Actualmente no se registran pedidos para tu sector."
     >
-
       <template #action>
         <button class="btn btn-primary mt-2">Nuevo Pedido</button>
       </template>

@@ -20,7 +20,6 @@ const cupos = ref([]);
       title="No hay cupos pendientes"
       description="Actualmente no se registran cupos para tu sector."
     >
-
       <template #action>
         <button class="btn btn-primary mt-2">Nuevo Cupo</button>
       </template>
