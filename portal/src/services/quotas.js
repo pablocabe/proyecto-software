@@ -1,6 +1,4 @@
-// Servicio para interactuar con los endpoints de Cupos (/api/quotas).
-// Consume los métodos expuestos en admin/src/web/api/quotas.py.
-
+// Servicio para interactuar con los endpoints de Cupos (/api/quotas) y menús (/api/menu-types).
 import { apiRequest } from './api.js';
 
 /**
@@ -111,4 +109,19 @@ export async function deleteQuota(quotaId) {
   return await apiRequest(`/api/quotas/${quotaId}`, {
     method: 'DELETE',
   });
+}
+
+/**
+ * Obtiene los cupos del sector del Jefe autenticado.
+ * La API ya filtra automáticamente por el sector del actor.
+ */
+export async function getSectorQuotas() {
+  return await apiRequest('/api/quotas');
+}
+
+/**
+ * Consulta el catálogo de tipos de menú predefinidos.
+ */
+export async function getMenuTypes() {
+  return await apiRequest('/api/menu-types');
 }

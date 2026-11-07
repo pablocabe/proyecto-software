@@ -1,0 +1,544 @@
+<!-- Pantalla principal de Carga de Pedidos para el Jefe de Servicio -->
+<script setup>
+import { ref, computed, onMounted, watch } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
+import { useSessionStore } from '../../stores/session.js';
+import { useConfigurationStore } from '../../stores/configuration.js';
+import { useFeedbackStore } from '../../stores/feedback.js';
+import { createOrders, updateOrder, getOrder } from '../../services/requests.js';
+import { getSectorPersonnel, getPersonnelTypes } from '../../services/personnel.js';
+import { getSectorQuotas } from '../../services/quotas.js';
+import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
+import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
+import { estimateQuotaConditions } from '../../utils/quotaEstimate.js';
+
+import CutoffBanner from '../../components/pedidos/CutoffBanner.vue';
+import QuotaSummary from '../../components/pedidos/QuotaSummary.vue';
+import ResidentSearch from '../../components/pedidos/ResidentSearch.vue';
+import PersonMealGrid from '../../components/pedidos/PersonMealGrid.vue';
+import LoadingBlock from '../../components/layout/LoadingBlock.vue';
+
+const router = useRouter();
+const route = useRoute();
+
+const editingOrderId = computed(() => (route.query.edit ? Number(route.query.edit) : null));
+const isEditing = computed(() => !!editingOrderId.value);
+const sessionStore = useSessionStore();
+const configStore = useConfigurationStore();
+const feedback = useFeedbackStore();
+
+// Estado general
+const loading = ref(true);
+const submitting = ref(false);
+const showResidentModal = ref(false);
+
+// Datos maestros
+const personnelList = ref([]);
+const quotas = ref([]);
+const residenteTypeId = ref(null);
+
+// Formulario de fechas y periodicidad
+const periodicity = ref('diaria'); // 'diaria' | 'semanal' | 'mensual'
+const singleDate = ref('');
+const startDate = ref('');
+const endDate = ref('');
+const excludedDates = ref([]); // array de strings YYYY-MM-DD
+
+// Viandas seleccionadas: { [mealId]: [personId1, personId2, ...] }
+// El orden del array respeta el orden en que fueron tildadas para el cupo
+const selectedMeals = ref({
+  1: [],
+  2: [],
+  3: [],
+  4: [],
+});
+
+// Conflictos 409 devueltos por la API
+const conflictDates = ref([]); // [{ date, request_id }]
+const residentConflict = ref(null);
+
+// Horario de corte
+const cutoffTime = computed(() => configStore.orderCutoff || '18:00');
+const mealHours = computed(
+  () =>
+    configStore.mealHours || [
+      { id: 1, name: 'Desayuno' },
+      { id: 2, name: 'Almuerzo' },
+      { id: 3, name: 'Merienda' },
+      { id: 4, name: 'Cena' },
+    ],
+);
+
+// Cálculo de si la fecha seleccionada está abierta
+const isCurrentDateOpen = computed(() => {
+  if (periodicity.value === 'diaria') {
+    return isOrderDateOpen(singleDate.value, cutoffTime.value);
+  }
+  // En semanal o mensual, chequeamos los días que efectivamente se van a cargar
+  const activeDays = targetDays.value;
+  if (activeDays.length === 0) return false;
+  return activeDays.every((d) => isOrderDateOpen(d, cutoffTime.value));
+});
+
+// Lista de días que abarca el período menos los excluidos
+const targetDays = computed(() => {
+  let range = [];
+  if (periodicity.value === 'diaria') {
+    if (singleDate.value) range = [singleDate.value];
+  } else if (startDate.value && endDate.value && startDate.value <= endDate.value) {
+    range = getDatesInRange(startDate.value, endDate.value);
+  }
+  return range.filter((d) => !excludedDates.value.includes(d));
+});
+
+// Estimación en vivo de cupos regulares vs excepciones
+const estimates = computed(() => {
+  return estimateQuotaConditions(selectedMeals.value, quotas.value);
+});
+
+// Carga inicial
+onMounted(async () => {
+  const sectorId = sessionStore.user?.sector?.id;
+  if (!sectorId) {
+    loading.value = false;
+    return;
+  }
+
+  // Fecha inicial por defecto: primera fecha abierta
+  const firstOpen = getFirstAvailableDate(cutoffTime.value);
+  singleDate.value = firstOpen;
+  startDate.value = firstOpen;
+  endDate.value = addDays(firstOpen, 6);
+
+  try {
+    const [personnelRes, quotasRes, typesRes] = await Promise.allSettled([
+      getSectorPersonnel(sectorId, { perPage: 150 }),
+      getSectorQuotas(),
+      getPersonnelTypes(),
+    ]);
+
+    if (personnelRes.status === 'fulfilled') {
+      const val = personnelRes.value;
+      const pData = Array.isArray(val) ? val : val?.data;
+      personnelList.value = Array.isArray(pData) ? pData : [];
+    } else {
+      console.error('Error cargando personal del sector:', personnelRes.reason);
+      feedback.error('No se pudo cargar el personal del sector.');
+    }
+
+    if (quotasRes.status === 'fulfilled') {
+      const qVal = quotasRes.value;
+      quotas.value = Array.isArray(qVal) ? qVal : qVal?.data || [];
+    }
+
+    if (typesRes.status === 'fulfilled') {
+      const tVal = typesRes.value?.data || typesRes.value || [];
+      const resType = (Array.isArray(tVal) ? tVal : []).find(
+        (t) => t.name?.toLowerCase() === 'residente',
+      );
+      if (resType) residenteTypeId.value = resType.id;
+    }
+
+    // Si viene en modo edición (?edit=ID), precargar los datos del pedido
+    if (editingOrderId.value) {
+      try {
+        const existing = await getOrder(editingOrderId.value);
+        if (existing) {
+          periodicity.value = 'diaria';
+          singleDate.value = existing.load_date;
+
+          const loadedMeals = { 1: [], 2: [], 3: [], 4: [] };
+          for (const req of existing.requests || []) {
+            const mId = req.meal_type_id;
+            const pId = req.personnel_id;
+            if (loadedMeals[mId] && !loadedMeals[mId].includes(pId)) {
+              loadedMeals[mId].push(pId);
+            }
+            const exists = personnelList.value.some((p) => p.id === pId);
+            if (!exists) {
+              personnelList.value.push({
+                id: pId,
+                first_name: req.personnel_first_name || '',
+                last_name: req.personnel_last_name || '',
+                dni: req.personnel_dni || '',
+                menu_type: { id: req.menu_type_id, name: req.menu_type },
+                personnel_type: { name: 'Residente' },
+                is_resident: true,
+              });
+            }
+          }
+          selectedMeals.value = loadedMeals;
+        }
+      } catch (err) {
+        feedback.error('No se pudo cargar el pedido para edición: ' + (err.message || ''));
+      }
+    }
+  } catch (error) {
+    feedback.error(error.message || 'Error al cargar datos del sector.');
+  } finally {
+    loading.value = false;
+  }
+});
+
+// Cuando cambia la periodicidad, ajustamos las fechas por defecto
+watch(periodicity, (newVal) => {
+  conflictDates.value = [];
+  residentConflict.value = null;
+  const base = getFirstAvailableDate(cutoffTime.value);
+  if (newVal === 'semanal') {
+    startDate.value = base;
+    endDate.value = addDays(base, 6);
+    excludedDates.value = [];
+  } else if (newVal === 'mensual') {
+    const d = new Date(base + 'T00:00:00');
+    const y = d.getFullYear();
+    const m = d.getMonth();
+    // Primer día disponible del mes o base
+    startDate.value = base;
+    // Último día de ese mes
+    const lastDay = new Date(y, m + 1, 0).getDate();
+    const monthStr = String(m + 1).padStart(2, '0');
+    endDate.value = `${y}-${monthStr}-${String(lastDay).padStart(2, '0')}`;
+    excludedDates.value = [];
+  }
+});
+
+// Manejo de checkboxes de comida
+function handleToggleMeal({ mealId, personId }) {
+  const list = [...(selectedMeals.value[mealId] || [])];
+  const idx = list.indexOf(personId);
+  if (idx >= 0) {
+    list.splice(idx, 1);
+  } else {
+    list.push(personId);
+  }
+  selectedMeals.value[mealId] = list;
+}
+
+// Acción masiva: marcar/desmarcar comida para todos
+function handleSelectAllMeal(mealId) {
+  const currentList = selectedMeals.value[mealId] || [];
+  const allIds = personnelList.value.map((p) => p.id);
+  const allSelected = allIds.every((id) => currentList.includes(id));
+
+  if (allSelected) {
+    selectedMeals.value[mealId] = [];
+  } else {
+    // Conserva los ya tildados al principio y suma los que faltan al final
+    const merged = [...currentList];
+    for (const id of allIds) {
+      if (!merged.includes(id)) merged.push(id);
+    }
+    selectedMeals.value[mealId] = merged;
+  }
+}
+
+// Acción masiva: marcar/desmarcar las 4 comidas para una persona
+function handleSelectAllPerson(personId) {
+  const ids = mealHours.value.map((m) => m.id);
+  const hasAll = ids.every((mId) => (selectedMeals.value[mId] || []).includes(personId));
+
+  ids.forEach((mId) => {
+    const list = [...(selectedMeals.value[mId] || [])];
+    const idx = list.indexOf(personId);
+    if (hasAll) {
+      if (idx >= 0) list.splice(idx, 1);
+    } else {
+      if (idx < 0) list.push(personId);
+    }
+    selectedMeals.value[mId] = list;
+  });
+}
+
+// Incorporar un Residente encontrado en el modal
+function handleAddResident(resident) {
+  if (!personnelList.value.some((p) => p.id === resident.id)) {
+    personnelList.value.push(resident);
+  }
+  showResidentModal.value = false;
+  feedback.success(
+    `Residente ${resident.first_name} ${resident.last_name} incorporado a la lista.`,
+  );
+}
+
+// Quitar un Residente de la lista actual
+function handleRemoveResident(personId) {
+  personnelList.value = personnelList.value.filter((p) => p.id !== personId);
+  mealHours.value.forEach((m) => {
+    selectedMeals.value[m.id] = (selectedMeals.value[m.id] || []).filter((id) => id !== personId);
+  });
+}
+
+// Toggle de exclusión de día puntual en semanal/mensual
+function toggleExcludeDay(dateStr) {
+  const idx = excludedDates.value.indexOf(dateStr);
+  if (idx >= 0) {
+    excludedDates.value.splice(idx, 1);
+  } else {
+    excludedDates.value.push(dateStr);
+  }
+}
+
+// Envío del pedido a la API
+async function handleSubmit() {
+  conflictDates.value = [];
+  residentConflict.value = null;
+
+  // Validación: al menos una vianda seleccionada
+  const totalSelected = Object.values(selectedMeals.value).reduce(
+    (acc, l) => acc + (l?.length || 0),
+    0,
+  );
+  if (totalSelected === 0) {
+    feedback.error('Debés seleccionar al menos una comida para alguna persona.');
+    return;
+  }
+
+  // Validación de días a cargar
+  if (targetDays.value.length === 0) {
+    feedback.error('No hay días válidos para registrar (excluiste todos los días del período).');
+    return;
+  }
+
+  // Construcción del payload
+  const payload = {
+    periodicity: periodicity.value,
+    meal_data: selectedMeals.value,
+  };
+
+  if (periodicity.value === 'diaria') {
+    payload.date = singleDate.value;
+  } else {
+    payload.start_date = startDate.value;
+    payload.end_date = endDate.value;
+    if (excludedDates.value.length > 0) {
+      payload.excluded_dates = excludedDates.value;
+    }
+  }
+
+  submitting.value = true;
+  try {
+    let res;
+    if (isEditing.value) {
+      res = await updateOrder(editingOrderId.value, payload);
+      feedback.success(res.message || 'Pedido modificado con éxito.');
+    } else {
+      res = await createOrders(payload);
+      feedback.success(res.message || 'Pedidos registrados con éxito.');
+    }
+    router.push({ name: 'jefe-historial' });
+  } catch (error) {
+    // Manejo de conflictos 409
+    if (error.status === 409) {
+      if (error.fields?.dates && Array.isArray(error.fields.dates)) {
+        conflictDates.value = error.fields.dates;
+      } else if (error.fields?.person_id) {
+        residentConflict.value =
+          error.message || 'Conflicto con un residente ya asignado en otro sector.';
+      } else {
+        feedback.error(error.message || 'Conflicto al crear pedido.');
+      }
+    } else if (error.status === 400 && error.fields?.dates) {
+      feedback.error(
+        `Fechas con horario de corte superado: ${error.fields.dates.map(toDisplayDate).join(', ')}`,
+      );
+    } else {
+      feedback.error(error.message || 'No se pudo guardar el pedido.');
+    }
+  } finally {
+    submitting.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="container-fluid py-3">
+    <!-- Encabezado con título y sector -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h1 class="h3 mb-0">
+          {{ isEditing ? `Modificar Pedido #${editingOrderId}` : 'Carga de Pedidos de Comida' }}
+        </h1>
+        <div class="text-muted small">
+          Sector a cargo:
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6">
+            {{ sessionStore.user?.sector?.name || 'Sin sector asignado' }}
+          </span>
+        </div>
+      </div>
+      <div>
+        <button type="button" class="btn btn-outline-primary" @click="showResidentModal = true">
+          + Buscar y sumar Residente
+        </button>
+      </div>
+    </div>
+
+    <!-- Banner Informativo de Edición -->
+    <div
+      v-if="isEditing"
+      class="alert alert-info py-2 mb-3 small d-flex justify-content-between align-items-center shadow-sm"
+    >
+      <span>
+        Modificando pedido del día <strong>{{ toDisplayDate(singleDate) }}</strong
+        >. Podés cambiar comensales o comidas antes del horario de corte.
+      </span>
+      <router-link :to="{ name: 'jefe-pedidos' }" class="btn btn-sm btn-outline-secondary py-0">
+        Cancelar edición
+      </router-link>
+    </div>
+
+    <!-- Banner de Horario de Corte -->
+    <CutoffBanner
+      :cutoff-time="cutoffTime"
+      :is-open="isCurrentDateOpen"
+      :selected-date-display="periodicity === 'diaria' ? toDisplayDate(singleDate) : ''"
+    />
+
+    <!-- Alertas de Conflicto 409 (Fechas existentes o residente duplicado) -->
+    <div v-if="conflictDates.length > 0" class="alert alert-warning shadow-sm mb-3">
+      <div class="fw-bold mb-1">Ya existen pedidos registrados para las siguientes fechas:</div>
+      <ul class="mb-2 ps-3">
+        <li v-for="c in conflictDates" :key="c.date" class="py-1">
+          <span
+            >Fecha: <strong>{{ toDisplayDate(c.date) }}</strong></span
+          >
+          <router-link
+            v-if="c.request_id"
+            :to="{ name: 'jefe-historial', query: { id: c.request_id } }"
+            class="btn btn-sm btn-outline-dark ms-2 py-0"
+          >
+            Ver o editar pedido existente
+          </router-link>
+        </li>
+      </ul>
+      <div class="small text-muted">
+        Para no sobrescribir información, la carga no se registró. Podés abrir los pedidos
+        existentes para modificarlos.
+      </div>
+    </div>
+
+    <div v-if="residentConflict" class="alert alert-warning mb-3">
+      <strong>Conflicto con Residente:</strong> {{ residentConflict }}
+    </div>
+
+    <LoadingBlock v-if="loading" message="Cargando personal y cupos del sector..." />
+
+    <div v-else>
+      <!-- Selector de Periodicidad y Fechas -->
+      <div class="card mb-3 shadow-sm border-0">
+        <div class="card-body p-3">
+          <div class="row g-3 align-items-start">
+            <!-- Selector de tipo de periodicidad -->
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">Periodicidad</label>
+              <select v-model="periodicity" class="form-select" :disabled="isEditing">
+                <option value="diaria">Diaria (1 día)</option>
+                <option value="semanal">Semanal (hasta 7 días)</option>
+                <option value="mensual">Mensual (mes completo)</option>
+              </select>
+            </div>
+
+            <!-- Input fecha única para carga diaria -->
+            <div v-if="periodicity === 'diaria'" class="col-md-4">
+              <label class="form-label fw-semibold">Fecha del pedido</label>
+              <input v-model="singleDate" type="date" class="form-control" />
+              <div class="form-text small">
+                {{ getDayName(singleDate) }} - {{ toDisplayDate(singleDate) }}
+              </div>
+            </div>
+
+            <!-- Inputs rango para semanal o mensual -->
+            <template v-else>
+              <div class="col-md-3">
+                <label class="form-label fw-semibold">Desde</label>
+                <input v-model="startDate" type="date" class="form-control" />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-semibold">Hasta</label>
+                <input v-model="endDate" type="date" class="form-control" />
+              </div>
+            </template>
+          </div>
+
+          <!-- Días a excluir en semanal o mensual -->
+          <div
+            v-if="periodicity !== 'diaria' && targetDays.length > 0"
+            class="mt-3 pt-3 border-top"
+          >
+            <label class="form-label fw-semibold small d-block">
+              Días incluidos en el lote (hacé clic en un día para excluirlo si es franco o fin de
+              semana):
+            </label>
+            <div class="d-flex flex-wrap gap-2">
+              <button
+                v-for="d in getDatesInRange(startDate, endDate)"
+                :key="d"
+                type="button"
+                class="btn btn-sm"
+                :class="
+                  excludedDates.includes(d)
+                    ? 'btn-outline-danger text-decoration-line-through'
+                    : 'btn-outline-success'
+                "
+                @click="toggleExcludeDay(d)"
+              >
+                {{ getDayName(d).slice(0, 3) }} {{ toDisplayDate(d) }}
+                <span v-if="excludedDates.includes(d)">(Excluido)</span>
+              </button>
+            </div>
+            <div class="small text-muted mt-1">
+              Total de pedidos que se registrarán: <strong>{{ targetDays.length }} días</strong>.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resumen de Cupos y Estimaciones en vivo -->
+      <QuotaSummary :meal-hours="mealHours" :estimates="estimates" />
+
+      <!-- Grilla interactiva de comidas -->
+      <PersonMealGrid
+        :personnel-list="personnelList"
+        :meal-hours="mealHours"
+        :selected-meals="selectedMeals"
+        :estimates="estimates"
+        :disabled="submitting || !isCurrentDateOpen"
+        @toggle-meal="handleToggleMeal"
+        @select-all-meal="handleSelectAllMeal"
+        @select-all-person="handleSelectAllPerson"
+        @remove-resident="handleRemoveResident"
+      />
+
+      <!-- Botón de Confirmación -->
+      <div class="d-flex justify-content-between align-items-center mt-3 pt-2">
+        <router-link :to="{ name: 'jefe-historial' }" class="btn btn-outline-secondary">
+          Volver al historial
+        </router-link>
+        <button
+          type="button"
+          class="btn btn-primary px-4 py-2 fs-6 fw-semibold"
+          :disabled="submitting || !isCurrentDateOpen || targetDays.length === 0"
+          @click="handleSubmit"
+        >
+          <span v-if="submitting" class="spinner-border spinner-border-sm me-1"></span>
+          {{
+            submitting
+              ? 'Guardando...'
+              : isEditing
+                ? 'Guardar Modificaciones'
+                : 'Confirmar y Guardar Pedido'
+          }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal para buscar e incorporar Residentes -->
+    <ResidentSearch
+      :show="showResidentModal"
+      :residente-type-id="residenteTypeId"
+      :existing-person-ids="personnelList.map((p) => p.id)"
+      @close="showResidentModal = false"
+      @add-resident="handleAddResident"
+    />
+  </div>
+</template>

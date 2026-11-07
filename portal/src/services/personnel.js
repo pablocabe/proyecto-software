@@ -1,13 +1,64 @@
-// Servicio para consultar el personal y tipos de personal (/api/personnel, /api/personnel-types).
+// Servicios para consultar el personal del sector, buscar residentes y tipos de personal.
 import { apiRequest } from './api.js';
 
 /**
- * Obtiene el listado completo de tipos de personal disponibles.
+ * Lista el personal activo perteneciente al sector del Jefe.
+ * @param {number} sectorId
+ * @param {Object} [options={}]
+ * @param {number} [options.page=1]
+ * @param {number} [options.perPage=100]
+ */
+export async function getSectorPersonnel(sectorId, { page = 1, perPage = 100 } = {}) {
+  const query = new URLSearchParams({
+    page: String(page),
+    per_page: String(perPage),
+  });
+  return await apiRequest(`/api/sectors/${sectorId}/personnel?${query.toString()}`);
+}
+
+/**
+ * Busca personas por término (nombre, apellido o DNI).
+ * Si se pasa personnelTypeId (ej. tipo Residente), filtra por ese tipo.
+ */
+export async function searchPersonnel({
+  query = '',
+  personnelTypeId = null,
+  page = 1,
+  perPage = 25,
+} = {}) {
+  const params = new URLSearchParams({
+    estado: 'activo',
+    page: String(page),
+    per_page: String(perPage),
+  });
+  const trimmed = query.trim();
+  if (trimmed) {
+    if (/^\d+$/.test(trimmed)) {
+      params.set('dni', trimmed);
+    } else {
+      params.set('name', trimmed);
+    }
+  }
+  if (personnelTypeId) {
+    params.set('personnel_type_id', String(personnelTypeId));
+  }
+  return await apiRequest(`/api/personnel?${params.toString()}`);
+}
+
+/**
+ * Lista los tipos de personal para obtener el ID de 'Residente' y 'Personal Fijo'.
+ */
+export async function getPersonnelTypes() {
+  return await apiRequest('/api/personnel-types');
+}
+
+/**
+ * Obtiene el listado completo de tipos de personal disponibles (normalizado en array).
  * @return {Promise<Array<{id: number, name: string}>>}
  */
 export async function listPersonnelTypes() {
   try {
-    const response = await apiRequest('/api/personnel-types');
+    const response = await getPersonnelTypes();
     return Array.isArray(response) ? response : response?.data || [];
   } catch (error) {
     console.error('Error al listar tipos de personal:', error);
