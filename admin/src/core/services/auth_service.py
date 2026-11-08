@@ -38,7 +38,7 @@ class AuthService:
         - Exige que el usuario exista y esté activo (no bloqueado).
 
         Códigos de AuthError:
-        - invalid_google_token: token inválido, expirado, emisor/audiencia erróneos o sin email verificado (401)
+        - invalid_google_token: token inválido/expirado, iss/aud mal o email no verificado (401)
         - user_not_registered: el email de Google no corresponde a ningún usuario del hospital (403)
         - user_blocked: el usuario existe pero está bloqueado / inactivo (403)
         """

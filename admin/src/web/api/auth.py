@@ -38,8 +38,7 @@ _AUTH_MESSAGES = {
     "invalid_credentials": "Email o contraseña incorrectos.",
     "invalid_google_token": "El token de Google es inválido o expiró.",
     "user_not_registered": (
-        "No existe una cuenta registrada con ese email. "
-        "Solicitá el alta a un administrador."
+        "No existe una cuenta registrada con ese email. " "Solicitá el alta a un administrador."
     ),
     "user_blocked": "Tu usuario está bloqueado. Contactá a un administrador.",
 }
@@ -239,10 +238,7 @@ def login_google():
             safe_email(user.email),
         )
         if role_name == ROLE_ADMINISTRADOR:
-            message = (
-                "El rol Administrador ingresa por la aplicación privada, "
-                "no por el portal."
-            )
+            message = "El rol Administrador ingresa por la aplicación privada, " "no por el portal."
         else:
             message = "Tu rol no puede ingresar al portal."
         return (

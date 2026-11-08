@@ -28,9 +28,7 @@ def parse_csv(stream: Any) -> tuple[list[str], list[tuple[int, dict[str, str]]]]
         return [], []
 
     reader = csv.DictReader(io.StringIO(text))
-    headers = [
-        ((h or "").strip().lower()) for h in (reader.fieldnames or []) if h is not None
-    ]
+    headers = [((h or "").strip().lower()) for h in (reader.fieldnames or []) if h is not None]
     rows = [
         (
             row_number,

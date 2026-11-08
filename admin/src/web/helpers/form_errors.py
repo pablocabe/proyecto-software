@@ -131,7 +131,7 @@ def _frase_de_item(campo: str, tipo: str, ctx: dict | None = None) -> str:
         return "Revisá este campo."
     try:
         return plantilla.format(**ctx)
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         return plantilla
 
 
@@ -163,7 +163,4 @@ def items_en_espanol(items: list[dict]) -> dict[str, str]:
 def codigos_en_espanol(errors: dict[str, str], *, ctx: dict | None = None) -> dict[str, str]:
     """Traduce campo -> código (capa 2 del servicio) a frases en español."""
     ctx = ctx or {}
-    return {
-        campo: _frase_de_item(campo, codigo, ctx)
-        for campo, codigo in errors.items()
-    }
+    return {campo: _frase_de_item(campo, codigo, ctx) for campo, codigo in errors.items()}

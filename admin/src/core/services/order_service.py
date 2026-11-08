@@ -231,9 +231,7 @@ class OrderService:
         if statuses:
             allowed = {value.lower() for value in statuses}
             orders = [
-                order
-                for order in orders
-                if OrderService.get_order_status(order).lower() in allowed
+                order for order in orders if OrderService.get_order_status(order).lower() in allowed
             ]
             total = len(orders)
             if page is not None and per_page is not None:
