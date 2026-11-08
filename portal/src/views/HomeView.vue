@@ -26,13 +26,14 @@ const googleBtnRef = ref(null);
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 const isDarkMode = ref(false);
+let isGoogleInitialized = false; 
 
 const toggleDarkMode = () => {
   isDarkMode.value = !isDarkMode.value;
   const theme = isDarkMode.value ? 'dark' : 'light';
   document.documentElement.setAttribute('data-bs-theme', theme);
   localStorage.setItem('theme', theme);
-  initGoogleSignIn();
+  initGoogleSignIn(); 
 };
 
 function redirectByRole() {
@@ -96,11 +97,17 @@ function initGoogleSignIn() {
     if (!window.google?.accounts?.id || !googleBtnRef.value) {
       return;
     }
+    
+    // Inicializar SOLO la primera vez
+    if (!isGoogleInitialized) {
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: handleGoogleCallback,
+      });
+      isGoogleInitialized = true;
+    }
+
     googleBtnRef.value.replaceChildren();
-    window.google.accounts.id.initialize({
-      client_id: googleClientId,
-      callback: handleGoogleCallback,
-    });
     window.google.accounts.id.renderButton(googleBtnRef.value, {
       theme: isDarkMode.value ? 'filled_black' : 'outline',
       size: 'large',
