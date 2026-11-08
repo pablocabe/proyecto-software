@@ -48,8 +48,8 @@ const visibleItems = computed(() => {
           <li class="nav-item mb-1" v-for="item in visibleItems" :key="item.name">
             <RouterLink
               :to="{ name: item.name }"
-              class="nav-link text-body"
-              active-class="active text-white"
+              class="nav-link"
+              active-class="active"
               :aria-current="route.name === item.name ? 'page' : undefined"
             >
               {{ item.label }}
