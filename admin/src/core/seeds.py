@@ -383,14 +383,14 @@ def seed_personnel_role_permissions(
     roles: dict[str, Role],
     permissions: list[Permission],
 ) -> None:
-    """Asigna personnel_* a quien gestiona personal en la app privada.
+    """Asigna personnel_* a Jefe y Alimentación.
 
-    Administrador, Jefe y Alimentación. Comedor solo recibe personnel_show:
-    consulta por la API y no abre el módulo privado, que mira personnel_index.
+    El Administrador ya los recibe en seed_admin_permissions.
+    Comedor solo recibe personnel_show: consulta por la API y no abre el
+    módulo privado, que mira personnel_index.
     """
     _log("Permisos de personal por rol...")
     role_names = (
-        ROLE_ADMINISTRADOR,
         ROLE_JEFE_DE_SERVICIO,
         ROLE_SERVICIO_ALIMENTACION,
     )
@@ -437,14 +437,7 @@ def seed_order_role_permissions(
     alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
 
     for permission in permissions:
-        if permission.name in (
-            "order_index",
-            "order_show",
-            "order_new",
-            "order_update",
-            "order_destroy",
-        ):
-            _ensure_role_permission(jefe_role, permission)
+        _ensure_role_permission(jefe_role, permission)
         if permission.name in ("order_index", "order_show", "order_update"):
             _drop_role_permission(alimentacion_role, permission)
 
@@ -953,8 +946,13 @@ def seed_test_data(roles: dict[str, Role]) -> None:
 def run(
     admin_email: str | None = None,
     admin_password: str | None = None,
+    admin_dni: str | None = None,
 ) -> None:
-    """Punto de entrada del seed. Extender acá futuros catálogos."""
+    """Punto de entrada del seed. Extender acá futuros catálogos.
+
+    admin_email / admin_password / admin_dni: si no se pasan, seed_system_admin
+    cae a ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_DNI (o defaults locales).
+    """
     _log("Cargando seeds...")
     roles = seed_roles()
     user_permissions = seed_user_permissions()
@@ -1002,6 +1000,7 @@ def run(
         roles,
         email=admin_email,
         password=admin_password,
+        dni=admin_dni,
     )
     seed_test_data(roles)
     db.session.commit()
