@@ -112,7 +112,7 @@ function initGoogleSignIn() {
 
     googleBtnRef.value.replaceChildren();
     window.google.accounts.id.renderButton(googleBtnRef.value, {
-      theme: 'outline',
+      theme: isDarkMode.value ? 'filled_black' : 'outline',
       size: 'large',
       text: 'signin_with',
       shape: 'rectangular',
