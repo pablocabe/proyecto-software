@@ -25,31 +25,29 @@ const googleBtnRef = ref(null);
 
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
-const isDarkMode = ref(false);
 
-const toggleDarkMode = () => {
-  isDarkMode.value = !isDarkMode.value;
-  const theme = isDarkMode.value ? 'dark' : 'light';
-  document.documentElement.setAttribute('data-bs-theme', theme);
-  localStorage.setItem('theme', theme);
-  initGoogleSignIn();
-};
 
 function redirectByRole() {
   const redirectPath = route.query.redirect;
+  let isAllowed = false;
+
   if (redirectPath) {
-    router.replace({ path: redirectPath });
-    return;
+    const targetRoute = router.resolve(redirectPath);
+    if (targetRoute?.meta?.roles?.includes(session.user.role)) {
+      isAllowed = true;
+    }
   }
-  const role = session.user?.role;
-  if (role === 'Jefe de Servicio') {
-    router.replace({ name: 'jefe-pedidos' });
-  } else if (role === 'Servicio de Alimentación' || role === 'Servicio de Alimentacion') {
-    router.replace({ name: 'alimentacion-autorizaciones' });
-  } else if (role === 'Sector Comedor') {
-    router.replace({ name: 'comedor-kiosco' });
+
+  if (isAllowed) {
+    router.replace({ path: redirectPath });
   } else {
-    console.error('No se encontró redirección para el rol:', role);
+    if (session.user.role === 'Jefe de Servicio') {
+      router.replace({ name: 'jefe-pedidos' });
+    } else if (session.user.role === 'Servicio de Alimentación' || session.user.role === 'Servicio de Alimentacion') {
+      router.replace({ name: 'alimentacion-autorizaciones' });
+    } else if (session.user.role === 'Sector Comedor') {
+      router.replace({ name: 'comedor-kiosco' });
+    }
   }
 }
 
@@ -80,7 +78,6 @@ async function submit() {
     password.value = '';
     redirectByRole();
   } catch (error) {
-    console.error('Error capturado en login:', error);
     notice.value = error instanceof ApiError ? error.message : 'No se pudo iniciar sesión.';
   } finally {
     pending.value = false;
@@ -102,7 +99,7 @@ function initGoogleSignIn() {
       callback: handleGoogleCallback,
     });
     window.google.accounts.id.renderButton(googleBtnRef.value, {
-      theme: isDarkMode.value ? 'filled_black' : 'outline',
+      theme: 'outline',
       size: 'large',
       text: 'signin_with',
       shape: 'rectangular',
@@ -150,7 +147,6 @@ async function handleGoogleCallback(response) {
     await session.loginWithGoogle(response.credential);
     redirectByRole();
   } catch (error) {
-    console.error('Error capturado en Google login:', error);
     notice.value =
       error instanceof ApiError ? error.message : 'No se pudo iniciar sesión con Google.';
   } finally {
@@ -159,26 +155,13 @@ async function handleGoogleCallback(response) {
 }
 
 onMounted(() => {
-  const savedTheme = localStorage.getItem('theme') || 'light';
-  isDarkMode.value = savedTheme === 'dark';
-  document.documentElement.setAttribute('data-bs-theme', savedTheme);
   initGoogleSignIn();
 });
 </script>
 
 <template>
   <main class="min-vh-100 d-flex align-items-center justify-content-center p-3 position-relative">
-    <div class="position-absolute top-0 end-0 p-3">
-      <button
-        class="btn btn-secondary rounded-circle shadow d-flex align-items-center justify-content-center"
-        type="button"
-        title="Alternar tema"
-        style="width: 44px; height: 44px"
-        @click="toggleDarkMode"
-      >
-        <span class="fs-5">{{ isDarkMode ? '☀️' : '🌙' }}</span>
-      </button>
-    </div>
+
 
     <div class="card shadow-sm border w-100" style="max-width: 440px">
       <div class="card-body p-4 p-sm-5">

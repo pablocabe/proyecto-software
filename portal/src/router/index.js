@@ -80,10 +80,10 @@ const routes = [
   },
 
   {
-    path: '/403',
-    name: 'forbidden',
-    component: () => import('../views/ForbiddenView.vue'),
-  },
+  path: '/acceso-denegado',
+  name: 'forbidden',
+  component: () => import('../views/ForbiddenView.vue')
+  }
 ];
 
 const router = createRouter({
@@ -127,9 +127,6 @@ router.beforeEach(async (to) => {
 
   // Si hay sesión pero el rol no está en meta.roles, deniega acceso
   if (!isPublic && isAuthenticated && to.meta.roles && !to.meta.roles.includes(session.user.role)) {
-    console.error(
-      `Bloqueado. La ruta pide: ${to.meta.roles}. El usuario tiene: "${session.user.role}"`,
-    );
     return { name: 'forbidden' };
   }
 });
