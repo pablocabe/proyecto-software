@@ -9,6 +9,7 @@ import { useRoute, useRouter } from 'vue-router';
 
 import { ApiError } from '../services/api.js';
 import { useSessionStore } from '../stores/session.js';
+import { useTheme } from '../composables/useTheme.js';
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -25,15 +26,12 @@ const googleBtnRef = ref(null);
 
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
-const isDarkMode = ref(false);
+const { isDarkMode, toggleTheme } = useTheme();
 
-const toggleDarkMode = () => {
-  isDarkMode.value = !isDarkMode.value;
-  const theme = isDarkMode.value ? 'dark' : 'light';
-  document.documentElement.setAttribute('data-bs-theme', theme);
-  localStorage.setItem('theme', theme);
+function toggleDarkMode() {
+  toggleTheme();
   initGoogleSignIn();
-};
+}
 
 function redirectByRole() {
   const redirectPath = route.query.redirect;
@@ -159,9 +157,6 @@ async function handleGoogleCallback(response) {
 }
 
 onMounted(() => {
-  const savedTheme = localStorage.getItem('theme') || 'light';
-  isDarkMode.value = savedTheme === 'dark';
-  document.documentElement.setAttribute('data-bs-theme', savedTheme);
   initGoogleSignIn();
 });
 </script>

@@ -1,25 +1,13 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSessionStore } from '../stores/session';
+import { useTheme } from '../composables/useTheme.js';
 
 const router = useRouter();
 const session = useSessionStore();
 const isMenuOpen = ref(false);
-const isDarkMode = ref(false);
-
-const toggleDarkMode = () => {
-  isDarkMode.value = !isDarkMode.value;
-  const theme = isDarkMode.value ? 'dark' : 'light';
-  document.documentElement.setAttribute('data-bs-theme', theme);
-  localStorage.setItem('theme', theme);
-};
-
-onMounted(() => {
-  const savedTheme = localStorage.getItem('theme') || 'light';
-  isDarkMode.value = savedTheme === 'dark';
-  document.documentElement.setAttribute('data-bs-theme', savedTheme);
-});
+const { isDarkMode, toggleTheme } = useTheme();
 
 const handleLogout = () => {
   session.logout();
@@ -42,7 +30,7 @@ const toggleMenu = () => {
         <button
           class="btn btn-secondary rounded-circle shadow d-flex align-items-center justify-content-center"
           type="button"
-          @click="toggleDarkMode"
+          @click="toggleTheme"
           title="Alternar tema oscuro/claro"
           style="width: 56px; height: 56px"
         >
