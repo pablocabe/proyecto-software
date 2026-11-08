@@ -23,4 +23,5 @@ class MealType(BaseModel):
         return self.type
 
     def __repr__(self) -> str:
+        """Representación corta para depuración."""
         return f"<MealType ID: {self.id}, Type: {self.type}>"

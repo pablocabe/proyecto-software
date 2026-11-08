@@ -131,6 +131,7 @@ class QuotaService:
         quota_id: int | None = None,
         current_quota: Quota | None = None,
     ) -> dict[str, str]:
+        """Valida sector, tipo de comida y unicidad del cupo; mapa campo→código."""
         errors: dict[str, str] = {}
 
         # Validar que el sector exista

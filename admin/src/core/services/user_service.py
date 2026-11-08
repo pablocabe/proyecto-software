@@ -254,6 +254,7 @@ class UserService:
 
     @staticmethod
     def _jefe_role_id() -> int | None:
+        """Id del rol Jefe de Servicio, o None si el catálogo no lo tiene."""
         roles = RoleService.list_all()
         jefe = next((r for r in roles if r.name == ROLE_JEFE_DE_SERVICIO), None)
         return jefe.id if jefe else None

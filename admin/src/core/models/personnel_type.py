@@ -18,4 +18,5 @@ class PersonnelType(BaseModel):
     personnel: Mapped[list["Personnel"]] = relationship(back_populates="personnel_type")
 
     def __repr__(self) -> str:
+        """Representación corta para depuración."""
         return f"<PersonnelType ID: {self.id}, Name: {self.name}>"

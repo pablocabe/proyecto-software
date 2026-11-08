@@ -55,6 +55,7 @@ _PORTAL_ROLES = frozenset(
 
 
 def _validation_error_payload(error: ValidationError) -> dict:
+    """Arma el sobre JSON de validation_error a partir de Pydantic."""
     fields: dict[str, list[str]] = {}
     for item in error.errors(include_context=False, include_input=False):
         campo = str(item["loc"][0]) if item["loc"] else "body"

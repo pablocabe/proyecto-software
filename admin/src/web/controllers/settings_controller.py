@@ -33,6 +33,7 @@ settings_bp = Blueprint("settings", __name__, url_prefix="/settings")
 
 
 def _settings_to_form(settings) -> dict:
+    """Convierte SystemSetting a valores de formulario (strings)."""
     form = {
         "items_per_page": str(settings.items_per_page),
         "is_maintenance": "1" if settings.is_maintenance else "0",
@@ -44,6 +45,7 @@ def _settings_to_form(settings) -> dict:
 
 
 def _form_context(form=None, errores=None):
+    """Contexto base de template: form y errores."""
     return {
         "form": form or {},
         "errores": errores or {},

@@ -27,6 +27,7 @@ deliveries_api_bp = Blueprint("api_deliveries", __name__, url_prefix="/api/deliv
 
 
 def _api_error(code: str, message: str, status: int, fields: dict | None = None):
+    """Respuesta de error JSON uniforme de la API de entregas."""
     payload = {"error": {"code": code, "message": message}}
     if fields:
         payload["error"]["fields"] = fields
@@ -34,6 +35,7 @@ def _api_error(code: str, message: str, status: int, fields: dict | None = None)
 
 
 def _parse_int(value: str | None) -> int | None:
+    """Parsea un entero de query; vacío → None; inválido → ValueError."""
     if not value or not value.strip():
         return None
     return int(value.strip())

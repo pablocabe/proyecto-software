@@ -62,6 +62,7 @@ class SystemSetting(BaseModel):
     )
 
     def __repr__(self) -> str:
+        """Representación corta para depuración."""
         return (
             f"<SystemSetting items_per_page: {self.items_per_page}, "
             f"maintenance: {self.is_maintenance}>"

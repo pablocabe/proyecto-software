@@ -156,6 +156,7 @@ class SectorService:
         *,
         sector_id: int | None = None,
     ) -> dict[str, str]:
+        """Valida nombre único y jefes (sin jefes si el sector queda inactivo)."""
         errors: dict[str, str] = {}
 
         existing = SectorRepository.get_by_name(data.name)
@@ -175,6 +176,7 @@ class SectorService:
 
     @staticmethod
     def _validate_chiefs(chief_ids: list[int], *, sector_id: int | None = None) -> dict[str, str]:
+        """Verifica que cada chief_id sea un Jefe activo y libre/del sector."""
         from core.services.user_service import UserService  # <-- Importación local
 
         errors: dict[str, str] = {}
@@ -202,6 +204,7 @@ class SectorService:
 
     @staticmethod
     def _sync_chiefs(sector: Sector, new_chief_ids: list[int]) -> None:
+        """Sincroniza la lista de jefes del sector (libera y asigna)."""
         from core.exceptions.user import UserValidationError
         from core.services.user_service import UserService
 
@@ -240,6 +243,7 @@ class SectorService:
 
     @staticmethod
     def _has_any_users(sector_id: int) -> bool:
+        """True si el sector tiene al menos un jefe asociado (activo o no)."""
         sector = SectorRepository.get_by_id(sector_id)
         if not sector:
             return False

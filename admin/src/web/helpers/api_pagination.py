@@ -37,12 +37,14 @@ def parse_page_args() -> tuple[int, int]:
 
 
 def total_pages(total: int, per_page: int) -> int:
+    """Cantidad de páginas; mínimo 1 aunque total sea 0."""
     if not per_page:
         return 1
     return max(1, (total + per_page - 1) // per_page) if total else 1
 
 
 def pagination_dict(total: int, page: int, per_page: int) -> dict:
+    """Dict page/per_page/total/total_pages del envelope de listados."""
     return {
         "page": page,
         "per_page": per_page,

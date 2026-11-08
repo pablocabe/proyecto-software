@@ -35,6 +35,7 @@ class RequestDetail(BaseModel):
     )
 
     def __repr__(self) -> str:
+        """Representación corta para depuración."""
         return (
             f"<RequestDetail ID: {self.id}, Personnel: {self.personnel_id}, Condition: "
             f"{self.condition}>"

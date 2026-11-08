@@ -25,6 +25,7 @@ class Delivery(BaseModel):
     user: Mapped["User"] = relationship()  # El empleado del comedor
 
     def __repr__(self) -> str:
+        """Representación corta para depuración."""
         return (
             f"<Delivery ID: {self.id}, Pickup By: {self.pickup_person}, Auth: "
             f"{self.authorization_id}>"

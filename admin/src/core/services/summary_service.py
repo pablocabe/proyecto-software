@@ -63,6 +63,7 @@ class SummaryService:
 
     @staticmethod
     def _bump(bucket: dict[str, int], req: RequestDetail) -> None:
+        """Incrementa el contador regular/resident/exception según la vianda."""
         kind = SummaryService._kind(req)
         if kind == "regular":
             bucket["regular"] += 1
@@ -100,6 +101,7 @@ class SummaryService:
 
     @staticmethod
     def _is_authorized(req: RequestDetail) -> bool:
+        """True si la vianda tiene autorización en estado Autorizada."""
         return (
             req.authorization is not None
             and req.authorization.status == AUTHORIZATION_STATUS_AUTORIZADA
@@ -134,6 +136,7 @@ class SummaryService:
         condition: str | None,
         status: str | None = None,
     ) -> list[RequestDetail]:
+        """Consulta viandas y aplica filtros de condición y estado en memoria."""
         rows = SummaryService._query_requests(
             sector_id=sector_id,
             start_date=start_date,

@@ -14,6 +14,7 @@ sectors_api_bp = Blueprint("api_sectors", __name__, url_prefix="/api/sectors")
 
 
 def _sector_dict(sector) -> dict:
+    """Serializa un sector al dict del contrato API."""
     return {
         "id": sector.id,
         "name": sector.name,

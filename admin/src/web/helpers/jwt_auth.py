@@ -18,20 +18,24 @@ class ApiAuthError(Exception):
     def __init__(
         self, code: str = "unauthorized", message: str = "Token inválido o ausente."
     ) -> None:
+        """Guarda code y message para armar la respuesta 401."""
         self.code = code
         self.message = message
         super().__init__(message)
 
 
 def _jwt_secret() -> str:
+    """Secreto JWT de la app (JWT_SECRET_KEY)."""
     return current_app.config["JWT_SECRET_KEY"]
 
 
 def _jwt_algorithm() -> str:
+    """Algoritmo JWT configurado (default HS256)."""
     return current_app.config.get("JWT_ALGORITHM", "HS256")
 
 
 def _token_ttl():
+    """TTL del access token (JWT_ACCESS_TOKEN_EXPIRES)."""
     return current_app.config["JWT_ACCESS_TOKEN_EXPIRES"]
 
 
@@ -134,6 +138,7 @@ def api_auth_required(view: Callable):
 
     @wraps(view)
     def wrapped(*args, **kwargs):
+        """Resuelve Bearer a g.api_user o responde 401 JSON."""
         try:
             g.api_user = get_current_api_user()
         except ApiAuthError as error:
@@ -172,9 +177,12 @@ def api_permission_required(permission: str):
     """
 
     def decorator(view: Callable):
+        """Envuelve la vista con api_auth_required + chequeo del permiso."""
+
         @wraps(view)
         @api_auth_required
         def wrapped(*args, **kwargs):
+            """Responde 403 JSON si el permiso no está en el catálogo del usuario."""
             names = AuthService.permission_names_for(g.api_user)
             if permission not in names:
                 return (

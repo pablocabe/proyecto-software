@@ -222,6 +222,7 @@ def _log(msg: str) -> None:
 
 
 def _get_or_create_role(name: str) -> Role:
+    """Obtiene un rol por nombre o lo crea si no existe (idempotente)."""
     role = db.session.scalar(select(Role).filter_by(name=name))
     if role is None:
         role = Role(name=name)
@@ -232,6 +233,7 @@ def _get_or_create_role(name: str) -> Role:
 
 
 def _get_or_create_permission(name: str) -> Permission:
+    """Obtiene un permiso por nombre o lo crea si no existe (idempotente)."""
     permission = db.session.scalar(select(Permission).filter_by(name=name))
     if permission is None:
         permission = Permission(name=name)
@@ -242,6 +244,7 @@ def _get_or_create_permission(name: str) -> Permission:
 
 
 def _get_or_create_sector(name: str, description: str) -> Sector:
+    """Obtiene un sector por nombre o lo crea activo con descripción."""
     sector = db.session.scalar(select(Sector).filter_by(name=name))
     if sector is None:
         sector = Sector(name=name, description=description, is_active=True)
@@ -252,6 +255,7 @@ def _get_or_create_sector(name: str, description: str) -> Sector:
 
 
 def _get_or_create_personnel_type(name: str) -> PersonnelType:
+    """Obtiene un tipo de personal por nombre o lo crea si no existe."""
     row = db.session.scalar(select(PersonnelType).filter_by(name=name))
     if row is None:
         row = PersonnelType(name=name)
@@ -262,6 +266,7 @@ def _get_or_create_personnel_type(name: str) -> PersonnelType:
 
 
 def _get_or_create_menu_type(name: str) -> MenuType:
+    """Obtiene un tipo de menú por nombre o lo crea si no existe."""
     row = db.session.scalar(select(MenuType).filter_by(name=name))
     if row is None:
         row = MenuType(name=name)
@@ -272,6 +277,7 @@ def _get_or_create_menu_type(name: str) -> MenuType:
 
 
 def _ensure_role_permission(role: Role, permission: Permission) -> None:
+    """Asocia un permiso al rol si el vínculo aún no existe."""
     link = db.session.scalar(
         select(RolePermission).filter_by(
             role_id=role.id,

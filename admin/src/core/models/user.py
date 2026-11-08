@@ -43,4 +43,5 @@ class User(BaseModel):
     # __repr__ es el método que usa Python para mostrar el objeto cuando
     # se imprime en la consola, en el shell de Flask o en un log.
     def __repr__(self) -> str:
+        """Representación corta para depuración."""
         return f"<User DNI: {self.dni}, Email: {self.email}>"

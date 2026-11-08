@@ -101,6 +101,7 @@ def register_request_logging(app: Flask) -> None:
 
     @app.after_request
     def log_client_and_server_errors(response):
+        """Loguea respuestas 4xx/5xx sin inspeccionar el cuerpo."""
         status = response.status_code
         if status < 400 or request.path.startswith("/static/"):
             return response

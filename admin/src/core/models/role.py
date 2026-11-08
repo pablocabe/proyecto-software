@@ -22,4 +22,5 @@ class Role(BaseModel):
     role_permissions: Mapped[list["RolePermission"]] = relationship(back_populates="role")
 
     def __repr__(self) -> str:
+        """Representación corta para depuración."""
         return f"<Role ID: {self.id}, Name: {self.name}>"

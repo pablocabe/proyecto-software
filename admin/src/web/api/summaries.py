@@ -18,10 +18,12 @@ _VALID_AGRUPAMIENTOS = frozenset({"dia", "semana", "mes", "sector", "comida", "m
 
 
 def _api_error(code: str, message: str, status: int):
+    """Respuesta de error JSON uniforme de la API de resúmenes."""
     return jsonify({"error": {"code": code, "message": message}}), status
 
 
 def _parse_int(value: str | None) -> int | None:
+    """Parsea un entero de query; vacío → None; inválido → ValueError."""
     if not value or not value.strip():
         return None
     return int(value.strip())
@@ -109,6 +111,7 @@ def _csv_access_error(start_date, end_date):
 
 
 def _respond(summary: dict, filename: str, formato: str | None):
+    """Devuelve el resumen en JSON o lo descarga como CSV."""
     if formato != "csv":
         return jsonify(summary), 200
     fieldnames, rows = SummaryService.csv_table(summary)

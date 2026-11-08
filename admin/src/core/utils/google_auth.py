@@ -21,20 +21,24 @@ class _UrllibResponse(GoogleAuthResponse):
     """Adaptador de respuesta HTTP para google-auth."""
 
     def __init__(self, status: int, headers: Mapping[str, str], data: bytes) -> None:
+        """Guarda status, headers y cuerpo de la respuesta HTTP."""
         self._status = status
         self._headers = headers
         self._data = data
 
     @property
     def status(self) -> int:
+        """Código de estado HTTP."""
         return self._status
 
     @property
     def headers(self) -> Mapping[str, str]:
+        """Cabeceras de la respuesta."""
         return self._headers
 
     @property
     def data(self) -> bytes:
+        """Cuerpo crudo de la respuesta."""
         return self._data
 
 
@@ -50,6 +54,7 @@ class _UrllibRequest(GoogleAuthRequest):
         timeout: float | None = None,
         **kwargs: object,
     ) -> GoogleAuthResponse:
+        """Ejecuta el request HTTP y lo adapta a GoogleAuthResponse."""
         req = urllib.request.Request(
             url,
             data=body,

@@ -101,6 +101,7 @@ class UserRepository:
         role_id: int | None,
         sector_id: int | None,
     ) -> Select[tuple[User]]:
+        """Aplica filtros opcionales de listado al Select de usuarios."""
         if email:
             stmt = stmt.where(User.email.ilike(f"%{email.strip()}%"))
         if name:
@@ -128,6 +129,7 @@ class UserRepository:
         sort_by: str,
         sort_dir: str,
     ) -> Select[tuple[User]]:
+        """Ordena el Select por el campo permitido o created_at."""
         direction = asc if sort_dir == "asc" else desc
         field = sort_by if sort_by in _SORT_FIELDS else "created_at"
 

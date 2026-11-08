@@ -166,6 +166,7 @@ class OrderService:
 
     @staticmethod
     def _validate_references(service_chief_id: int, sector_id: int) -> dict[str, str]:
+        """Valida sector (existe/activo) y jefe (activo, rol Jefe, del sector); mapa de errores."""
         errors: dict[str, str] = {}
 
         # 1. Validar Sector

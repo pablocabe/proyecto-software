@@ -32,6 +32,7 @@ _SORT_FIELDS = frozenset({"name", "dni", "created_at"})
 
 
 def _error(code: str, message: str, status: int = 400, fields: dict | None = None):
+    """Respuesta de error JSON uniforme de la API de personal."""
     payload = {"error": {"code": code, "message": message}}
     if fields is not None:
         payload["error"]["fields"] = fields
@@ -39,6 +40,7 @@ def _error(code: str, message: str, status: int = 400, fields: dict | None = Non
 
 
 def _validation_error(error: ValidationError):
+    """Traduce ValidationError de Pydantic a 422 con fields."""
     fields = {}
     for item in error.errors(include_context=False, include_input=False):
         campo = str(item["loc"][0]) if item["loc"] else "body"
@@ -47,6 +49,7 @@ def _validation_error(error: ValidationError):
 
 
 def _business_error(error: PersonnelValidationError):
+    """Traduce error de negocio de personal a 409/422."""
     if error.errors.get("dni") == "dni_taken":
         return _error(
             "dni_taken",
@@ -63,6 +66,7 @@ def _business_error(error: PersonnelValidationError):
 
 
 def _person_dict(person: Personnel) -> dict:
+    """Serializa una persona al dict del contrato API."""
     ptype = person.personnel_type
     menu = person.menu_type
     return {

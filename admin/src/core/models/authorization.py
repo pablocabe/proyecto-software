@@ -31,6 +31,7 @@ class Authorization(BaseModel):
     )
 
     def __repr__(self) -> str:
+        """Representación corta para depuración."""
         return (
             f"<Authorization ID: {self.id}, Status: {self.status}, RequestDetail: "
             f"{self.request_detail_id}>"

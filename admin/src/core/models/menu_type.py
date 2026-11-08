@@ -18,4 +18,5 @@ class MenuType(BaseModel):
     personnel: Mapped[list["Personnel"]] = relationship(back_populates="menu_type")
 
     def __repr__(self) -> str:
+        """Representación corta para depuración."""
         return f"<MenuType ID: {self.id}, Name: {self.name}>"

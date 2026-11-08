@@ -58,6 +58,7 @@ class PersonnelService:
 
     @staticmethod
     def _role_name(user: User) -> str | None:
+        """Nombre del rol del usuario, o None si no hay rol."""
         role = RoleService.get(user.role_id)
         return role.name if role else None
 
@@ -158,6 +159,7 @@ class PersonnelService:
 
     @staticmethod
     def _validate_actor_mutation(actor: User, dto: PersonnelFormDTO) -> PersonnelFormDTO:
+        """Ajusta el DTO al alcance del actor (jefe solo Personal Fijo de su sector)."""
         role = PersonnelService._role_name(actor)
         if role == ROLE_JEFE_DE_SERVICIO:
             if not actor.sector_id:
@@ -480,6 +482,7 @@ class PersonnelService:
     def _validate_references(
         data: PersonnelFormDTO, *, person_id: int | None = None
     ) -> dict[str, str]:
+        """Valida DNI único y referencias (tipo, sector, menú); mapa campo→código."""
         errors = {}
         existing = PersonnelRepository.get_by_dni(data.dni)
         if existing is not None and existing.id != person_id:
@@ -507,5 +510,6 @@ class PersonnelService:
 
     @staticmethod
     def _resolve_sector(personnel_type_id: int, sector_id: int | None) -> int | None:
+        """Los residentes no tienen sector; el resto conserva sector_id."""
         pt = PersonnelTypeService.get(personnel_type_id)
         return None if (pt and pt.name == PERSONNEL_TYPE_RESIDENTE) else sector_id

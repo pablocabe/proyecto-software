@@ -155,6 +155,7 @@ class PersonnelRepository:
         is_active: bool | None,
         sector_or_resident_type: tuple[int, int] | None = None,
     ) -> Select[tuple[Personnel]]:
+        """Aplica filtros opcionales de listado al Select de personal."""
         if dni:
             stmt = stmt.where(Personnel.dni.ilike(f"%{dni.strip()}%"))
         if name:
@@ -188,6 +189,7 @@ class PersonnelRepository:
         sort_by: str,
         sort_dir: str,
     ) -> Select[tuple[Personnel]]:
+        """Ordena el Select por el campo permitido o created_at."""
         direction = asc if sort_dir == "asc" else desc
         field = sort_by if sort_by in _SORT_FIELDS else "created_at"
 

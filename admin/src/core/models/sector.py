@@ -29,4 +29,5 @@ class Sector(BaseModel):
     quotas_of_sector: Mapped[list["Quota"]] = relationship(back_populates="sector")
 
     def __repr__(self) -> str:
+        """Representación corta para depuración."""
         return f"<Sector ID: {self.id}, Name: {self.name}>"

@@ -26,6 +26,7 @@ request_api_bp = Blueprint("request_api", __name__, url_prefix="/api/requests")
 
 
 def _api_error(code: str, message: str, status: int, fields: dict | None = None):
+    """Respuesta de error JSON uniforme de la API de pedidos."""
     payload = {"error": {"code": code, "message": message}}
     if fields:
         payload["error"]["fields"] = fields
