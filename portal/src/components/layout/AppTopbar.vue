@@ -19,7 +19,7 @@ const handleLogout = async () => {
 </script>
 
 <template>
-  <header class="navbar bg-body-tertiary px-3 border-bottom">
+  <header class="navbar app-topbar px-3 border-bottom">
     <div class="d-flex align-items-center">
       <button
         class="btn btn-outline-secondary d-md-none me-2 p-2"

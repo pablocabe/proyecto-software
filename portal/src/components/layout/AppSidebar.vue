@@ -27,7 +27,7 @@ const visibleItems = computed(() => {
 
 <template>
   <div
-    class="offcanvas-md offcanvas-start border-end bg-body-tertiary"
+    class="offcanvas-md offcanvas-start border-end app-sidenav"
     tabindex="-1"
     id="sidebarMenu"
     style="width: 250px; min-height: 100vh"

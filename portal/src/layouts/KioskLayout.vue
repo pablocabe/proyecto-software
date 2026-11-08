@@ -20,7 +20,7 @@ const toggleMenu = () => {
 </script>
 
 <template>
-  <div class="min-vh-100 d-flex flex-column bg-body text-body position-relative">
+  <div class="min-vh-100 d-flex flex-column app-shell position-relative">
     <main class="flex-grow-1 d-flex flex-column p-4">
       <RouterView />
     </main>
