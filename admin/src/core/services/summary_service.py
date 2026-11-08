@@ -6,8 +6,14 @@ Los almuerzos del sector Residentes se cuentan aparte de Regular y Excepción.
 from datetime import date, timedelta
 from typing import Any
 
-from core.constants.authorizations import AUTHORIZATION_STATUS_AUTORIZADA
+from core.constants.authorizations import (
+    AUTHORIZATION_STATUS_AUTORIZADA,
+    ORDER_STATUS_CONFIRMADO,
+    ORDER_STATUS_EN_REVISION,
+    ORDER_STATUSES,
+)
 from core.models.request_detail import RequestDetail
+from core.services.order_service import OrderService
 from core.services.request_detail_service import RequestDetailService
 
 
@@ -100,6 +106,24 @@ class SummaryService:
         )
 
     @staticmethod
+    def _matches_status(req: RequestDetail, status: str | None) -> bool:
+        """Filtra por el estado consolidado del pedido si se suministra."""
+        if not status or not str(status).strip():
+            return True
+        st_clean = str(status).strip().lower()
+        if st_clean in ("todos", "todas", "all"):
+            return True
+        if req.order is None:
+            return False
+        order_status = OrderService.get_order_status(req.order)
+        if st_clean == "pendiente":
+            return order_status in (ORDER_STATUS_CONFIRMADO, ORDER_STATUS_EN_REVISION)
+        matched = next((s for s in ORDER_STATUSES if s.lower() == st_clean), None)
+        if matched is None:
+            return True
+        return order_status == matched
+
+    @staticmethod
     def _select(
         *,
         sector_id: int | None,
@@ -108,6 +132,7 @@ class SummaryService:
         meal_type_id: int | None,
         menu_type_id: int | None,
         condition: str | None,
+        status: str | None = None,
     ) -> list[RequestDetail]:
         rows = SummaryService._query_requests(
             sector_id=sector_id,
@@ -116,7 +141,12 @@ class SummaryService:
             meal_type_id=meal_type_id,
             menu_type_id=menu_type_id,
         )
-        return [row for row in rows if SummaryService._matches_condition(row, condition)]
+        return [
+            row
+            for row in rows
+            if SummaryService._matches_condition(row, condition)
+            and SummaryService._matches_status(row, status)
+        ]
 
     @staticmethod
     def get_requests_summary(
@@ -128,6 +158,7 @@ class SummaryService:
         menu_type_id: int | None = None,
         agrupamiento: str | None = None,
         condition: str | None = None,
+        status: str | None = None,
     ) -> dict[str, Any]:
         """GET /api/summaries/requests — totales de viandas pedidas."""
         requests = SummaryService._select(
@@ -137,6 +168,7 @@ class SummaryService:
             meal_type_id=meal_type_id,
             menu_type_id=menu_type_id,
             condition=condition,
+            status=status,
         )
         totals = {"regular": 0, "exception": 0, "resident_lunches": 0}
 
@@ -186,6 +218,7 @@ class SummaryService:
         menu_type_id: int | None = None,
         agrupamiento: str | None = None,
         condition: str | None = None,
+        status: str | None = None,
     ) -> dict[str, Any]:
         """GET /api/summaries/authorizations — pedidos vs. autorizados con diferencia."""
         requests = SummaryService._select(
@@ -195,6 +228,7 @@ class SummaryService:
             meal_type_id=meal_type_id,
             menu_type_id=menu_type_id,
             condition=condition,
+            status=status,
         )
         totals = {"regular": 0, "exception": 0, "resident_lunches": 0}
         total_requested = len(requests)
@@ -288,6 +322,7 @@ class SummaryService:
         menu_type_id: int | None = None,
         agrupamiento: str | None = None,
         condition: str | None = None,
+        status: str | None = None,
     ) -> dict[str, Any]:
         """GET /api/summaries/deliveries — autorizados vs. entregados con diferencia.
 
@@ -301,6 +336,7 @@ class SummaryService:
             meal_type_id=meal_type_id,
             menu_type_id=menu_type_id,
             condition=condition,
+            status=status,
         )
         authorized_requests = [row for row in requests if SummaryService._is_authorized(row)]
         totals = {"regular": 0, "exception": 0, "resident_lunches": 0}

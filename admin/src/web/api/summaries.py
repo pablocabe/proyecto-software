@@ -131,6 +131,9 @@ def _summary_query():
     formato, error = _parse_formato()
     if error is not None:
         return None, None, error
+    status = request.args.get("status") or request.args.get("estado")
+    if status is not None and not str(status).strip():
+        status = None
     try:
         start_date, end_date, meal_type_id, menu_type_id = _parse_common_filters()
     except ValueError:
@@ -155,6 +158,7 @@ def _summary_query():
             "menu_type_id": menu_type_id,
             "agrupamiento": agrupamiento,
             "condition": condition,
+            "status": status,
         },
         formato,
         None,
