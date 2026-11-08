@@ -162,25 +162,25 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="min-vh-100 d-flex align-items-center justify-content-center p-3 position-relative">
+  <main class="min-vh-100 d-flex align-items-center justify-content-center p-3 position-relative app-shell">
     <div class="position-absolute top-0 end-0 p-3">
       <button
-        class="btn btn-secondary rounded-circle shadow d-flex align-items-center justify-content-center"
+        class="btn btn-outline-secondary btn-sm"
         type="button"
         title="Alternar tema"
-        style="width: 44px; height: 44px"
+        aria-label="Cambiar tema claro u oscuro"
         @click="toggleDarkMode"
       >
-        <span class="fs-5">{{ isDarkMode ? '☀️' : '🌙' }}</span>
+        {{ isDarkMode ? 'Claro' : 'Oscuro' }}
       </button>
     </div>
 
-    <div class="card shadow-sm border w-100" style="max-width: 440px">
+    <div class="card border w-100 auth-panel" style="max-width: 440px">
       <div class="card-body p-4 p-sm-5">
         <form novalidate @submit.prevent="submit">
           <div class="text-center mb-4">
             <h1 class="h4 fw-bold mb-1">Iniciar sesión</h1>
-            <p class="text-secondary small mb-0">
+            <p class="text-muted small mb-0">
               Hospital Interzonal de Agudos Especializado en Pediatría "Sor María Ludovica"
             </p>
           </div>
@@ -237,11 +237,11 @@ onMounted(() => {
           </button>
 
           <div class="d-flex align-items-center my-4">
-            <hr class="flex-grow-1 my-0 text-secondary opacity-25" />
-            <span class="px-3 text-secondary text-uppercase small" style="font-size: 0.75rem"
+            <hr class="flex-grow-1 my-0" />
+            <span class="px-3 text-muted text-uppercase small" style="font-size: 0.75rem"
               >o</span
             >
-            <hr class="flex-grow-1 my-0 text-secondary opacity-25" />
+            <hr class="flex-grow-1 my-0" />
           </div>
 
           <div

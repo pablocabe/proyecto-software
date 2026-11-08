@@ -48,14 +48,18 @@ const handleLogout = async () => {
       </div>
 
       <button
-        @click="toggleTheme"
+        type="button"
         class="btn btn-sm btn-outline-secondary"
         title="Alternar tema oscuro/claro"
+        aria-label="Cambiar tema claro u oscuro"
+        @click="toggleTheme"
       >
-        {{ isDarkMode ? '☀️' : '🌙' }}
+        {{ isDarkMode ? 'Claro' : 'Oscuro' }}
       </button>
 
-      <button @click="handleLogout" class="btn btn-outline-danger btn-sm">Cerrar sesión</button>
+      <button type="button" class="btn btn-outline-danger btn-sm" @click="handleLogout">
+        Cerrar sesión
+      </button>
     </div>
   </header>
 </template>

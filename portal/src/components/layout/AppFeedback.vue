@@ -16,7 +16,6 @@ const feedback = useFeedbackStore();
         'alert',
         `alert-${msg.type}`,
         'alert-dismissible',
-        'shadow-lg',
         'border',
         'fade',
         'show',

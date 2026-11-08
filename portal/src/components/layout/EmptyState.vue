@@ -13,10 +13,10 @@ defineProps({
 
 <template>
   <div
-    class="d-flex flex-column align-items-center justify-content-center p-5 text-center border rounded bg-body-tertiary shadow-sm"
+    class="d-flex flex-column align-items-center justify-content-center p-5 text-center border rounded empty-state"
   >
     <h4 class="fw-normal mb-2">{{ title }}</h4>
-    <p class="mb-3 text-body-secondary">{{ description }}</p>
+    <p class="mb-3 text-muted">{{ description }}</p>
     <slot name="action"></slot>
   </div>
 </template>

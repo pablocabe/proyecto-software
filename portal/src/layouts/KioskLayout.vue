@@ -28,27 +28,28 @@ const toggleMenu = () => {
     <div class="position-absolute bottom-0 end-0 p-3">
       <div class="d-flex gap-2 align-items-end">
         <button
-          class="btn btn-secondary rounded-circle shadow d-flex align-items-center justify-content-center"
+          class="btn btn-outline-secondary rounded-circle d-flex align-items-center justify-content-center"
           type="button"
           @click="toggleTheme"
           title="Alternar tema oscuro/claro"
-          style="width: 56px; height: 56px"
+          aria-label="Cambiar tema claro u oscuro"
+          style="width: 56px; height: 56px; font-size: 0.7rem"
         >
-          <span class="fs-4">{{ isDarkMode ? '☀️' : '🌙' }}</span>
+          <span class="fw-semibold">{{ isDarkMode ? 'Claro' : 'Oscuro' }}</span>
         </button>
 
         <div class="dropdown dropup">
           <button
-            class="btn btn-secondary rounded-circle shadow d-flex align-items-center justify-content-center"
+            class="btn btn-outline-secondary rounded-circle d-flex align-items-center justify-content-center"
             type="button"
             @click="toggleMenu"
             aria-label="Menú kiosco"
             style="width: 56px; height: 56px"
           >
-            <span class="fs-4">⚙</span>
+            <span class="fs-5" aria-hidden="true">⚙</span>
           </button>
           <ul
-            class="dropdown-menu shadow mb-2"
+            class="dropdown-menu mb-2"
             :class="{ 'd-block': isMenuOpen }"
             style="bottom: 100%; right: 0; left: auto; position: absolute"
           >
