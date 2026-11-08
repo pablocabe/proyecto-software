@@ -267,6 +267,9 @@ async function handleDownloadCsv() {
       endDate: endDate.value,
       sectorId: filters.value.sectorId || undefined,
       mealTypeId: filters.value.mealTypeId || undefined,
+      menuTypeId: filters.value.menuTypeId || undefined,
+      condition: filters.value.condition || undefined,
+      status: filters.value.status || undefined,
     });
     feedback.success('Detalle de comensales CSV descargado con éxito.');
   } catch (err) {
@@ -283,6 +286,10 @@ async function handleDownloadSummaryCsv() {
       startDate: startDate.value,
       endDate: endDate.value,
       sectorId: filters.value.sectorId || undefined,
+      mealTypeId: filters.value.mealTypeId || undefined,
+      menuTypeId: filters.value.menuTypeId || undefined,
+      condition: filters.value.condition || undefined,
+      status: filters.value.status || undefined,
     });
     feedback.success('Resumen de totales CSV descargado con éxito.');
   } catch (err) {

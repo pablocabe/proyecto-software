@@ -72,8 +72,8 @@ class OrderAuthorizationDTO(BaseModel):
         min_length=1,
         description="Lista de decisiones de autorización para las viandas del pedido",
     )
-    updated_at: datetime | None = Field(
-        default=None,
+    updated_at: datetime = Field(
+        ...,
         description=(
             "Marca de tiempo ISO de la última modificación del pedido (concurrencia optimista)"
         ),
@@ -81,10 +81,13 @@ class OrderAuthorizationDTO(BaseModel):
 
     @field_validator("updated_at", mode="before")
     @classmethod
-    def validate_updated_at(cls, value: Any) -> datetime | None:
+    def validate_updated_at(cls, value: Any) -> datetime:
         """Parsea y normaliza `updated_at` a UTC empleando el servicio de fechas."""
-        if value is None:
-            return None
+        if value is None or (isinstance(value, str) and not value.strip()):
+            raise PydanticCustomError(
+                "datetime_required",
+                "updated_at is required for optimistic concurrency control",
+            )
         try:
             return parse_iso_datetime(value)
         except (TypeError, ValueError) as exc:

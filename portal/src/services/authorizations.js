@@ -177,6 +177,9 @@ export async function downloadAuthorizedMealsCsv({
   endDate,
   sectorId,
   mealTypeId,
+  menuTypeId,
+  condition,
+  status,
   filename = 'comidas-autorizadas.csv',
 } = {}) {
   if (!startDate || !endDate) {
@@ -189,6 +192,9 @@ export async function downloadAuthorizedMealsCsv({
     end_date: endDate,
     sector_id: sectorId,
     meal_type_id: mealTypeId,
+    menu_type_id: menuTypeId,
+    condition,
+    status,
   };
 
   const token = readAccessToken();
@@ -232,6 +238,10 @@ export async function downloadAuthorizationsSummaryCsv({
   startDate,
   endDate,
   sectorId,
+  mealTypeId,
+  menuTypeId,
+  condition,
+  status,
   filename = 'resumen-totales-autorizaciones.csv',
 } = {}) {
   if (!startDate || !endDate) {
@@ -243,6 +253,10 @@ export async function downloadAuthorizationsSummaryCsv({
     fecha_desde: startDate,
     fecha_hasta: endDate,
     sector_id: sectorId,
+    meal_type_id: mealTypeId,
+    menu_type_id: menuTypeId,
+    condicion: condition,
+    estado: status,
   };
 
   const token = readAccessToken();

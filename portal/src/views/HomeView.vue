@@ -27,10 +27,11 @@ const googleBtnRef = ref(null);
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 const { isDarkMode, toggleTheme } = useTheme();
+let isGoogleInitialized = false; 
 
 function toggleDarkMode() {
   toggleTheme();
-  initGoogleSignIn();
+  initGoogleSignIn(); 
 }
 
 function redirectByRole() {
@@ -94,11 +95,17 @@ function initGoogleSignIn() {
     if (!window.google?.accounts?.id || !googleBtnRef.value) {
       return;
     }
+    
+    // Inicializar SOLO la primera vez
+    if (!isGoogleInitialized) {
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: handleGoogleCallback,
+      });
+      isGoogleInitialized = true;
+    }
+
     googleBtnRef.value.replaceChildren();
-    window.google.accounts.id.initialize({
-      client_id: googleClientId,
-      callback: handleGoogleCallback,
-    });
     window.google.accounts.id.renderButton(googleBtnRef.value, {
       theme: isDarkMode.value ? 'filled_black' : 'outline',
       size: 'large',
@@ -125,16 +132,12 @@ function initGoogleSignIn() {
 }
 
 function handleCustomGoogleClick() {
-  const token = window.prompt(
-    'VITE_GOOGLE_CLIENT_ID no está configurado en portal/.env.\n\n' +
-      'Si tenés un ID Token de Google para probar el endpoint POST /api/auth/google, pegalo acá:',
-  );
-  if (token && token.trim() !== '') {
-    handleGoogleCallback({ credential: token.trim() });
-  } else {
-    notice.value =
-      'Para usar el login real de Google, configurá VITE_GOOGLE_CLIENT_ID en portal/.env con tu Client ID de Google Cloud Console.';
+  if (googleClientId && window.google?.accounts?.id) {
+    window.google.accounts.id.prompt();
+    return;
   }
+  notice.value =
+    'El inicio de sesión con Google requiere configurar VITE_GOOGLE_CLIENT_ID con el Client ID de Google Cloud Console.';
 }
 
 async function handleGoogleCallback(response) {
