@@ -1,7 +1,10 @@
-/* Paleta del admin (admin/static/css/styles.css), tema claro.
-   Se carga después de Bootstrap para que estos tokens y overrides ganen. */
+/* Paleta del admin (admin/docs/LAYOUT.md + admin/static/css/styles.css).
+   Se carga después de Bootstrap para que estos tokens y overrides ganen.
+   Claro = :root / data-theme=light; oscuro = data-theme=dark. */
 
-:root {
+:root,
+[data-theme='light'] {
+  color-scheme: light;
   --bg: #f4f3f5;
   --surface: #ffffff;
   --fg: #140f16;
@@ -9,18 +12,106 @@
   --border: #ddd8e0;
   --accent: #37003c;
   --accent-hover: #4d1a55;
+  --accent-muted: color-mix(in srgb, #37003c 12%, white);
   --on-accent: #ffffff;
   --danger: #b42318;
+  --positive: #0f766e;
+  --positive-hover: #0d5f59;
+  --positive-rgb: 15, 118, 110;
 
   /* Misma marca en utilidades de Bootstrap (.btn-primary, links, etc.). */
   --bs-primary: #37003c;
   --bs-primary-rgb: 55, 0, 60;
-  --bs-link-color: #37003c;
-  --bs-link-hover-color: #4d1a55;
-  --bs-body-bg: #f4f3f5;
-  --bs-body-color: #140f16;
-  --bs-border-color: #ddd8e0;
+  --bs-secondary: #5c5663;
+  --bs-secondary-rgb: 92, 86, 99;
+  --bs-success: #37003c;
+  --bs-success-rgb: 55, 0, 60;
+  --bs-info: #4d1a55;
+  --bs-info-rgb: 77, 26, 85;
+  --bs-warning: #5c5663;
+  --bs-warning-rgb: 92, 86, 99;
   --bs-danger: #b42318;
+  --bs-danger-rgb: 180, 35, 24;
+  --bs-body-bg: #f4f3f5;
+  --bs-body-bg-rgb: 244, 243, 245;
+  --bs-body-color: #140f16;
+  --bs-body-color-rgb: 20, 15, 22;
+  --bs-emphasis-color: #140f16;
+  --bs-emphasis-color-rgb: 20, 15, 22;
+  --bs-border-color: #ddd8e0;
+  --bs-border-color-translucent: rgba(20, 15, 22, 0.12);
+  --bs-secondary-color: #5c5663;
+  --bs-secondary-color-rgb: 92, 86, 99;
+  --bs-secondary-bg: #e9e6ec;
+  --bs-secondary-bg-rgb: 233, 230, 236;
+  --bs-tertiary-color: rgba(20, 15, 22, 0.55);
+  --bs-tertiary-color-rgb: 20, 15, 22;
+  --bs-tertiary-bg: #f4f3f5;
+  --bs-tertiary-bg-rgb: 244, 243, 245;
+  --bs-link-color: #37003c;
+  --bs-link-color-rgb: 55, 0, 60;
+  --bs-link-hover-color: #4d1a55;
+  --bs-link-hover-color-rgb: 77, 26, 85;
+  --bs-focus-ring-color: rgba(55, 0, 60, 0.25);
+  --bs-font-sans-serif: system-ui, sans-serif;
+  --bs-heading-color: #140f16;
+}
+
+/*
+  Oscuro institucional (violeta), NO el dark gris-azulado de Bootstrap.
+  data-bs-theme=dark trae #212529/#2b3035/#6ea8fe: hay que pisarlos acá.
+*/
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f0b12;
+  --surface: #1a151f;
+  --fg: #f0ebf2;
+  --fg-muted: #a39baa;
+  --border: #2e2835;
+  --accent: #c4a0d8;
+  --accent-hover: #d4b8e4;
+  --accent-muted: color-mix(in srgb, #c4a0d8 15%, transparent);
+  --on-accent: #0f0b12;
+  --danger: #f04438;
+  --positive: #5eb3a8;
+  --positive-hover: #7bc4b8;
+  --positive-rgb: 94, 179, 168;
+
+  --bs-primary: #c4a0d8;
+  --bs-primary-rgb: 196, 160, 216;
+  --bs-secondary: #a39baa;
+  --bs-secondary-rgb: 163, 155, 170;
+  --bs-success: #c4a0d8;
+  --bs-success-rgb: 196, 160, 216;
+  --bs-info: #d4b8e4;
+  --bs-info-rgb: 212, 184, 228;
+  --bs-warning: #a39baa;
+  --bs-warning-rgb: 163, 155, 170;
+  --bs-danger: #f04438;
+  --bs-danger-rgb: 240, 68, 56;
+  --bs-body-bg: #0f0b12;
+  --bs-body-bg-rgb: 15, 11, 18;
+  --bs-body-color: #f0ebf2;
+  --bs-body-color-rgb: 240, 235, 242;
+  --bs-emphasis-color: #f0ebf2;
+  --bs-emphasis-color-rgb: 240, 235, 242;
+  --bs-border-color: #2e2835;
+  --bs-border-color-translucent: rgba(240, 235, 242, 0.12);
+  --bs-secondary-color: #a39baa;
+  --bs-secondary-color-rgb: 163, 155, 170;
+  --bs-secondary-bg: #2a2430;
+  --bs-secondary-bg-rgb: 42, 36, 48;
+  --bs-tertiary-color: rgba(240, 235, 242, 0.55);
+  --bs-tertiary-color-rgb: 240, 235, 242;
+  --bs-tertiary-bg: #1a151f;
+  --bs-tertiary-bg-rgb: 26, 21, 31;
+  --bs-link-color: #c4a0d8;
+  --bs-link-color-rgb: 196, 160, 216;
+  --bs-link-hover-color: #d4b8e4;
+  --bs-link-hover-color-rgb: 212, 184, 228;
+  --bs-focus-ring-color: rgba(196, 160, 216, 0.35);
+  --bs-font-sans-serif: system-ui, sans-serif;
+  --bs-heading-color: #f0ebf2;
 }
 
 body {
@@ -28,6 +119,653 @@ body {
   background: var(--bg);
   color: var(--fg);
   font-family: system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3,
+.h1,
+.h2,
+.h3,
+.navbar-brand {
+  font-family: system-ui, sans-serif;
+  color: var(--fg);
+}
+
+/* Cáscara: mismos fondos que admin (topbar surface, shell/sidebar/workspace bg). */
+.app-shell,
+.app-workspace,
+.app-sidenav {
+  background-color: var(--bg);
+  color: var(--fg);
+}
+
+.app-topbar {
+  background-color: var(--surface);
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+.app-sidenav {
+  border-color: var(--border);
+}
+
+.page-narrow {
+  width: 100%;
+  max-width: 40rem;
+}
+
+.error-code {
+  display: block;
+  font-family: system-ui, sans-serif;
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: var(--fg-muted);
+}
+
+.empty-state {
+  background-color: var(--surface);
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+.auth-panel {
+  background-color: var(--surface);
+  border-color: var(--border);
+}
+
+/* Tipografías muted: Bootstrap usa grises propios; forzar token. */
+.text-muted,
+.text-body-secondary,
+.form-text {
+  color: var(--fg-muted) !important;
+}
+
+.spinner-border.text-primary,
+.spinner-border:not([class*='text-']) {
+  color: var(--accent);
+}
+
+/* En oscuro las sombras negras ensucian; el admin usa borde, no glow. */
+[data-theme='dark'] .shadow,
+[data-theme='dark'] .shadow-sm,
+[data-theme='dark'] .shadow-lg {
+  box-shadow: none !important;
+}
+
+/* Tooltips Bootstrap alineados a la paleta */
+.tooltip .tooltip-inner {
+  background-color: var(--fg);
+  color: var(--surface);
+}
+
+.tooltip.bs-tooltip-top .tooltip-arrow::before,
+.tooltip.bs-tooltip-auto[data-popper-placement^='top'] .tooltip-arrow::before {
+  border-top-color: var(--fg);
+}
+
+.tooltip.bs-tooltip-bottom .tooltip-arrow::before,
+.tooltip.bs-tooltip-auto[data-popper-placement^='bottom'] .tooltip-arrow::before {
+  border-bottom-color: var(--fg);
+}
+
+.tooltip.bs-tooltip-start .tooltip-arrow::before,
+.tooltip.bs-tooltip-auto[data-popper-placement^='left'] .tooltip-arrow::before {
+  border-left-color: var(--fg);
+}
+
+.tooltip.bs-tooltip-end .tooltip-arrow::before,
+.tooltip.bs-tooltip-auto[data-popper-placement^='right'] .tooltip-arrow::before {
+  border-right-color: var(--fg);
+}
+
+hr {
+  border-color: var(--border);
+  opacity: 1;
+}
+
+/*
+  Bootstrap compila colores en las clases (.btn-primary, .page-link, etc.).
+  Pisar --bs-primary en :root no alcanza: hay que remapear componentes a
+  los tokens de LAYOUT.md (violeta institucional, sin azul por defecto).
+*/
+
+.btn-primary {
+  --bs-btn-color: var(--on-accent);
+  --bs-btn-bg: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-color: var(--on-accent);
+  --bs-btn-hover-bg: var(--accent-hover);
+  --bs-btn-hover-border-color: var(--accent-hover);
+  --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+  --bs-btn-active-color: var(--on-accent);
+  --bs-btn-active-bg: var(--accent-hover);
+  --bs-btn-active-border-color: var(--accent-hover);
+  --bs-btn-disabled-color: var(--on-accent);
+  --bs-btn-disabled-bg: var(--accent);
+  --bs-btn-disabled-border-color: var(--accent);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-color: var(--on-accent);
+  --bs-btn-hover-bg: var(--accent);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+  --bs-btn-active-color: var(--on-accent);
+  --bs-btn-active-bg: var(--accent);
+  --bs-btn-active-border-color: var(--accent);
+  --bs-btn-disabled-color: var(--accent);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: var(--accent);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--fg-muted);
+  --bs-btn-border-color: var(--border);
+  --bs-btn-hover-color: var(--fg);
+  --bs-btn-hover-bg: var(--accent-muted);
+  --bs-btn-hover-border-color: var(--border);
+  --bs-btn-focus-shadow-rgb: var(--bs-secondary-rgb);
+  --bs-btn-active-color: var(--fg);
+  --bs-btn-active-bg: var(--accent-muted);
+  --bs-btn-active-border-color: var(--border);
+  --bs-btn-disabled-color: var(--fg-muted);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: var(--border);
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--danger);
+  --bs-btn-border-color: var(--danger);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--danger);
+  --bs-btn-hover-border-color: var(--danger);
+  --bs-btn-focus-shadow-rgb: var(--bs-danger-rgb);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--danger);
+  --bs-btn-active-border-color: var(--danger);
+  --bs-btn-disabled-color: var(--danger);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: var(--danger);
+}
+
+/* Activar / restaurar: teal propio (no success de Bootstrap) */
+.btn-outline-positive {
+  --bs-btn-color: var(--positive);
+  --bs-btn-border-color: var(--positive);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--positive);
+  --bs-btn-hover-border-color: var(--positive);
+  --bs-btn-focus-shadow-rgb: var(--positive-rgb);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--positive-hover);
+  --bs-btn-active-border-color: var(--positive-hover);
+  --bs-btn-disabled-color: var(--positive);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: var(--positive);
+}
+
+/* En oscuro, el coral queda demasiado neón: profundizar y hover suave */
+[data-theme='dark'] .btn-outline-danger {
+  --bs-btn-color: color-mix(in srgb, var(--danger) 78%, var(--fg));
+  --bs-btn-border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: color-mix(in srgb, var(--danger) 72%, black);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--danger) 72%, black);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: color-mix(in srgb, var(--danger) 65%, black);
+  --bs-btn-active-border-color: color-mix(in srgb, var(--danger) 65%, black);
+  --bs-btn-disabled-color: color-mix(in srgb, var(--danger) 45%, var(--fg-muted));
+  --bs-btn-disabled-border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+}
+
+[data-theme='dark'] .btn-outline-positive {
+  --bs-btn-color: color-mix(in srgb, var(--positive) 82%, var(--fg));
+  --bs-btn-border-color: color-mix(in srgb, var(--positive) 55%, var(--border));
+  --bs-btn-hover-color: var(--on-accent);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--positive) 72%, black);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--positive) 72%, black);
+  --bs-btn-active-color: var(--on-accent);
+  --bs-btn-active-bg: color-mix(in srgb, var(--positive) 65%, black);
+  --bs-btn-active-border-color: color-mix(in srgb, var(--positive) 65%, black);
+  --bs-btn-disabled-color: color-mix(in srgb, var(--positive) 45%, var(--fg-muted));
+  --bs-btn-disabled-border-color: color-mix(in srgb, var(--positive) 35%, var(--border));
+}
+
+[data-theme='dark'] .modal-header .btn-close,
+[data-theme='dark'] .btn-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+/* Secundario / peligro rellenos: mismos tokens (Bootstrap trae gris/rojo compilado) */
+.btn-secondary {
+  --bs-btn-color: var(--fg);
+  --bs-btn-bg: color-mix(in srgb, var(--fg-muted) 14%, var(--surface));
+  --bs-btn-border-color: var(--border);
+  --bs-btn-hover-color: var(--fg);
+  --bs-btn-hover-bg: var(--accent-muted);
+  --bs-btn-hover-border-color: var(--border);
+  --bs-btn-focus-shadow-rgb: var(--bs-secondary-rgb);
+  --bs-btn-active-color: var(--fg);
+  --bs-btn-active-bg: var(--accent-muted);
+  --bs-btn-active-border-color: var(--border);
+  --bs-btn-disabled-color: var(--fg-muted);
+  --bs-btn-disabled-bg: color-mix(in srgb, var(--fg-muted) 10%, var(--surface));
+  --bs-btn-disabled-border-color: var(--border);
+}
+
+.btn-danger {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: var(--danger);
+  --bs-btn-border-color: var(--danger);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: color-mix(in srgb, var(--danger) 85%, black);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--danger) 85%, black);
+  --bs-btn-focus-shadow-rgb: var(--bs-danger-rgb);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: color-mix(in srgb, var(--danger) 80%, black);
+  --bs-btn-active-border-color: color-mix(in srgb, var(--danger) 80%, black);
+  --bs-btn-disabled-color: #ffffff;
+  --bs-btn-disabled-bg: var(--danger);
+  --bs-btn-disabled-border-color: var(--danger);
+}
+
+/*
+  Parche defensivo: success/info/warning de Bootstrap no forman parte de la
+  paleta. Si algún template todavía los usa, se ven como primary/neutro.
+  Preferir btn-primary / badge-status-* en código nuevo.
+*/
+.btn-success,
+.btn-info {
+  --bs-btn-color: var(--on-accent);
+  --bs-btn-bg: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-color: var(--on-accent);
+  --bs-btn-hover-bg: var(--accent-hover);
+  --bs-btn-hover-border-color: var(--accent-hover);
+  --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+  --bs-btn-active-color: var(--on-accent);
+  --bs-btn-active-bg: var(--accent-hover);
+  --bs-btn-active-border-color: var(--accent-hover);
+  --bs-btn-disabled-color: var(--on-accent);
+  --bs-btn-disabled-bg: var(--accent);
+  --bs-btn-disabled-border-color: var(--accent);
+}
+
+.btn-warning {
+  --bs-btn-color: var(--fg);
+  --bs-btn-bg: color-mix(in srgb, var(--fg-muted) 14%, var(--surface));
+  --bs-btn-border-color: var(--border);
+  --bs-btn-hover-color: var(--fg);
+  --bs-btn-hover-bg: var(--accent-muted);
+  --bs-btn-hover-border-color: var(--border);
+  --bs-btn-focus-shadow-rgb: var(--bs-secondary-rgb);
+  --bs-btn-active-color: var(--fg);
+  --bs-btn-active-bg: var(--accent-muted);
+  --bs-btn-active-border-color: var(--border);
+  --bs-btn-disabled-color: var(--fg-muted);
+  --bs-btn-disabled-bg: color-mix(in srgb, var(--fg-muted) 10%, var(--surface));
+  --bs-btn-disabled-border-color: var(--border);
+}
+
+.btn-outline-success,
+.btn-outline-info {
+  --bs-btn-color: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-color: var(--on-accent);
+  --bs-btn-hover-bg: var(--accent);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+  --bs-btn-active-color: var(--on-accent);
+  --bs-btn-active-bg: var(--accent);
+  --bs-btn-active-border-color: var(--accent);
+  --bs-btn-disabled-color: var(--accent);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: var(--accent);
+}
+
+.btn-outline-warning {
+  --bs-btn-color: var(--fg-muted);
+  --bs-btn-border-color: var(--border);
+  --bs-btn-hover-color: var(--fg);
+  --bs-btn-hover-bg: var(--accent-muted);
+  --bs-btn-hover-border-color: var(--border);
+  --bs-btn-focus-shadow-rgb: var(--bs-secondary-rgb);
+  --bs-btn-active-color: var(--fg);
+  --bs-btn-active-bg: var(--accent-muted);
+  --bs-btn-active-border-color: var(--border);
+  --bs-btn-disabled-color: var(--fg-muted);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: var(--border);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 0.25rem var(--bs-focus-ring-color);
+}
+
+.form-control:disabled,
+.form-control[readonly],
+.form-select:disabled {
+  background-color: color-mix(in srgb, var(--fg-muted) 14%, var(--surface));
+  color: var(--fg-muted);
+  border-color: var(--border);
+  opacity: 1;
+  -webkit-text-fill-color: var(--fg-muted);
+}
+
+.form-check-input:checked {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+.form-check-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 0.25rem var(--bs-focus-ring-color);
+}
+
+.page-link {
+  color: var(--accent);
+  background-color: var(--surface);
+  border-color: var(--border);
+}
+
+.page-link:hover {
+  color: var(--accent-hover);
+  background-color: var(--accent-muted);
+  border-color: var(--border);
+}
+
+.page-link:focus {
+  color: var(--accent);
+  background-color: var(--accent-muted);
+  box-shadow: 0 0 0 0.25rem var(--bs-focus-ring-color);
+}
+
+.page-item.active .page-link {
+  color: var(--on-accent);
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+.page-item.disabled .page-link {
+  color: var(--fg-muted);
+  background-color: var(--surface);
+  border-color: var(--border);
+}
+
+/* Sidebar: pastilla activa con acento (sin text-body/text-white de Bootstrap). */
+.nav-pills {
+  --bs-nav-pills-link-active-color: var(--on-accent);
+  --bs-nav-pills-link-active-bg: var(--accent);
+}
+
+.nav-pills .nav-link {
+  color: var(--fg);
+  border-radius: 0.5rem;
+}
+
+.nav-pills .nav-link:hover,
+.nav-pills .nav-link:focus {
+  color: var(--fg);
+  background: var(--accent-muted);
+}
+
+.nav-pills .nav-link.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.nav-pills .nav-link.active:hover,
+.nav-pills .nav-link.active:focus {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.table {
+  --bs-table-color: var(--fg);
+  --bs-table-bg: transparent;
+  --bs-table-border-color: var(--border);
+  --bs-table-hover-bg: var(--accent-muted);
+  --bs-table-hover-color: var(--fg);
+  color: var(--fg);
+}
+
+.table > :not(caption) > * > * {
+  background-color: transparent;
+  border-bottom-color: var(--border);
+  color: var(--fg);
+}
+
+.table thead th {
+  background-color: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  border-bottom: 1px solid var(--border);
+  color: var(--fg);
+}
+
+.table-striped > tbody > tr:nth-of-type(odd) > * {
+  --bs-table-bg-type: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+.card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--fg);
+}
+
+.card-header {
+  background-color: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  border-bottom: 1px solid var(--border);
+  color: var(--fg);
+}
+
+.card-body {
+  background-color: transparent;
+  color: var(--fg);
+}
+
+.card-footer {
+  background-color: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  border-top: 1px solid var(--border);
+  color: var(--fg-muted);
+}
+
+/* Modales, forms, dropdowns y listas: como admin, sin gris Bootstrap. */
+.modal-content {
+  background-color: var(--surface);
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+.modal-header,
+.modal-footer {
+  background-color: var(--surface);
+  border-color: var(--border);
+  color: var(--fg);
+}
+
+.modal-body {
+  background-color: var(--surface);
+  color: var(--fg);
+}
+
+.form-control,
+.form-select {
+  background-color: var(--surface);
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+.form-control::placeholder {
+  color: var(--fg-muted);
+}
+
+.dropdown-menu {
+  background-color: var(--surface);
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+.dropdown-item {
+  color: var(--fg);
+}
+
+.dropdown-item:hover,
+.dropdown-item:focus {
+  background-color: var(--accent-muted);
+  color: var(--fg);
+}
+
+.dropdown-item.text-danger:hover,
+.dropdown-item.text-danger:focus {
+  background-color: color-mix(in srgb, var(--danger) 14%, var(--surface));
+  color: var(--danger);
+}
+
+.list-group-item {
+  background-color: var(--surface);
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+.input-group-text {
+  background-color: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  color: var(--fg-muted);
+  border-color: var(--border);
+}
+
+.accordion-item,
+.accordion-button {
+  background-color: var(--surface);
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+.accordion-button:not(.collapsed) {
+  background-color: var(--accent-muted);
+  color: var(--fg);
+  box-shadow: none;
+}
+
+.nav-tabs {
+  border-bottom: 1px solid var(--border);
+}
+
+.nav-tabs .nav-link {
+  color: var(--fg-muted);
+  border: 1px solid transparent;
+}
+
+.nav-tabs .nav-link:hover {
+  color: var(--fg);
+  border-color: var(--border) var(--border) transparent;
+}
+
+.nav-tabs .nav-link.active {
+  color: var(--fg);
+  background-color: var(--surface);
+  border-color: var(--border) var(--border) var(--surface);
+  font-weight: 600;
+}
+
+.alert-success {
+  --bs-alert-color: var(--accent);
+  --bs-alert-bg: var(--accent-muted);
+  --bs-alert-border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  --bs-alert-link-color: var(--accent-hover);
+}
+
+.alert-info {
+  --bs-alert-color: var(--fg);
+  --bs-alert-bg: var(--accent-muted);
+  --bs-alert-border-color: color-mix(in srgb, var(--accent) 25%, var(--border));
+  --bs-alert-link-color: var(--accent);
+}
+
+.alert-warning {
+  --bs-alert-color: var(--fg);
+  --bs-alert-bg: color-mix(in srgb, var(--fg-muted) 12%, var(--surface));
+  --bs-alert-border-color: var(--border);
+  --bs-alert-link-color: var(--fg);
+}
+
+.alert-danger {
+  --bs-alert-color: var(--danger);
+  --bs-alert-bg: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  --bs-alert-border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+  --bs-alert-link-color: var(--danger);
+}
+
+/* Badges de estado / catálogo: sin verde/cyan/amarillo de Bootstrap */
+.badge-status-active {
+  background-color: var(--accent-muted);
+  color: var(--accent);
+}
+
+.badge-status-blocked {
+  background-color: color-mix(in srgb, var(--fg-muted) 14%, var(--surface));
+  color: var(--fg-muted);
+}
+
+.badge-status-admin {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.badge-status-confirmed,
+.badge-status-pending {
+  background-color: color-mix(in srgb, var(--fg-muted) 14%, var(--surface));
+  color: var(--fg-muted);
+}
+
+.badge-status-authorized {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.badge-status-rejected {
+  background-color: color-mix(in srgb, var(--danger) 14%, var(--surface));
+  color: var(--danger);
+}
+
+.badge-status-review {
+  background-color: var(--accent-muted);
+  color: var(--accent);
+}
+
+.badge-status-regular {
+  background-color: color-mix(in srgb, var(--fg-muted) 12%, var(--surface));
+  color: var(--fg);
+  border: 1px solid var(--border);
+}
+
+.badge-status-exception {
+  background-color: var(--accent-muted);
+  color: var(--accent);
+}
+
+.badge-meal {
+  background-color: var(--accent-muted);
+  color: var(--accent);
+}
+
+.badge-neutral {
+  background-color: color-mix(in srgb, var(--fg-muted) 12%, var(--surface));
+  color: var(--fg);
+  border: 1px solid var(--border);
+}
+
+.badge-role {
+  background-color: var(--accent-muted);
+  color: var(--accent);
+}
+
+.icon-accent {
+  color: var(--accent);
 }
 
 /* ==========================================================================
