@@ -23,6 +23,13 @@ const menuItems = [
 const visibleItems = computed(() => {
   return menuItems.filter((item) => item.roles.includes(session.user?.role));
 });
+
+const isItemActive = (itemName) => {
+  if (itemName === 'jefe-pedidos' && route.name === 'jefe-historial') {
+    return true;
+  }
+  return route.name === itemName;
+};
 </script>
 
 <template>
@@ -49,8 +56,8 @@ const visibleItems = computed(() => {
             <RouterLink
               :to="{ name: item.name }"
               class="nav-link text-body"
-              active-class="active text-white"
-              :aria-current="route.name === item.name ? 'page' : undefined"
+              :class="{ 'active text-white': isItemActive(item.name) }"
+              :aria-current="isItemActive(item.name) ? 'page' : undefined"
             >
               {{ item.label }}
             </RouterLink>
