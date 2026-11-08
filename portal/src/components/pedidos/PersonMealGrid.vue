@@ -65,9 +65,9 @@ function toggleAllForPerson(personId) {
 </script>
 
 <template>
-  <div class="table-responsive border rounded bg-white shadow-sm mb-3">
+  <div class="table-responsive border rounded shadow-sm mb-3">
     <table class="table table-hover align-middle mb-0">
-      <thead class="table-light">
+      <thead>
         <tr>
           <th style="min-width: 220px">Personal / Residente</th>
           <th>DNI</th>
@@ -98,17 +98,17 @@ function toggleAllForPerson(personId) {
             <div class="fw-semibold">{{ p.last_name }}, {{ p.first_name }}</div>
             <span
               v-if="p.personnel_type?.name === 'Residente'"
-              class="badge bg-info-subtle text-info-emphasis border border-info-subtle"
+              class="badge badge-role"
             >
               Residente rotativo
             </span>
-            <span v-else class="badge bg-secondary-subtle text-secondary small">
+            <span v-else class="badge badge-neutral small">
               Personal Fijo
             </span>
           </td>
           <td class="text-muted small">{{ p.dni }}</td>
           <td>
-            <span class="badge bg-light text-dark border">
+            <span class="badge badge-meal">
               {{ p.menu_type?.name || 'General' }}
             </span>
           </td>
@@ -124,8 +124,10 @@ function toggleAllForPerson(personId) {
                 @change="onToggle(m.id, p.id)"
               />
               <span v-if="isChecked(m.id, p.id)" class="mt-1" style="font-size: 0.7rem">
-                <span v-if="isRegular(m.id, p.id)" class="text-success fw-bold">Regular</span>
-                <span v-else-if="isException(m.id, p.id)" class="text-warning-emphasis fw-bold"
+                <span v-if="isRegular(m.id, p.id)" class="badge badge-status-regular">Regular</span>
+                <span
+                  v-else-if="isException(m.id, p.id)"
+                  class="badge badge-status-exception"
                   >Excepción</span
                 >
               </span>

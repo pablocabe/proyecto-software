@@ -310,7 +310,7 @@ onMounted(async () => {
       class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4"
     >
       <div>
-        <h2 class="h3 fw-bold mb-1 text-dark">Autorización de Pedidos</h2>
+        <h2 class="h3 fw-bold mb-1">Autorización de Pedidos</h2>
         <p class="text-secondary small mb-0">
           Servicio de Alimentación · Revisión de viandas nominadas y cupos de comensales.
         </p>
@@ -351,14 +351,14 @@ onMounted(async () => {
           <ul class="dropdown-menu dropdown-menu-end shadow border-0">
             <li>
               <button class="dropdown-item py-2" type="button" @click="handleDownloadCsv">
-                <div class="fw-semibold text-dark">Detalle de Comensales</div>
+                <div class="fw-semibold">Detalle de Comensales</div>
                 <div class="small text-muted">Personas, DNI, comidas y menú</div>
               </button>
             </li>
             <li><hr class="dropdown-divider" /></li>
             <li>
               <button class="dropdown-item py-2" type="button" @click="handleDownloadSummaryCsv">
-                <div class="fw-semibold text-dark">Resumen de Totales</div>
+                <div class="fw-semibold">Resumen de Totales</div>
                 <div class="small text-muted">Totales por sector, comida y menú</div>
               </button>
             </li>

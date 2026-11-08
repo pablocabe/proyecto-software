@@ -131,9 +131,9 @@ function handleConfirm() {
       role="document"
     >
       <div class="modal-content border-0 shadow">
-        <div class="modal-header border-bottom py-3 px-4 bg-white">
+        <div class="modal-header border-bottom py-3 px-4">
           <div>
-            <h5 id="residentModalTitle" class="modal-title fw-bold text-dark mb-0">
+            <h5 id="residentModalTitle" class="modal-title fw-bold mb-0">
               Generar Almuerzos para Residentes
             </h5>
             <small class="text-secondary">
@@ -183,16 +183,16 @@ function handleConfirm() {
           </div>
 
           <!-- Selección y exclusión de residentes -->
-          <div class="border rounded p-3 bg-light">
+          <div class="border rounded p-3">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
               <div class="d-flex align-items-center gap-2">
                 <span class="small fw-semibold text-secondary"> RESIDENTES A INCLUIR </span>
-                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                <span class="badge badge-status-authorized">
                   {{ includedCount }} incluidos
                 </span>
                 <span
                   v-if="excludedIds.size > 0"
-                  class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+                  class="badge badge-status-exception"
                 >
                   {{ excludedIds.size }} excluidos
                 </span>
@@ -230,7 +230,7 @@ function handleConfirm() {
             </div>
 
             <!-- Lista scrolleable de residentes -->
-            <div class="bg-white border rounded" style="max-height: 220px; overflow-y: auto">
+            <div class="border rounded" style="max-height: 220px; overflow-y: auto; background: var(--surface)">
               <div v-if="loadingResidents" class="text-center py-4 text-secondary small">
                 <span
                   class="spinner-border spinner-border-sm me-2 text-primary"
@@ -270,7 +270,6 @@ function handleConfirm() {
                       <div
                         class="small fw-semibold"
                         :class="{
-                          'text-dark': isIncluded(r.id),
                           'text-muted text-decoration-line-through': !isIncluded(r.id),
                         }"
                       >
@@ -285,21 +284,21 @@ function handleConfirm() {
                   <div class="d-flex align-items-center gap-2">
                     <span
                       v-if="r.menu_type?.name"
-                      class="badge bg-light text-dark border small"
+                      class="badge badge-meal small"
                       style="font-size: 0.75rem"
                     >
                       {{ r.menu_type.name }}
                     </span>
                     <span
                       v-if="isIncluded(r.id)"
-                      class="badge bg-success-subtle text-success small"
+                      class="badge badge-status-authorized small"
                       style="font-size: 0.72rem"
                     >
                       Incluido
                     </span>
                     <span
                       v-else
-                      class="badge bg-secondary-subtle text-secondary small"
+                      class="badge badge-status-pending small"
                       style="font-size: 0.72rem"
                     >
                       Excluido
@@ -316,7 +315,7 @@ function handleConfirm() {
           </div>
         </div>
 
-        <div class="modal-footer border-top bg-light py-2 px-4">
+        <div class="modal-footer border-top py-2 px-4">
           <button
             type="button"
             class="btn btn-sm btn-outline-secondary"

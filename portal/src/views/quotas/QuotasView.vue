@@ -171,7 +171,7 @@ onMounted(async () => {
       class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4"
     >
       <div>
-        <h2 class="h3 fw-bold mb-1 text-dark">Gestión de Cupos por Sector</h2>
+        <h2 class="h3 fw-bold mb-1">Gestión de Cupos por Sector</h2>
         <p class="text-secondary small mb-0">
           Servicio de Alimentación · Límites regulares de comensales para desayuno, almuerzo,
           merienda y cena.

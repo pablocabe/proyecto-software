@@ -361,14 +361,14 @@ async function handleSubmit() {
         </h1>
         <div class="text-muted small">
           Sector a cargo:
-          <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6">
+          <span class="badge badge-role fs-6">
             {{ sessionStore.user?.sector?.name || 'Sin sector asignado' }}
           </span>
         </div>
       </div>
       <div>
         <button type="button" class="btn btn-outline-primary" @click="showResidentModal = true">
-          + Buscar y sumar Residente
+          + Buscar y sumar residente
         </button>
       </div>
     </div>
@@ -405,7 +405,7 @@ async function handleSubmit() {
           <router-link
             v-if="c.request_id"
             :to="{ name: 'jefe-historial', query: { id: c.request_id } }"
-            class="btn btn-sm btn-outline-dark ms-2 py-0"
+            class="btn btn-sm btn-outline-secondary ms-2 py-0"
           >
             Ver o editar pedido existente
           </router-link>
@@ -478,7 +478,7 @@ async function handleSubmit() {
                 :class="
                   excludedDates.includes(d)
                     ? 'btn-outline-danger text-decoration-line-through'
-                    : 'btn-outline-success'
+                    : 'btn-outline-primary'
                 "
                 @click="toggleExcludeDay(d)"
               >

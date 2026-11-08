@@ -97,7 +97,7 @@ function close() {
           <div v-else-if="order">
             <!-- Estado y Alerta de rechazo -->
             <div
-              class="d-flex align-items-center justify-content-between mb-3 p-2 bg-light rounded"
+              class="d-flex align-items-center justify-content-between mb-3 p-2 rounded border"
             >
               <span class="small fw-semibold text-muted">Estado del pedido:</span>
               <PedidoStatusBadge :status="order.status" />
@@ -111,23 +111,23 @@ function close() {
             <!-- Resumen numérico -->
             <div class="row g-2 mb-3">
               <div class="col-sm-4">
-                <div class="card bg-light border-0 text-center p-2">
+                <div class="card text-center p-2">
                   <div class="small text-muted">Total Viandas</div>
                   <div class="fs-4 fw-bold text-primary">{{ order.requests?.length || 0 }}</div>
                 </div>
               </div>
               <div class="col-sm-4">
-                <div class="card bg-success-subtle border-0 text-center p-2">
-                  <div class="small text-success-emphasis">Regulares</div>
-                  <div class="fs-4 fw-bold text-success">
+                <div class="card text-center p-2">
+                  <div class="small text-muted">Regulares</div>
+                  <div class="fs-4 fw-bold">
                     {{ order.requests?.filter((r) => r.condition === 'Regular').length || 0 }}
                   </div>
                 </div>
               </div>
               <div class="col-sm-4">
-                <div class="card bg-warning-subtle border-0 text-center p-2">
-                  <div class="small text-warning-emphasis">Excepciones</div>
-                  <div class="fs-4 fw-bold text-warning-emphasis">
+                <div class="card text-center p-2">
+                  <div class="small text-muted">Excepciones</div>
+                  <div class="fs-4 fw-bold text-primary">
                     {{ order.requests?.filter((r) => r.condition !== 'Regular').length || 0 }}
                   </div>
                 </div>
@@ -138,7 +138,7 @@ function close() {
             <h6 class="fw-bold mb-2">Comensales y Viandas Solicitadas</h6>
             <div class="table-responsive border rounded">
               <table class="table table-hover align-middle mb-0 small">
-                <thead class="table-light">
+                <thead>
                   <tr>
                     <th>Persona</th>
                     <th>DNI</th>
@@ -153,26 +153,23 @@ function close() {
                     <td class="fw-medium">{{ r.personnel_name }}</td>
                     <td class="text-muted">{{ r.personnel_dni }}</td>
                     <td>
-                      <span class="badge bg-light text-dark border">
+                      <span class="badge badge-meal">
                         {{ r.menu_type }}
                       </span>
                     </td>
                     <td>
-                      <span class="badge bg-secondary-subtle text-secondary-emphasis">
+                      <span class="badge badge-neutral">
                         {{ r.meal_type }}
                       </span>
                     </td>
                     <td class="text-center">
                       <span
                         v-if="r.condition === 'Regular'"
-                        class="badge bg-success-subtle text-success border border-success-subtle"
+                        class="badge badge-status-regular"
                       >
                         Regular
                       </span>
-                      <span
-                        v-else
-                        class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"
-                      >
+                      <span v-else class="badge badge-status-exception">
                         Excepción
                       </span>
                     </td>
@@ -180,17 +177,17 @@ function close() {
                       <template v-if="r.authorization">
                         <span
                           v-if="r.authorization.status === 'Autorizada'"
-                          class="badge bg-success"
+                          class="badge badge-status-authorized"
                         >
                           Autorizada
                         </span>
                         <span
                           v-else-if="r.authorization.status === 'Rechazada'"
-                          class="badge bg-danger"
+                          class="badge badge-status-rejected"
                         >
                           Rechazada
                         </span>
-                        <span v-else class="badge bg-warning text-dark"> Pendiente </span>
+                        <span v-else class="badge badge-status-pending"> Pendiente </span>
                       </template>
                       <span v-else class="text-muted small">&mdash;</span>
                     </td>

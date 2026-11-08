@@ -51,7 +51,7 @@ function handleConfirm() {
       <div class="modal-content border-0 shadow">
         <div class="modal-header border-bottom py-3 px-4">
           <div class="d-flex align-items-center gap-2">
-            <span class="p-2 rounded-circle bg-danger-subtle text-danger d-inline-flex">
+            <span class="p-2 rounded-circle border text-danger d-inline-flex">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="18"
@@ -68,7 +68,7 @@ function handleConfirm() {
                 />
               </svg>
             </span>
-            <h5 id="rejectModalTitle" class="modal-title fw-bold text-dark mb-0">
+            <h5 id="rejectModalTitle" class="modal-title fw-bold mb-0">
               Rechazar Pedido #{{ orderId }}
             </h5>
           </div>
@@ -108,7 +108,7 @@ function handleConfirm() {
           </div>
         </div>
 
-        <div class="modal-footer border-top bg-light py-2 px-4">
+        <div class="modal-footer border-top py-2 px-4">
           <button
             type="button"
             class="btn btn-sm btn-outline-secondary"

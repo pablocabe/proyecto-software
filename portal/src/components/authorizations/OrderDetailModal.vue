@@ -141,9 +141,9 @@ function handleConfirm() {
     >
       <div class="modal-content border-0 shadow">
         <!-- Header Sobrio y Neutral -->
-        <div class="modal-header border-bottom py-3 px-4 bg-white">
+        <div class="modal-header border-bottom py-3 px-4">
           <div class="d-flex align-items-center gap-3 flex-wrap">
-            <span class="p-2 rounded-circle bg-light border text-dark d-inline-flex">
+            <span class="p-2 rounded-circle border d-inline-flex icon-accent">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="16"
@@ -161,22 +161,22 @@ function handleConfirm() {
             </span>
             <div>
               <div class="d-flex align-items-center gap-2 flex-wrap">
-                <h5 id="detailModalTitle" class="modal-title fw-bold text-dark mb-0">
+                <h5 id="detailModalTitle" class="modal-title fw-bold mb-0">
                   Revisión de Pedido #{{ orderId }}
                 </h5>
                 <span
                   v-if="orderDetail?.sector_name"
-                  class="badge bg-light text-dark border px-2 py-1"
+                  class="badge badge-role px-2 py-1"
                 >
                   {{ orderDetail.sector_name }}
                 </span>
                 <span
                   v-if="orderDetail?.load_date"
-                  class="badge bg-light text-secondary border px-2 py-1 font-monospace"
+                  class="badge badge-neutral px-2 py-1 font-monospace"
                 >
                   {{ orderDetail.load_date }}
                 </span>
-                <span v-if="isPastOrder" class="badge bg-light text-muted border px-2 py-1">
+                <span v-if="isPastOrder" class="badge badge-status-pending px-2 py-1">
                   Solo Lectura (Histórico)
                 </span>
               </div>
@@ -192,11 +192,11 @@ function handleConfirm() {
         </div>
 
         <!-- Body -->
-        <div class="modal-body p-4 bg-light">
+        <div class="modal-body p-4">
           <!-- Alerta de Error en línea -->
           <div
             v-if="errorMessage"
-            class="alert alert-danger alert-dismissible d-flex align-items-center gap-2 mb-3 shadow-sm border-danger-subtle fade show"
+            class="alert alert-danger alert-dismissible d-flex align-items-center gap-2 mb-3 shadow-sm fade show"
             role="alert"
           >
             <svg
@@ -225,7 +225,7 @@ function handleConfirm() {
 
           <!-- Spinner mientras carga el detalle -->
           <div v-if="loading" class="text-center py-5">
-            <div class="spinner-border text-dark" role="status">
+            <div class="spinner-border text-primary" role="status">
               <span class="visually-hidden">Cargando viandas nominadas...</span>
             </div>
             <p class="text-muted small mt-2">Cargando comensales nominados...</p>
@@ -233,12 +233,12 @@ function handleConfirm() {
 
           <template v-else-if="orderDetail">
             <!-- Panel Superior: Tarjetas de Métricas y Acciones Masivas -->
-            <div class="card border-0 shadow-sm mb-4">
-              <div class="card-body p-3 p-md-4 bg-white">
+            <div class="card shadow-sm mb-4">
+              <div class="card-body p-3 p-md-4">
                 <div class="row g-3 align-items-center">
                   <!-- Métrica 1: A Autorizar -->
                   <div class="col-sm-6 col-lg-3">
-                    <div class="p-3 rounded bg-light border">
+                    <div class="p-3 rounded border">
                       <div
                         class="small text-secondary fw-semibold text-uppercase"
                         style="font-size: 0.75rem; letter-spacing: 0.5px"
@@ -246,7 +246,7 @@ function handleConfirm() {
                         Total a Autorizar
                       </div>
                       <div class="d-flex align-items-baseline gap-2 mt-1">
-                        <span class="fs-4 fw-bold text-dark font-monospace">{{
+                        <span class="fs-4 fw-bold font-monospace">{{
                           authorizedCount
                         }}</span>
                         <span class="small text-muted">de {{ totalRequests }} viandas</span>
@@ -256,36 +256,36 @@ function handleConfirm() {
 
                   <!-- Métrica 2: Regulares -->
                   <div class="col-sm-6 col-lg-3">
-                    <div class="p-3 rounded-3 bg-success-subtle border border-success-subtle">
+                    <div class="p-3 rounded border">
                       <div
-                        class="small text-success-emphasis fw-semibold text-uppercase"
+                        class="small text-muted fw-semibold text-uppercase"
                         style="font-size: 0.75rem; letter-spacing: 0.5px"
                       >
                         Regulares
                       </div>
                       <div class="d-flex align-items-baseline gap-2 mt-1">
-                        <span class="fs-4 fw-bold text-success font-monospace">{{
+                        <span class="fs-4 fw-bold font-monospace">{{
                           regularAuthorized
                         }}</span>
-                        <span class="small text-success-emphasis">autorizadas</span>
+                        <span class="small text-muted">autorizadas</span>
                       </div>
                     </div>
                   </div>
 
                   <!-- Métrica 3: Excepciones -->
                   <div class="col-sm-6 col-lg-3">
-                    <div class="p-3 rounded-3 bg-warning-subtle border border-warning-subtle">
+                    <div class="p-3 rounded border">
                       <div
-                        class="small text-warning-emphasis fw-semibold text-uppercase"
+                        class="small text-muted fw-semibold text-uppercase"
                         style="font-size: 0.75rem; letter-spacing: 0.5px"
                       >
                         Excepciones
                       </div>
                       <div class="d-flex align-items-baseline gap-2 mt-1">
-                        <span class="fs-4 fw-bold text-warning-emphasis font-monospace">{{
+                        <span class="fs-4 fw-bold text-primary font-monospace">{{
                           exceptionAuthorized
                         }}</span>
-                        <span class="small text-warning-emphasis">autorizadas</span>
+                        <span class="small text-muted">autorizadas</span>
                       </div>
                     </div>
                   </div>
@@ -301,7 +301,7 @@ function handleConfirm() {
                     <div class="d-flex flex-column gap-1">
                       <button
                         type="button"
-                        class="btn btn-sm btn-outline-success d-inline-flex align-items-center justify-content-center gap-1"
+                        class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center gap-1"
                         :disabled="submitting || isPastOrder"
                         @click="selectAll(true)"
                       >
@@ -366,7 +366,7 @@ function handleConfirm() {
             <div class="card border-0 shadow-sm overflow-hidden">
               <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                  <thead class="table-light border-bottom">
+                  <thead class="border-bottom">
                     <tr
                       class="small text-secondary text-uppercase"
                       style="font-size: 0.75rem; letter-spacing: 0.5px"
@@ -383,11 +383,11 @@ function handleConfirm() {
                     <tr
                       v-for="(req, idx) in orderDetail.requests"
                       :key="req.request_detail_id"
-                      :class="{ 'opacity-50 bg-light': !decisions[req.request_detail_id] }"
+                      :class="{ 'opacity-50': !decisions[req.request_detail_id] }"
                     >
                       <td class="text-center text-muted small">{{ idx + 1 }}</td>
                       <td>
-                        <div class="fw-bold text-dark">
+                        <div class="fw-bold">
                           {{ req.personnel?.last_name || '' }},
                           {{ req.personnel?.first_name || '' }}
                         </div>
@@ -396,23 +396,23 @@ function handleConfirm() {
                         </div>
                       </td>
                       <td>
-                        <span class="badge bg-light text-dark border">
+                        <span class="badge badge-meal">
                           {{ req.meal_type || 'Comida' }}
                         </span>
                       </td>
                       <td>
-                        <span class="badge bg-light text-secondary border">
+                        <span class="badge badge-neutral">
                           {{ req.menu_type || 'General' }}
                         </span>
                       </td>
                       <td>
                         <span
                           v-if="req.condition === 'Regular'"
-                          class="badge bg-light text-dark border px-2 py-1"
+                          class="badge badge-status-regular px-2 py-1"
                         >
                           Regular
                         </span>
-                        <span v-else class="badge bg-light text-secondary border px-2 py-1">
+                        <span v-else class="badge badge-status-exception px-2 py-1">
                           Excepción
                         </span>
                       </td>
@@ -435,11 +435,11 @@ function handleConfirm() {
                           >
                             <span
                               v-if="decisions[req.request_detail_id]"
-                              class="badge bg-light text-dark border px-2 py-1"
+                              class="badge badge-status-authorized px-2 py-1"
                             >
                               Autorizada
                             </span>
-                            <span v-else class="badge bg-light text-muted border px-2 py-1">
+                            <span v-else class="badge badge-status-pending px-2 py-1">
                               No autorizada
                             </span>
                           </label>
@@ -454,7 +454,7 @@ function handleConfirm() {
         </div>
 
         <!-- Footer -->
-        <div class="modal-footer border-top bg-white d-flex justify-content-between py-3 px-4">
+        <div class="modal-footer border-top d-flex justify-content-between py-3 px-4">
           <div v-if="isPastOrder" class="text-muted small d-flex align-items-center gap-1">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -508,7 +508,7 @@ function handleConfirm() {
             <button
               v-if="!isPastOrder"
               type="button"
-              class="btn btn-dark btn-sm d-inline-flex align-items-center gap-2 px-3"
+              class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3"
               :disabled="submitting || loading"
               @click="handleConfirm"
             >

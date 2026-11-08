@@ -11,16 +11,16 @@ const props = defineProps({
 
 const badgeClass = computed(() => {
   const s = (props.status || '').toLowerCase();
-  if (s.includes('confirm')) {
-    return 'badge bg-success-subtle text-success border border-success-subtle';
+  if (s.includes('confirm') || s.includes('autoriz')) {
+    return 'badge badge-status-authorized';
   }
-  if (s.includes('pend') || s.includes('espera')) {
-    return 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+  if (s.includes('pend') || s.includes('espera') || s.includes('revis')) {
+    return 'badge badge-status-review';
   }
   if (s.includes('rechaz') || s.includes('cancel')) {
-    return 'badge bg-danger-subtle text-danger border border-danger-subtle';
+    return 'badge badge-status-rejected';
   }
-  return 'badge bg-secondary-subtle text-secondary border border-secondary-subtle';
+  return 'badge badge-status-pending';
 });
 </script>
 

@@ -155,7 +155,7 @@ onMounted(() => {
         <h1 class="h3 mb-0">Historial de Pedidos</h1>
         <div class="text-muted small">
           Sector:
-          <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6">
+          <span class="badge badge-role fs-6">
             {{ sessionStore.user?.sector?.name || 'Sin sector asignado' }}
           </span>
         </div>
@@ -222,7 +222,7 @@ onMounted(() => {
       <div v-else class="card shadow-sm border-0">
         <div class="table-responsive">
           <table class="table table-hover align-middle mb-0">
-            <thead class="table-light small">
+            <thead class="small">
               <tr>
                 <th scope="col" style="width: 70px">#ID</th>
                 <th scope="col">Fecha de Consumo</th>
@@ -247,7 +247,7 @@ onMounted(() => {
                   <PedidoStatusBadge :status="order.status" />
                 </td>
                 <td>
-                  <span class="badge bg-light text-dark border px-2 py-1 fs-7">
+                  <span class="badge badge-neutral px-2 py-1 fs-7">
                     {{ order.total_requests }} vianda{{ order.total_requests === 1 ? '' : 's' }}
                   </span>
                   <div
@@ -303,7 +303,7 @@ onMounted(() => {
         <!-- Paginador -->
         <div
           v-if="pagination.total_pages > 1"
-          class="card-footer bg-white d-flex justify-content-between align-items-center py-2"
+          class="card-footer d-flex justify-content-between align-items-center py-2"
         >
           <span class="small text-muted">
             Mostrando página {{ pagination.page }} de {{ pagination.total_pages }} ({{

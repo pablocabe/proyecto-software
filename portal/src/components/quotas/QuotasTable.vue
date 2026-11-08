@@ -22,7 +22,7 @@ const emit = defineEmits(['edit', 'delete']);
   <div class="card border-0 shadow-sm mb-4">
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0">
-        <thead class="table-light border-bottom">
+        <thead class="border-bottom">
           <tr class="small text-secondary text-uppercase" style="letter-spacing: 0.5px">
             <th scope="col" style="width: 80px">ID</th>
             <th scope="col">Sector</th>
@@ -35,15 +35,15 @@ const emit = defineEmits(['edit', 'delete']);
           <tr v-for="q in quotas" :key="q.id">
             <td class="fw-semibold font-monospace small text-muted">#{{ q.id }}</td>
             <td>
-              <span class="fw-bold text-dark">{{ q.sector_name || `Sector #${q.sector_id}` }}</span>
+              <span class="fw-bold">{{ q.sector_name || `Sector #${q.sector_id}` }}</span>
             </td>
             <td>
-              <span class="badge bg-light text-dark border">
+              <span class="badge badge-meal">
                 {{ mealNames[q.meal_type_id] || `Comida #${q.meal_type_id}` }}
               </span>
             </td>
             <td class="text-center">
-              <span class="badge bg-light text-dark border font-monospace px-2 py-1 fs-6">
+              <span class="badge badge-neutral font-monospace px-2 py-1 fs-6">
                 {{ q.amount }} viandas
               </span>
             </td>
@@ -53,7 +53,7 @@ const emit = defineEmits(['edit', 'delete']);
                 <button
                   v-tooltip="'Modificar cupo'"
                   type="button"
-                  class="btn btn-outline-secondary text-dark"
+                  class="btn btn-outline-primary"
                   aria-label="Modificar cupo"
                   @click="emit('edit', q)"
                 >

@@ -146,9 +146,9 @@ function handleConfirm() {
     <div class="modal-dialog modal-dialog-centered" role="document">
       <div class="modal-content border-0 shadow">
         <!-- Header minimalista y sobrio -->
-        <div class="modal-header border-bottom py-3 px-4 bg-white">
+        <div class="modal-header border-bottom py-3 px-4">
           <div class="d-flex align-items-center gap-2">
-            <span class="p-2 rounded-circle bg-light border text-dark d-inline-flex">
+            <span class="p-2 rounded-circle border d-inline-flex icon-accent">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="16"
@@ -161,7 +161,7 @@ function handleConfirm() {
                 />
               </svg>
             </span>
-            <h5 id="quotaModalTitle" class="modal-title fw-bold text-dark mb-0">
+            <h5 id="quotaModalTitle" class="modal-title fw-bold mb-0">
               {{ isEditing ? 'Modificar Cupo' : 'Asignar Cupo de Comida' }}
             </h5>
           </div>
@@ -174,11 +174,11 @@ function handleConfirm() {
           ></button>
         </div>
 
-        <div class="modal-body p-4 bg-light">
+        <div class="modal-body p-4">
           <!-- Alerta de Error en línea -->
           <div
             v-if="errorMessage"
-            class="alert alert-danger alert-dismissible d-flex align-items-center gap-2 mb-3 shadow-sm border-danger-subtle fade show"
+            class="alert alert-danger alert-dismissible d-flex align-items-center gap-2 mb-3 shadow-sm fade show"
             role="alert"
           >
             <svg
@@ -213,7 +213,7 @@ function handleConfirm() {
             <select
               id="quotaSectorSelect"
               v-model="sectorId"
-              class="form-select bg-white border"
+              class="form-select"
               :disabled="loading"
               required
             >
@@ -233,7 +233,7 @@ function handleConfirm() {
               <div v-if="!isEditing && availableMealTypes.length > 1" class="small">
                 <button
                   type="button"
-                  class="btn btn-link btn-sm p-0 text-decoration-none me-2 text-dark fw-semibold"
+                  class="btn btn-link btn-sm p-0 text-decoration-none me-2 fw-semibold"
                   :disabled="loading"
                   @click="selectAll(true)"
                 >
@@ -263,7 +263,7 @@ function handleConfirm() {
             <select
               v-else-if="isEditing"
               v-model="editMealTypeId"
-              class="form-select bg-white border"
+              class="form-select"
               :disabled="loading"
               required
             >
@@ -279,8 +279,8 @@ function handleConfirm() {
                   class="card h-100 border transition-all"
                   :class="
                     selectedMealTypeIds.includes(m.id)
-                      ? 'border-dark bg-white shadow-sm'
-                      : 'border-secondary-subtle bg-white opacity-75'
+                      ? 'border-primary shadow-sm'
+                      : 'opacity-75'
                   "
                   style="cursor: pointer"
                   @click="toggleMeal(m.id)"
@@ -288,7 +288,7 @@ function handleConfirm() {
                   <div
                     class="card-body py-2 px-3 d-flex align-items-center justify-content-between"
                   >
-                    <span class="small fw-semibold text-dark">{{ m.name }}</span>
+                    <span class="small fw-semibold">{{ m.name }}</span>
                     <input
                       class="form-check-input mt-0"
                       type="checkbox"
@@ -313,7 +313,7 @@ function handleConfirm() {
               type="number"
               min="1"
               max="999"
-              class="form-control bg-white border"
+              class="form-control"
               placeholder="Ej: 15"
               :disabled="loading || (!isEditing && availableMealTypes.length === 0)"
               required
@@ -325,7 +325,7 @@ function handleConfirm() {
         </div>
 
         <!-- Footer -->
-        <div class="modal-footer border-top bg-white py-3 px-4">
+        <div class="modal-footer border-top py-3 px-4">
           <button
             type="button"
             class="btn btn-sm btn-outline-secondary"
@@ -336,7 +336,7 @@ function handleConfirm() {
           </button>
           <button
             type="button"
-            class="btn btn-sm btn-dark"
+            class="btn btn-sm btn-primary"
             :disabled="
               !sectorId ||
               Number(amount) <= 0 ||

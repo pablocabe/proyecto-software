@@ -99,7 +99,7 @@ function handleClose() {
 
           <div v-if="results.length > 0" class="table-responsive border rounded">
             <table class="table table-hover align-middle mb-0">
-              <thead class="table-light small">
+              <thead class="small">
                 <tr>
                   <th>Apellido y Nombre</th>
                   <th>DNI</th>
@@ -112,7 +112,7 @@ function handleClose() {
                   <td>{{ p.last_name }}, {{ p.first_name }}</td>
                   <td>{{ p.dni }}</td>
                   <td>
-                    <span class="badge bg-light text-dark border">
+                    <span class="badge badge-meal">
                       {{ p.menu_type?.name || 'General' }}
                     </span>
                   </td>
@@ -124,7 +124,7 @@ function handleClose() {
                     >
                       Ya incorporado
                     </button>
-                    <button v-else class="btn btn-sm btn-success" @click="handleAdd(p)">
+                    <button v-else class="btn btn-sm btn-primary" @click="handleAdd(p)">
                       + Incorporar al pedido
                     </button>
                   </td>

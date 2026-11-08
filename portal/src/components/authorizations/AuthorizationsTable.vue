@@ -13,7 +13,7 @@ const emit = defineEmits(['inspect', 'reject']);
   <div class="card border-0 shadow-sm mb-4">
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0">
-        <thead class="table-light border-bottom">
+        <thead class="border-bottom">
           <tr class="small text-secondary text-uppercase" style="letter-spacing: 0.5px">
             <th scope="col" style="width: 80px">ID</th>
             <th scope="col">Fecha</th>
@@ -28,14 +28,14 @@ const emit = defineEmits(['inspect', 'reject']);
         <tbody>
           <tr v-for="order in orders" :key="order.id">
             <td class="fw-semibold font-monospace small text-muted">#{{ order.id }}</td>
-            <td class="fw-medium text-dark">{{ order.load_date }}</td>
+            <td class="fw-medium">{{ order.load_date }}</td>
             <td>
-              <span class="fw-bold text-dark">{{ order.sector_name || 'Sector Desconocido' }}</span>
+              <span class="fw-bold">{{ order.sector_name || 'Sector Desconocido' }}</span>
             </td>
 
             <!-- Pedidas -->
             <td class="text-center">
-              <span class="badge bg-light text-dark border px-2 py-1 fs-6">
+              <span class="badge badge-neutral px-2 py-1 fs-6">
                 {{ order.total_requested }}
               </span>
               <div class="small text-muted mt-1">
@@ -49,8 +49,8 @@ const emit = defineEmits(['inspect', 'reject']);
                 class="badge px-2 py-1 fs-6"
                 :class="
                   order.total_authorized > 0
-                    ? 'bg-success-subtle text-success border border-success-subtle'
-                    : 'bg-light text-muted border'
+                    ? 'badge-status-authorized'
+                    : 'badge-neutral text-muted'
                 "
               >
                 {{ order.total_authorized }}
@@ -63,7 +63,7 @@ const emit = defineEmits(['inspect', 'reject']);
                 <span
                   v-for="(count, meal) in order.requested_by_meal"
                   :key="meal"
-                  class="badge bg-light text-secondary border"
+                  class="badge badge-meal"
                 >
                   {{ meal }}: {{ count }}
                 </span>
@@ -74,21 +74,18 @@ const emit = defineEmits(['inspect', 'reject']);
             <td>
               <span
                 v-if="order.status === 'Autorizado'"
-                class="badge bg-success-subtle text-success border border-success-subtle"
+                class="badge badge-status-authorized"
               >
                 Autorizado
               </span>
               <span
                 v-else-if="order.status === 'Rechazado'"
-                class="badge bg-danger-subtle text-danger border border-danger-subtle"
+                class="badge badge-status-rejected"
                 :title="order.rejection_reason"
               >
                 Rechazado
               </span>
-              <span
-                v-else
-                class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"
-              >
+              <span v-else class="badge badge-status-review">
                 Pendiente
               </span>
             </td>

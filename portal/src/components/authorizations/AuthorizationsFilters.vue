@@ -114,7 +114,7 @@ const emit = defineEmits([
           >
             Siguiente &rarr;
           </button>
-          <span class="badge bg-light text-dark border ms-2 px-3 py-2 font-monospace small">
+          <span class="badge badge-neutral ms-2 px-3 py-2 font-monospace small">
             {{ periodLabel }}
           </span>
         </div>
@@ -270,7 +270,7 @@ const emit = defineEmits([
             @click="emit('quick-date', d.date)"
           >
             {{ d.date }}
-            <span v-if="d.pending_count > 0" class="badge bg-danger rounded-circle ms-1">
+            <span v-if="d.pending_count > 0" class="badge badge-status-review rounded-circle ms-1">
               {{ d.pending_count }}
             </span>
           </button>
