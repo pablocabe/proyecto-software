@@ -1,4 +1,6 @@
 <script setup>
+import { formatDMY } from '../../composables/useDatePeriod.js';
+
 defineProps({
   startDate: {
     type: String,
@@ -269,9 +271,12 @@ const emit = defineEmits([
             style="font-size: 0.75rem; padding: 2px 8px"
             @click="emit('quick-date', d.date)"
           >
-            {{ d.date }}
-            <span v-if="d.pending_count > 0" class="badge bg-danger rounded-circle ms-1">
-              {{ d.pending_count }}
+            {{ formatDMY(d.date) }}
+            <span
+              v-if="(d.pending_count ?? d.pending) > 0"
+              class="badge bg-danger rounded-circle ms-1"
+            >
+              {{ d.pending_count ?? d.pending }}
             </span>
           </button>
         </div>
