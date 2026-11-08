@@ -55,6 +55,8 @@ class AuthorizationRepository:
         name: str | None = None,
         sector_id: int | None = None,
         meal_type_id: int | None = None,
+        menu_type_id: int | None = None,
+        condition: str | None = None,
         person_id: int | None = None,
         page: int | None = None,
         per_page: int | None = None,
@@ -110,6 +112,12 @@ class AuthorizationRepository:
 
         if meal_type_id is not None:
             stmt = stmt.where(RequestDetail.meal_type_id == meal_type_id)
+
+        if menu_type_id is not None:
+            stmt = stmt.where(RequestDetail.menu_type_id == menu_type_id)
+
+        if condition is not None:
+            stmt = stmt.where(RequestDetail.condition == condition)
 
         count_stmt = select(func.count()).select_from(stmt.subquery())
         total = db.session.scalar(count_stmt) or 0

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
+import { formatYMD, formatDMY } from '../../composables/useDatePeriod.js';
 
 const props = defineProps({
   show: {
@@ -39,8 +40,15 @@ const isPastOrder = computed(() => {
   if (!props.orderDetail) return false;
   const loadDateStr = props.orderDetail.load_date;
   if (!loadDateStr) return false;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = formatYMD(new Date());
   return loadDateStr < today;
+});
+
+const isReadOnly = computed(() => isPastOrder.value || props.orderDetail?.status === 'Rechazado');
+
+const canReject = computed(() => {
+  if (!props.orderDetail || isPastOrder.value) return false;
+  return props.orderDetail.status !== 'Autorizado' && props.orderDetail.status !== 'Rechazado';
 });
 
 watch(
@@ -56,7 +64,7 @@ watch(
       if (auth && auth.status) {
         map[req.request_detail_id] = auth.status.toLowerCase() === 'autorizada';
       } else {
-        map[req.request_detail_id] = true;
+        map[req.request_detail_id] = false;
       }
     }
     decisions.value = map;
@@ -174,10 +182,10 @@ function handleConfirm() {
                   v-if="orderDetail?.load_date"
                   class="badge badge-neutral px-2 py-1 font-monospace"
                 >
-                  {{ orderDetail.load_date }}
+                  {{ formatDMY(orderDetail.load_date) }}
                 </span>
-                <span v-if="isPastOrder" class="badge badge-status-pending px-2 py-1">
-                  Solo Lectura (Histórico)
+                <span v-if="isReadOnly" class="badge badge-status-pending px-2 py-1">
+                  Solo Lectura
                 </span>
               </div>
             </div>
@@ -302,7 +310,7 @@ function handleConfirm() {
                       <button
                         type="button"
                         class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center gap-1"
-                        :disabled="submitting || isPastOrder"
+                        :disabled="submitting || isReadOnly"
                         @click="selectAll(true)"
                       >
                         <svg
@@ -321,7 +329,7 @@ function handleConfirm() {
                       <button
                         type="button"
                         class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center gap-1"
-                        :disabled="submitting || isPastOrder"
+                        :disabled="submitting || isReadOnly"
                         @click="selectOnlyRegulars"
                       >
                         <svg
@@ -340,7 +348,7 @@ function handleConfirm() {
                       <button
                         type="button"
                         class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1"
-                        :disabled="submitting || isPastOrder"
+                        :disabled="submitting || isReadOnly"
                         @click="selectAll(false)"
                       >
                         <svg
@@ -426,7 +434,7 @@ function handleConfirm() {
                             type="checkbox"
                             role="switch"
                             :checked="decisions[req.request_detail_id]"
-                            :disabled="submitting || isPastOrder"
+                            :disabled="submitting || isReadOnly"
                             @change="toggleItem(req.request_detail_id)"
                           />
                           <label
@@ -455,7 +463,7 @@ function handleConfirm() {
 
         <!-- Footer -->
         <div class="modal-footer border-top d-flex justify-content-between py-3 px-4">
-          <div v-if="isPastOrder" class="text-muted small d-flex align-items-center gap-1">
+          <div v-if="isReadOnly" class="text-muted small d-flex align-items-center gap-1">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="14"
@@ -468,11 +476,11 @@ function handleConfirm() {
                 d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"
               />
             </svg>
-            <span>Período anterior: solo lectura. No se permiten modificaciones.</span>
+            <span>Solo lectura: no se permiten modificaciones sobre este pedido.</span>
           </div>
 
           <button
-            v-else
+            v-else-if="canReject"
             type="button"
             class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1"
             :disabled="submitting || loading"
@@ -495,6 +503,7 @@ function handleConfirm() {
             </svg>
             Rechazar Pedido Completo
           </button>
+          <div v-else></div>
 
           <div class="d-flex gap-2">
             <button
@@ -503,10 +512,10 @@ function handleConfirm() {
               :disabled="submitting"
               @click="handleClose"
             >
-              {{ isPastOrder ? 'Cerrar' : 'Cancelar' }}
+              {{ isReadOnly ? 'Cerrar' : 'Cancelar' }}
             </button>
             <button
-              v-if="!isPastOrder"
+              v-if="!isReadOnly"
               type="button"
               class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3"
               :disabled="submitting || loading"

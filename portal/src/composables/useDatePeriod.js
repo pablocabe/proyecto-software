@@ -25,6 +25,18 @@ export function formatYMD(dateObj) {
 }
 
 /**
+ * Formatea una cadena YYYY-MM-DD al formato visual dd/mm/aaaa requerido por el enunciado.
+ * @param {string} dateStr
+ * @returns {string}
+ */
+export function formatDMY(dateStr) {
+  if (!dateStr || typeof dateStr !== 'string') return '';
+  const parts = dateStr.slice(0, 10).split('-');
+  if (parts.length !== 3) return dateStr;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+/**
  * Composable para gestionar la navegación de períodos temporales (vistas diaria y semanal).
  * Encapsula la matemática de semanas, días y sincronización reactiva de rangos de fechas.
  *
@@ -117,9 +129,9 @@ export function useDatePeriod(initialMode = 'day') {
 
   const periodLabel = computed(() => {
     if (startDate.value === endDate.value) {
-      return startDate.value;
+      return formatDMY(startDate.value);
     }
-    return `${startDate.value} al ${endDate.value}`;
+    return `${formatDMY(startDate.value)} al ${formatDMY(endDate.value)}`;
   });
 
   return {

@@ -226,6 +226,9 @@ def list_authorized_meals():
     name = request.args.get("nombre") or request.args.get("name") or request.args.get("nya")
     sector_id_str = request.args.get("sector_id") or request.args.get("sector")
     meal_type_id_str = request.args.get("meal_type_id") or request.args.get("meal_type")
+    menu_type_id_str = request.args.get("menu_type_id") or request.args.get("menu_type")
+    condition_str = request.args.get("condition") or request.args.get("condicion")
+    status_str = request.args.get("status") or request.args.get("estado")
 
     if formato == "csv":
         if role_name_of(g.api_user) != ROLE_SERVICIO_ALIMENTACION:
@@ -243,6 +246,7 @@ def list_authorized_meals():
             )
             sector_id = _parse_int(sector_id_str)
             meal_type_id = _parse_int(meal_type_id_str)
+            menu_type_id = _parse_int(menu_type_id_str)
         except ValueError:
             return _api_error(
                 "bad_request",
@@ -254,14 +258,25 @@ def list_authorized_meals():
         if end_date < start_date:
             return _api_error("bad_request", "El rango de fechas es inválido.", 400)
 
-        rows = AuthorizationService.export_authorized_meals_rows(
-            start_date=start_date,
-            end_date=end_date,
-            dni=dni,
-            name=name,
-            sector_id=sector_id,
-            meal_type_id=meal_type_id,
-        )
+        try:
+            rows = AuthorizationService.export_authorized_meals_rows(
+                start_date=start_date,
+                end_date=end_date,
+                dni=dni,
+                name=name,
+                sector_id=sector_id,
+                meal_type_id=meal_type_id,
+                menu_type_id=menu_type_id,
+                condition=condition_str,
+                status=status_str,
+            )
+        except AuthorizationValidationError as e:
+            return _api_error(
+                "bad_request",
+                str(e),
+                e.status_code,
+                fields=e.errors if isinstance(e.errors, dict) else None,
+            )
         payload = generate_csv_bytes(
             [
                 "apellido y nombre",

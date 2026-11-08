@@ -107,19 +107,39 @@ async function handleSaveQuota(payload) {
             amount: payload.amount,
           });
           successCount++;
-        } catch {
-          const existing = quotas.value.find(
-            (q) => q.sector_id === payload.sectorId && q.meal_type_id === mId,
-          );
-          if (existing) {
-            await updateQuota(existing.id, {
-              sectorId: payload.sectorId,
-              mealTypeId: mId,
-              amount: payload.amount,
-            });
-            successCount++;
+        } catch (err) {
+          if (err?.status === 409) {
+            let existing = quotas.value.find(
+              (q) => q.sector_id === payload.sectorId && q.meal_type_id === mId,
+            );
+            if (!existing) {
+              const res = await listQuotas({
+                sectorId: payload.sectorId,
+                mealTypeId: mId,
+                perPage: 10,
+              });
+              const items = Array.isArray(res) ? res : res?.data || [];
+              existing = items.find(
+                (q) => q.sector_id === payload.sectorId && q.meal_type_id === mId,
+              );
+            }
+            if (existing) {
+              await updateQuota(existing.id, {
+                sectorId: payload.sectorId,
+                mealTypeId: mId,
+                amount: payload.amount,
+              });
+              successCount++;
+            } else {
+              throw err;
+            }
+          } else {
+            throw err;
           }
         }
+      }
+      if (successCount === 0) {
+        throw new Error('No se pudo configurar ningún cupo.');
       }
       feedback.success(`Se configuraron los cupos para ${successCount} comida(s).`);
     } else {

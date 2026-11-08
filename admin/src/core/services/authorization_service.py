@@ -93,7 +93,13 @@ class AuthorizationService:
         order: Order, expected_updated_at: str | datetime | None
     ) -> None:
         """Verifica que el pedido no haya sido modificado desde que el cliente lo consultó."""
-        if expected_updated_at is None or order.updated_at is None:
+        if expected_updated_at is None or (
+            isinstance(expected_updated_at, str) and not expected_updated_at.strip()
+        ):
+            raise AuthorizationBadRequestError(
+                {"updated_at": "El campo updated_at es obligatorio para autorizar el pedido."}
+            )
+        if order.updated_at is None:
             return
 
         try:
@@ -569,6 +575,26 @@ class AuthorizationService:
         return results, total_count
 
     @staticmethod
+    def _normalize_condition(condition: str | None) -> str | None:
+        """Normaliza el filtro de condición ('Regular' / 'Excepcion' / None)."""
+        if not condition or not condition.strip():
+            return None
+        cond_clean = condition.strip().lower().replace("ó", "o")
+        if cond_clean == "regular":
+            return "Regular"
+        if cond_clean in ("excepcion", "exception"):
+            return "Excepcion"
+        if cond_clean in ("todas", "all", "todos"):
+            return None
+        raise AuthorizationBadRequestError(
+            {
+                "condition": (
+                    f"Condición inválida '{condition}'. Use 'regular', 'excepcion' o 'todas'."
+                )
+            }
+        )
+
+    @staticmethod
     def get_authorized_meals(
         *,
         specific_date: date | None = None,
@@ -576,6 +602,8 @@ class AuthorizationService:
         name: str | None = None,
         sector_id: int | None = None,
         meal_type_id: int | None = None,
+        menu_type_id: int | None = None,
+        condition: str | None = None,
         person_id: int | None = None,
         page: int | None = None,
         per_page: int | None = None,
@@ -585,12 +613,15 @@ class AuthorizationService:
         Utilizado por Sector Comedor para verificar autorización y estado de entrega.
         Con `page`/`per_page` pagina; sin ellos devuelve el listado completo.
         """
+        normalized_condition = AuthorizationService._normalize_condition(condition)
         meals, total = AuthorizationRepository.get_authorized_meals(
             specific_date=specific_date,
             dni=dni,
             name=name,
             sector_id=sector_id,
             meal_type_id=meal_type_id,
+            menu_type_id=menu_type_id,
+            condition=normalized_condition,
             person_id=person_id,
             page=page,
             per_page=per_page,
@@ -632,6 +663,9 @@ class AuthorizationService:
         name: str | None = None,
         sector_id: int | None = None,
         meal_type_id: int | None = None,
+        menu_type_id: int | None = None,
+        condition: str | None = None,
+        status: str | None = None,
     ) -> list[dict[str, str]]:
         """Una fila por persona para el CSV de GET /api/authorized-meals.
 
@@ -639,6 +673,8 @@ class AuthorizationService:
         paginar. Cada comida queda en Sí o No. El sector es el del pedido
         que autorizó la vianda; si hay más de uno, se listan.
         """
+        normalized_condition = AuthorizationService._normalize_condition(condition)
+        allowed_statuses = _resolve_order_statuses(status, pending_includes_review=False)
         meals, _total = AuthorizationRepository.get_authorized_meals(
             start_date=start_date,
             end_date=end_date,
@@ -646,7 +682,16 @@ class AuthorizationService:
             name=name,
             sector_id=sector_id,
             meal_type_id=meal_type_id,
+            menu_type_id=menu_type_id,
+            condition=normalized_condition,
         )
+        if allowed_statuses is not None:
+            allowed_set = set(allowed_statuses)
+            meals = [
+                req
+                for req in meals
+                if req.order is not None and OrderService.get_order_status(req.order) in allowed_set
+            ]
         people: dict[int, dict[str, Any]] = {}
         for req in meals:
             person = req.personnel
