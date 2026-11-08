@@ -23,6 +23,13 @@ const menuItems = [
 const visibleItems = computed(() => {
   return menuItems.filter((item) => item.roles.includes(session.user?.role));
 });
+
+const isItemActive = (itemName) => {
+  if (itemName === 'jefe-pedidos' && route.name === 'jefe-historial') {
+    return true;
+  }
+  return route.name === itemName;
+};
 </script>
 
 <template>

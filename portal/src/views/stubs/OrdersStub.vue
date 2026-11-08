@@ -1,21 +1,29 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 
 import EmptyState from '../../components/layout/EmptyState.vue';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
+import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 
-const isLoading = ref(false);
+const isLoading = ref(true);
 const pedidos = ref([]);
+const showDialog = ref(false);
+
+onMounted(() => {
+  setTimeout(() => {
+    isLoading.value = false;
+  }, 1000);
+});
 </script>
 
 <template>
   <div class="p-4">
     <h2 class="mb-4">Pedidos del Sector</h2>
 
-    <!-- Estado 1: Cargando -->
+    <!-- Cargando -->
     <LoadingBlock v-if="isLoading" text="Buscando pedidos..." />
 
-    <!-- Estado 2: Sin datos -->
+    <!-- Sin datos -->
     <EmptyState
       v-else-if="pedidos.length === 0"
       title="No hay pedidos pendientes"
@@ -23,12 +31,25 @@ const pedidos = ref([]);
     >
       <template #action>
         <button class="btn btn-primary mt-2">Nuevo Pedido</button>
+        <!-- Botón falso para probar el ConfirmDialog -->
+        <button class="btn btn-danger mt-2 ms-2" @click="showDialog = true">
+          Cancelar Pedido
+        </button>
       </template>
     </EmptyState>
 
-    <!-- Estado 3: Con datos -->
+    <!-- Con datos -->
     <div v-else>
       <p>Acá irá la tabla de pedidos.</p>
     </div>
+
+    <!-- El diálogo que salta por encima de todo -->
+    <ConfirmDialog
+      v-if="showDialog"
+      title="Confirmar cancelación"
+      message="¿Estás seguro de que querés cancelar este pedido? Esta acción no se puede deshacer."
+      @confirm="showDialog = false"
+      @cancel="showDialog = false"
+    />
   </div>
 </template>

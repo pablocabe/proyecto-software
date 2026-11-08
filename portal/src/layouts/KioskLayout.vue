@@ -54,6 +54,13 @@ const toggleMenu = () => {
             style="bottom: 100%; right: 0; left: auto; position: absolute"
           >
             <li><h6 class="dropdown-header">Sector Comedor</h6></li>
+
+            <li><button class="dropdown-item" type="button" @click.prevent>Entregas del turno</button></li>
+            <li><button class="dropdown-item" type="button" @click.prevent>Totales del día</button></li>
+            <li><button class="dropdown-item" type="button" @click.prevent>Registrar vianda</button></li>
+
+            <li><hr class="dropdown-divider"></li>
+
             <li>
               <button class="dropdown-item text-danger" type="button" @click="handleLogout">
                 Cerrar sesión
