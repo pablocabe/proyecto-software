@@ -1,4 +1,10 @@
 <script setup>
+import ReportKpis from '../../components/reportes/ReportKpis.vue';
+import {
+  getRequestsSummary,
+  getAuthorizationsSummary,
+  getDeliveriesSummary,
+} from '../../modules/reportes/services/summariesApi.js';
 import { reactive, ref } from 'vue';
 import ReportFilters from '../../components/reportes/ReportFilters.vue';
 import { onMounted } from 'vue';
@@ -19,9 +25,44 @@ const filters = reactive({
 const sectors = ref([]);
 const mealTypes = ref([]);
 const menuTypes = ref([]);
+const requestsSummary = ref(null);
+const authorizationsSummary = ref(null);
+const deliveriesSummary = ref(null);
+const reportsError = ref('');
 
-function applyFilters() {
-  console.log('Filtros seleccionados:', { ...filters });
+async function applyFilters() {
+  if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
+    reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
+    return;
+  }
+
+  loading.value = true;
+  reportsError.value = '';
+
+  const params = {
+    start_date: filters.startDate,
+    end_date: filters.endDate,
+    sector_id: filters.sectorId,
+    meal_type_id: filters.mealTypeId,
+    menu_type_id: filters.menuTypeId,
+    condition: filters.condition,
+  };
+
+  try {
+    const [requests, authorizations, deliveries] = await Promise.all([
+      getRequestsSummary(params),
+      getAuthorizationsSummary(params),
+      getDeliveriesSummary(params),
+    ]);
+
+    requestsSummary.value = requests;
+    authorizationsSummary.value = authorizations;
+    deliveriesSummary.value = deliveries;
+  } catch (error) {
+    reportsError.value = error.message || 'No se pudieron cargar los reportes.';
+  } finally {
+    loading.value = false;
+  }
 }
 
 function clearFilters() {
@@ -75,4 +116,15 @@ onMounted(() => {
       @clear="clearFilters"
     />
   </section>
+
+  <div v-if="reportsError" class="alert alert-danger" role="alert">
+    {{ reportsError }}
+  </div>
+
+  <ReportKpis
+    :requests="requestsSummary"
+    :authorizations="authorizationsSummary"
+    :deliveries="deliveriesSummary"
+    :loading="loading"
+  />
 </template>
