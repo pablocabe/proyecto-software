@@ -65,7 +65,7 @@ const routes = [
   {
     path: '/reportes',
     name: 'alimentacion-reportes',
-    component: () => import('../views/stubs/ReportsStub.vue'),
+    component: () => import('../views/reportes/ReportesView.vue'),
     meta: {
       layout: 'app',
       roles: [ROLE_ALIMENTACION],
