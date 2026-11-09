@@ -22,7 +22,7 @@ from core.services.personnel_service import (
 )
 from core.services.sector_service import SectorNotFoundError
 from core.validators.personnel_validator import PersonnelFormDTO
-from web.helpers.api_pagination import clip_per_page, paginated_json, parse_page_args
+from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required
 
 personnel_api_bp = Blueprint("api_personnel", __name__, url_prefix="/api/personnel")
@@ -38,13 +38,6 @@ def _error(code: str, message: str, status: int = 400, fields: dict | None = Non
     if fields is not None:
         payload["error"]["fields"] = fields
     return jsonify(payload), status
-
-
-def _parse_int(value: str | None) -> int | None:
-    """Parsea un entero de query; vacío → None; inválido → ValueError."""
-    if not value or not value.strip():
-        return None
-    return int(value.strip())
 
 
 def _validation_error(error: ValidationError):
@@ -110,10 +103,9 @@ def _person_dict(person: Personnel) -> dict:
 def list_personnel():
     """Buscar y listar personal con scoping automático por rol."""
     try:
-        sector_id = _parse_int(request.args.get("sector_id"))
-        personnel_type_id = _parse_int(request.args.get("personnel_type_id"))
-        page = max(1, _parse_int(request.args.get("page")) or 1)
-        per_page = clip_per_page(_parse_int(request.args.get("per_page")))
+        sector_id = parse_int(request.args.get("sector_id"))
+        personnel_type_id = parse_int(request.args.get("personnel_type_id"))
+        page, per_page = parse_page_args()
     except ValueError:
         return _error("bad_request", "Parámetros de filtro o paginación inválidos.", 400)
 
@@ -239,7 +231,10 @@ def delete_personnel(person_id: int):
 @api_permission_required("personnel_show")
 def list_sector_personnel(sector_id: int):
     """Personal activo de un sector (Jefe: solo su propio sector_id)."""
-    page, per_page = parse_page_args()
+    try:
+        page, per_page = parse_page_args()
+    except ValueError:
+        return _error("bad_request", "Parámetros de paginación inválidos.", 400)
 
     try:
         items, total = PersonnelService.list_by_sector_for_actor(

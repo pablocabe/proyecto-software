@@ -15,6 +15,9 @@ Contrato de respuesta:
     }
 
 Si ``total`` es 0, ``total_pages`` es 1 para que la UI no quede en página 0.
+
+Regla de query: entero mal tipeado → ``ValueError`` (el caller responde 400);
+``per_page`` por encima del tope de Ajustes → se clippea a ese máximo.
 """
 
 from __future__ import annotations
@@ -24,16 +27,30 @@ from flask import jsonify, request
 from core.services.system_setting_service import SystemSettingService
 
 
+def parse_int(value: str | None) -> int | None:
+    """Parsea un entero de query; vacío → None; no-entero → ValueError."""
+    if value is None:
+        return None
+    raw = str(value).strip()
+    if not raw:
+        return None
+    return int(raw)
+
+
 def clip_per_page(raw: int | None) -> int:
-    """Acota ``per_page`` al máximo de Ajustes (o ese máximo si viene vacío/inválido)."""
+    """Acota ``per_page`` al máximo de Ajustes (o ese máximo si viene vacío/fuera de rango)."""
     max_pp = SystemSettingService.get_items_per_page()
     return raw if (raw and 1 <= raw <= max_pp) else max_pp
 
 
 def parse_page_args() -> tuple[int, int]:
-    """Lee ``page`` y ``per_page`` del query string (estilo Flask ``type=int``)."""
-    page = max(1, request.args.get("page", default=1, type=int) or 1)
-    return page, clip_per_page(request.args.get("per_page", type=int))
+    """Lee ``page`` y ``per_page`` del query string.
+
+    ``page`` ausente o menor a 1 → 1. ``per_page`` ausente o fuera de tope → clip.
+    Valor no entero → ValueError (el endpoint responde 400).
+    """
+    page = max(1, parse_int(request.args.get("page")) or 1)
+    return page, clip_per_page(parse_int(request.args.get("per_page")))
 
 
 def total_pages(total: int, per_page: int) -> int:

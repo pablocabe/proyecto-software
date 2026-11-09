@@ -49,7 +49,20 @@ def list_sectors():
             400,
         )
 
-    page, per_page = parse_page_args()
+    try:
+        page, per_page = parse_page_args()
+    except ValueError:
+        return (
+            jsonify(
+                {
+                    "error": {
+                        "code": "bad_request",
+                        "message": "Parámetros de paginación inválidos.",
+                    }
+                }
+            ),
+            400,
+        )
 
     sectors, total = SectorService.list(
         is_active=is_active,

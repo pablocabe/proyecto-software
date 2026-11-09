@@ -24,7 +24,7 @@ from core.services.quota_service import QuotaService
 
 from core.validators.quota_validator import QuotaFormDTO
 
-from web.helpers.api_pagination import paginated_json, parse_page_args
+from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 quotas_api_bp = Blueprint(
@@ -119,9 +119,22 @@ def list_quotas():
     if role_name == ROLE_JEFE_DE_SERVICIO:
         chief_id = user.id
 
-    sector_id = request.args.get("sector_id", type=int)
-    meal_type_id = request.args.get("meal_type_id", type=int)
-    page, per_page = parse_page_args()
+    try:
+        sector_id = parse_int(request.args.get("sector_id"))
+        meal_type_id = parse_int(request.args.get("meal_type_id"))
+        page, per_page = parse_page_args()
+    except ValueError:
+        return (
+            jsonify(
+                {
+                    "error": {
+                        "code": "bad_request",
+                        "message": "Parámetros de filtro o paginación inválidos.",
+                    }
+                }
+            ),
+            400,
+        )
 
     sort_by = (request.args.get("sort_by") or "id").strip().lower()
     sort_by = sort_by if sort_by in _SORT_FIELDS else "id"

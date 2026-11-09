@@ -33,7 +33,7 @@ from core.validators.authorization_validator import (
 from core.constants.roles import ROLE_SERVICIO_ALIMENTACION
 from core.utils.csv import generate_csv_bytes
 from core.utils.dates import parse_optional_date, format_api_date
-from web.helpers.api_pagination import clip_per_page, paginated_json
+from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 authorizations_api_bp = Blueprint("api_authorizations", __name__, url_prefix="/api")
@@ -45,13 +45,6 @@ def _api_error(code: str, message: str, status: int, fields: dict | None = None)
     if fields:
         payload["error"]["fields"] = fields
     return jsonify(payload), status
-
-
-def _parse_int(value: str | None) -> int | None:
-    """Parsea un entero de query; vacío → None; inválido → ValueError."""
-    if not value or not value.strip():
-        return None
-    return int(value.strip())
 
 
 @authorizations_api_bp.route("/authorizations", methods=["GET"])
@@ -66,11 +59,10 @@ def list_authorizations():
         end_date = parse_optional_date(
             request.args.get("end_date") or request.args.get("fecha_hasta")
         )
-        sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
-        meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
-        menu_type_id = _parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
-        page = max(1, _parse_int(request.args.get("page")) or 1)
-        per_page = clip_per_page(_parse_int(request.args.get("per_page")))
+        sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
+        meal_type_id = parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
+        menu_type_id = parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
+        page, per_page = parse_page_args()
     except ValueError:
         return _api_error("bad_request", "Parámetros de filtro o paginación inválidos.", 400)
 
@@ -246,9 +238,9 @@ def list_authorized_meals():
             end_date = parse_optional_date(
                 request.args.get("end_date") or request.args.get("fecha_hasta")
             )
-            sector_id = _parse_int(sector_id_str)
-            meal_type_id = _parse_int(meal_type_id_str)
-            menu_type_id = _parse_int(menu_type_id_str)
+            sector_id = parse_int(sector_id_str)
+            meal_type_id = parse_int(meal_type_id_str)
+            menu_type_id = parse_int(menu_type_id_str)
         except ValueError:
             return _api_error(
                 "bad_request",
@@ -309,10 +301,9 @@ def list_authorized_meals():
 
     try:
         specific_date = parse_optional_date(fecha_str)
-        sector_id = _parse_int(sector_id_str)
-        meal_type_id = _parse_int(meal_type_id_str)
-        page = max(1, _parse_int(request.args.get("page")) or 1)
-        per_page = clip_per_page(_parse_int(request.args.get("per_page")))
+        sector_id = parse_int(sector_id_str)
+        meal_type_id = parse_int(meal_type_id_str)
+        page, per_page = parse_page_args()
     except ValueError:
         return _api_error("bad_request", "Formato de filtro, fecha o paginación inválido.", 400)
 
@@ -380,7 +371,7 @@ def list_authorization_dates():
         end_date = parse_optional_date(
             request.args.get("end_date") or request.args.get("fecha_hasta")
         )
-        sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
+        sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
     except ValueError:
         return _api_error(
             "bad_request",

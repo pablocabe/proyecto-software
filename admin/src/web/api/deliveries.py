@@ -20,7 +20,7 @@ from core.exceptions.delivery import (
 from core.services.delivery_service import DeliveryService
 from core.validators.delivery_validator import DeliveryCreateDTO
 from core.utils.dates import parse_optional_date
-from web.helpers.api_pagination import clip_per_page, paginated_json
+from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required
 
 deliveries_api_bp = Blueprint("api_deliveries", __name__, url_prefix="/api/deliveries")
@@ -34,13 +34,6 @@ def _api_error(code: str, message: str, status: int, fields: dict | None = None)
     return jsonify(payload), status
 
 
-def _parse_int(value: str | None) -> int | None:
-    """Parsea un entero de query; vacío → None; inválido → ValueError."""
-    if not value or not value.strip():
-        return None
-    return int(value.strip())
-
-
 @deliveries_api_bp.route("", methods=["GET"])
 @deliveries_api_bp.route("/", methods=["GET"])
 @api_permission_required("delivery_index")
@@ -48,10 +41,9 @@ def list_deliveries():
     """GET /api/deliveries — listar entregas registradas."""
     try:
         delivery_date = parse_optional_date(request.args.get("date") or request.args.get("fecha"))
-        sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
-        meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
-        page = max(1, _parse_int(request.args.get("page")) or 1)
-        per_page = clip_per_page(_parse_int(request.args.get("per_page")))
+        sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
+        meal_type_id = parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
+        page, per_page = parse_page_args()
     except ValueError:
         return _api_error(
             "bad_request",
@@ -79,8 +71,8 @@ def get_deliveries_summary():
             request.args.get("date") or request.args.get("fecha"),
             default=date.today(),
         )
-        sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
-        meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
+        sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
+        meal_type_id = parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
     except ValueError:
         return _api_error(
             "bad_request",

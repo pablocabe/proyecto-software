@@ -10,6 +10,7 @@ from core.constants.roles import ROLE_JEFE_DE_SERVICIO, ROLE_SERVICIO_ALIMENTACI
 from core.services.summary_service import SummaryService
 from core.utils.csv import generate_csv_bytes
 from core.utils.dates import parse_optional_date
+from web.helpers.api_pagination import parse_int
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 summaries_api_bp = Blueprint("api_summaries", __name__, url_prefix="/api/summaries")
@@ -20,13 +21,6 @@ _VALID_AGRUPAMIENTOS = frozenset({"dia", "semana", "mes", "sector", "comida", "m
 def _api_error(code: str, message: str, status: int):
     """Respuesta de error JSON uniforme de la API de resúmenes."""
     return jsonify({"error": {"code": code, "message": message}}), status
-
-
-def _parse_int(value: str | None) -> int | None:
-    """Parsea un entero de query; vacío → None; inválido → ValueError."""
-    if not value or not value.strip():
-        return None
-    return int(value.strip())
 
 
 def _parse_agrupamiento():
@@ -90,8 +84,8 @@ def _parse_common_filters():
         request.args.get("start_date") or request.args.get("fecha_desde")
     )
     end_date = parse_optional_date(request.args.get("end_date") or request.args.get("fecha_hasta"))
-    meal_type_id = _parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
-    menu_type_id = _parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
+    meal_type_id = parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
+    menu_type_id = parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
     return start_date, end_date, meal_type_id, menu_type_id
 
 
@@ -185,7 +179,10 @@ def get_requests_summary():
             )
         sector_id = user.sector_id
     else:
-        sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
+        try:
+            sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
+        except ValueError:
+            return _api_error("bad_request", "Parámetro sector_id inválido.", 400)
 
     filters, formato, error = _summary_query()
     if error is not None:
@@ -198,7 +195,10 @@ def get_requests_summary():
 @api_permission_required("authorization_index")
 def get_authorizations_summary():
     """GET /api/summaries/authorizations — resumen solicitados vs. autorizados."""
-    sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
+    try:
+        sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
+    except ValueError:
+        return _api_error("bad_request", "Parámetro sector_id inválido.", 400)
     filters, formato, error = _summary_query()
     if error is not None:
         return error
@@ -210,7 +210,10 @@ def get_authorizations_summary():
 @api_permission_required("summary_delivery_index")
 def get_deliveries_summary():
     """GET /api/summaries/deliveries — resumen autorizados vs. entregados."""
-    sector_id = _parse_int(request.args.get("sector_id") or request.args.get("sector"))
+    try:
+        sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
+    except ValueError:
+        return _api_error("bad_request", "Parámetro sector_id inválido.", 400)
     filters, formato, error = _summary_query()
     if error is not None:
         return error
