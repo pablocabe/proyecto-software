@@ -11,6 +11,7 @@ from datetime import datetime, timezone, date
 from typing import Any
 
 from core.exceptions.delivery import (
+    DeliveryBadRequestError,
     DeliveryConflictError,
     DeliveryForbiddenError,
     DeliveryNotFoundError,
@@ -216,9 +217,9 @@ class DeliveryService:
                     f"de '{person_name}' es del {format_api_date(req.meal_date)})."
                 )
 
-            # 2. Validar que tenga autorización y que esté 'Autorizada'
+            # 2. Validar que tenga autorización y que esté 'Autorizada' (enunciado: HTTP 400)
             if not auth or auth.status != AUTHORIZATION_STATUS_AUTORIZADA:
-                raise DeliveryValidationError(
+                raise DeliveryBadRequestError(
                     f"La vianda de '{person_name}' (solicitud #{req.id}) no cuenta con "
                     "autorización vigente para esta fecha."
                 )
