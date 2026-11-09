@@ -3,6 +3,9 @@
 from typing import Any
 from pydantic import BaseModel, Field, model_validator
 
+# Tope de personas regulares por sector + tipo de comida (evita amounts absurdos).
+QUOTA_AMOUNT_MAX = 999
+
 
 class QuotaFormDTO(BaseModel):
     """Datos de alta o edición de un cupo, como llegan del formulario o del JSON.
@@ -14,7 +17,7 @@ class QuotaFormDTO(BaseModel):
 
     sector_id: int = Field(gt=0)
     meal_type_id: int = Field(gt=0)
-    amount: int = Field(gt=0)
+    amount: int = Field(gt=0, le=QUOTA_AMOUNT_MAX)
 
     @model_validator(mode="before")
     @classmethod

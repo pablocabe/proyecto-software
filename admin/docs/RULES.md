@@ -9,10 +9,7 @@ Convenciones para trabajar en grupo en la **Etapa 1** (aplicación privada Flask
 
 ## Merge Request: "Delete source branch"
 
-Al aceptar un MR, GitLab muestra la casilla **Delete source branch when merge request is accepted**. Si queda tildada, borra la rama de origen en el servidor.
-
-- **Tildar** al mergear `feat/…` o `fix/…` hacia `development`, cuando esa rama ya no se va a usar.
-- **Destildar** al mergear `development` hacia `main`, y también si el MR adelanta trabajo pero la rama se sigue usando.
+Al mergear, tildar **Delete source branch** en `feat/…` y `fix/…` hacia `development`. Destildarla al mergear `development` hacia `main`, o si la rama se sigue usando.
 
 ---
 
@@ -34,8 +31,9 @@ Versiones del **servidor de la cátedra** (entrega se evalúa ahí). Desarrollar
 | flask-sqlalchemy-lite       | versión **fijada** en Poetry                          | Acceso a BD. SQLAlchemy entra por esta librería, no como dependencia directa |
 | Flask-Session               | versión **fijada** en Poetry                          | Sesiones en servidor                                                       |
 | Hash de contraseñas         | bcrypt                                                | Versión fijada en Poetry                                                   |
-| Frontend Etapa 2            | Vue.js **3** + `package.json` con versiones definidas | Fuera de alcance de Etapa 1                                                |
-| CSS                         | **Bootstrap 5.3.8** (vendor local)                    | Un solo framework como recomendó el profe. Ver [LAYOUT.md](./LAYOUT.md). |
+| Frontend Etapa 2            | Vue.js **3** + `package.json` con versiones definidas | Fuera de alcance de Etapa 1.                                               |
+| Node.js                     | **^24.12.0**                                          | Línea 24, desde 24.12.0. Va en `portal/package.json`, `.nvmrc` y `.npmrc`. |
+| CSS                         | **Bootstrap 5.3.8** (vendor local)                    | Un solo framework como recomendó el profe. Ver [LAYOUT.md](./LAYOUT.md).   |
 
 
 Reglas de dependencias:
@@ -107,32 +105,13 @@ UsersController → UserCreateDTO → UserService → UserRepository
                                  SectorService → SectorRepository
 ```
 
-
-
-### Atención con los nombres (teoría)
-
-- Flask llama **view function** a la función asociada a una ruta.
-- En el mapa MVC de la materia, esa función es principalmente el **controlador**.
-- Jinja produce la presentación: eso es la **vista**.
-- **No confundir el nombre de la API del framework con la responsabilidad del código.**
-
-
-
-### Criterio mental (sin sumar capas extra)
-
-No adoptamos Clean Architecture formal. Como chequeo rápido al ubicar una regla de negocio:
-
-> ¿Puedo probar esta regla sin levantar Flask ni la base de datos?
-
-Si la respuesta es sí, la regla está bien separada del framework. Lectura opcional: [Clean Architecture — Santiago Roldán](https://medium.com/@_sroldan/clean-architecture-la-forma-de-crear-c%C3%B3digo-limpio-testable-y-escalable-9af26ccf2028).
-
 Estructura de referencia del proyecto:
 
 ```text
 admin/
 ├── src/
-│   ├── __init__.py
 │   ├── core/                      # Dominio, reglas y persistencia
+│   │   ├── constants/             # Nombres de rol, tipos de menú y personal, autorizaciones
 │   │   ├── exceptions/            # Excepciones de dominio tipadas por módulo
 │   │   ├── models/                # Tablas SQLAlchemy (sin lógica de consulta)
 │   │   ├── validators/            # DTOs Pydantic (capa 1)
@@ -146,43 +125,35 @@ admin/
 │       ├── api/                   # Controladores REST API (JSON + JWT)
 │       ├── controllers/           # Controladores Web (HTML Jinja + Session)
 │       ├── handlers/              # Manejo centralizado de errores (register_error_handlers)
-│       ├── helpers/               # form_errors, http (wants_json), jinja_filters (hora_ar)
+│       ├── helpers/               # auth, form_errors, http (wants_json), jinja_filters, jwt_auth
+│       ├── validators/            # DTOs Pydantic de la capa web (solicitudes)
 │       ├── templates/             # Plantillas Jinja2
-│       └── static/                # CSS, JS, imágenes
+│       ├── config.py              # Configuración por entorno
+│       └── logging_config.py      # Logger de la app
+├── static/                        # CSS, JS, fuentes y Bootstrap vendoreado
 └── pyproject.toml
 ```
 
 - Usar **Application Factory** (`create_app`) y **Blueprints** por módulo (tanto para web como para `/api`).
-- **Manejo de errores en dos capas:** Los servicios lanzan excepciones de dominio (`src/core/exceptions/`). Los controladores gestionan el feedback contextual al usuario (mensajes `flash` y respuestas `422` en modales web; mapeo HTTP específico en API). Como red de contención global, `src/web/handlers/error.py` captura cualquier error no atrapado o HTTP (404, 500) respondiendo según el canal (sobre JSON en `/api/*` garantizando que la API nunca devuelva HTML, y plantilla `error.html` en la web privada). Ver detalle completo en `[EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md)`.
-- **Cruce entre dominios:** Cada servicio habla únicamente con **su** repositorio. Si se requiere acceder a datos o lógica de otro dominio, se inyecta/utiliza el **Servicio** correspondiente, **nunca su repositorio**.
-- Templates heredan de un `layout.html` con `{% extends %}` / `{% block %}`.
-- Decisiones de la cáscara (nav, flashes, bloques): [LAYOUT.md](./LAYOUT.md).
+- Errores, códigos HTTP y el JSON de los modales: [EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md).
+- Cáscara y herencia de templates: [LAYOUT.md](./LAYOUT.md).
 - Enlaces con `url_for('blueprint.endpoint')`, no rutas hardcodeadas al disco.
-
-
-
-### Escape de datos en templates (Jinja)
-
-```html
-<p>{{ observacion }}</p>
-```
-
-- En templates HTML de Flask, Jinja **escapa solo** los valores (`<`, `>`, etc.).
-- **No** usar `|safe` en contenido aportado por usuarios para “arreglar cómo se ve”.
-- El escape **no reemplaza** permisos, CSRF ni otras defensas.
+- No usar `|safe` con datos del usuario. El proyecto no usa token CSRF.
 
 ---
 
 
 
-## 3. Estilo de código Python
+## 3. Estilo de código
+
+### Python
 
 Seguimos **PEP 8** como base. Podemos aplicar docstrings en el código.
 
 
 | Tema                  | Convención                                                                          |
 | --------------------- | ----------------------------------------------------------------------------------- |
-| Indentación           | **4 espacios** en todos los archivos (Python, HTML, CSS, JS, etc.). Ver nota abajo. |
+| Indentación           | **4 espacios** (`.editorconfig` en la raíz). Instalar la extensión EditorConfig.    |
 | Longitud de línea     | Preferir ≤ 88–100 caracteres                                                        |
 | Archivos / módulos    | `snake_case.py`                                                                     |
 | Funciones y variables | `snake_case`                                                                        |
@@ -196,25 +167,6 @@ Seguimos **PEP 8** como base. Podemos aplicar docstrings en el código.
 
 
 
-### Indentación: Tab en el teclado
-
-**Se debe utilizar la tecla Tab.**
-
-
-| Forma de trabajar                                          | ¿OK?                                                                             |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Apretás **Tab** y el editor inserta espacios (“soft tabs”) | ✅ Así hay que trabajar                                                           |
-| Apretás Space varias veces                                 | ✅ Válido, pero más incómodo y propenso a errores|
-
-
-La regla del equipo está en el `.editorconfig` de la raíz del repo (`code/`):
-
-- **Todos los archivos:** `indent_style = space` e `indent_size = 4` (Python, HTML, CSS, JS, templates, etc.)
-
-**Obligatorio en Cursor / VS Code:** instalar la extensión **EditorConfig**. Sin esa extensión el archivo no se aplica solo.
-
-No usamos `.vscode/settings.json` para esto: alcanza con EditorConfig y las reglas funcionan aunque alguien abra `admin/` o `code/` como carpeta de trabajo.
-
 ### Nombres en código vs. UI
 
 - **Código, rutas, blueprints, permisos, tablas, columnas, JSON de API:** inglés o identificadores técnicos en minúsculas (`snake_case` / `kebab` en URLs si aplica).
@@ -223,6 +175,42 @@ No usamos `.vscode/settings.json` para esto: alcanza con EditorConfig y las regl
 - **Comentarios y docstrings:** español, breves, solo cuando aportan contexto.
 
 Permisos (requisito del enunciado): patrón `modulo_accion`, ej. `user_index`, `user_new`, `user_update`.
+
+### JavaScript
+
+Guía de estilo: [Google JavaScript Style Guide](https://google.github.io/styleguide/jsguide.html) (la clase 7 exige elegir un estilo). Vale para `admin/static/js/` y para el frontend Vue 3 de la etapa 2.
+
+| Tema | Convención |
+| --- | --- |
+| Indentación | 2 espacios |
+| Punto y coma | siempre |
+| Strings | comillas simples. Si el texto lleva una variable, template literal |
+| Variables | `const`. `let` solo si el valor cambia. Prohibido `var` |
+| Igualdad | `===` y `!==` |
+| Funciones | flecha en callbacks y funciones cortas |
+| Componentes Vue | Composition API, con `<script setup>`. Una sola forma en todo `portal/`. |
+| Token del portal | `sessionStorage`. No `localStorage`. Definido en clase. |
+
+En Cursor o VS Code hace falta la extensión [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar). Sin ella el editor no entiende los archivos `.vue`.
+
+En el navegador, la clase 9 pide [Vue DevTools](https://devtools.vuejs.org/): [Chrome, Edge o Brave](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd) y [Firefox](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/). En las herramientas del navegador, activar el formateador de objetos propio.
+
+`.editorconfig` aplica 2 espacios a `*.js`, `*.mjs`, `*.cjs` y `*.vue`. Python y el resto del repositorio siguen en 4 espacios. Las comillas las aplica Prettier.
+
+ESLint y Prettier viven en `portal/`, no en `admin/`.
+
+Desde `portal/`, cada vez que se cambia `src/` y antes de commitear:
+
+```bash
+npx prettier --write src/
+npx eslint src/
+```
+
+Prettier reescribe `src/`: espacios, comillas y punto y coma, según `portal/.prettierrc.json` (estilo Google). ESLint revisa errores y malas prácticas (`var`, `==`, variables sin usar) y no formatea. Ninguno de los dos mira `admin/static/js/`.
+
+Node del frontend: `^24.12.0`, fijado en `portal/package.json`.
+
+El access token del portal se guarda en `sessionStorage`. Sigue disponible si se recarga la pestaña y desaparece al cerrarla. No se imprime en la URL, en pantalla ni en la consola.
 
 ---
 
@@ -242,69 +230,27 @@ Permisos (requisito del enunciado): patrón `modulo_accion`, ej. `user_index`, `
 
 ## 5. Mensajes de commit — Conventional Commits
 
-Especificación: [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).
-
-### Formato
-
-```text
-<type obligatorio en ingles>[alcance opcional en ingles]: <descripción obligatoria en español>
-
-[cuerpo opcional en español]
-
-[footer opcional en español]
-```
-
-
-
-### Regla del grupo
-
-
-| Parte                                    | Idioma      | Ejemplo                                |
-| ---------------------------------------- | ----------- | -------------------------------------- |
-| `type` (y `scope/alcance` si hay)        | **inglés**  | `feat`, `fix`, `docs`                  |
-| Descripción, cuerpo y footers narrativos | **español** | `agregar listado paginado de usuarios` |
-
-
-
+[Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): `<type en inglés>(alcance opcional): descripción en español`.
 
 ### Types que usamos
 
 
-| Type       | Cuándo                                                                         |
-| ---------- | ------------------------------------------------------------------------------ |
-| `feat`     | Nueva funcionalidad                                                            |
-| `fix`      | Corrección de bug                                                              |
-| `docs`     | Solo documentación                                                             |
-| `style`    | Formato (sin cambio de lógica)                                                 |
-| `refactor` | Cambio interno sin feat/fix. La funcionalidad se mantiene pero se refactorizó. |
-| `test`     | Tests                                                                          |
-| `chore`    | Mantenimiento (deps, config, ignore)                                           |
-| `ci`       | Pipeline / CI                                                                  |
-| `perf`     | Mejoras de rendimiento                                                         |
+| Type       | Cuándo                                                                          |
+| ---------- | ------------------------------------------------------------------------------- |
+| `feat`     | Nueva funcionalidad                                                             |
+| `fix`      | Corrección de bug                                                               |
+| `docs`     | Solo documentación                                                              |
+| `style`    | Formato (sin cambio de lógica)                                                  |
+| `refactor` | Cambio interno sin feat/fix. La funcionalidad se mantiene pero se refactorizó.  |
+| `test`     | Tests                                                                           |
+| `chore`    | Mantenimiento (deps, config, ignore)                                            |
+| `ci`       | Pipeline / CI                                                                   |
+| `perf`     | Mejoras de rendimiento                                                          |
 
-
-Breaking change: `!` después del type/scope, o footer `BREAKING CHANGE: …`.
-
-### Ejemplos correctos
 
 ```text
-feat(users): agregar CRUD de usuarios para el administrador
-
-fix(auth): impedir login de usuarios bloqueados
-
-docs: aclarar convención MVC de view function vs controlador
-
-chore(poetry): agregar dependencia Flask-Session
-```
-
-
-
-### Ejemplos incorrectos
-
-```text
-feat: Add user CRUD          # descripción en inglés
-Added users module           # sin type
-FEAT(users): algo            # type en mayúsculas (evitar)
+feat(users): agregar CRUD de usuarios para el administrador   # bien
+feat: Add user CRUD                                           # mal: descripción en inglés
 ```
 
 ---
@@ -323,15 +269,7 @@ En la práctica de la materia:
 - JSON es una **representación**; el objeto ORM no cruza la red.
 - No pretendemos HATEOAS / hipermedia completa: somos conscientes de que no es “REST al 100 %”.
 
-### Errores HTTP (contrato de la API)
-
-Usamos los códigos del enunciado de forma coherente:
-
-- **400** — datos inválidos (JSON mal formado, validación Pydantic, filtros/query incorrectos).
-- **401** — falta de autenticación o token inválido/expirado.
-- **403** — autenticado pero sin permisos para la operación.
-- **404** — recurso inexistente.
-- **409** — conflicto con el estado actual (duplicados, estado incompatible, etc.).
+Códigos HTTP de `/api/*` y el JSON de los modales: [EXCEPCIONES_Y_MANEJO_DE_ERRORES.md](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md).
 
 ---
 
@@ -348,16 +286,3 @@ Resumen operativo; el glosario completo está en `DOMAIN.md`.
 5. Login de la app privada: obligatorio.
 6. Roles y permisos pueden sembrarse por migración/seed; no hace falta UI de ABM de permisos en esta etapa.
 7. **Usuario** ≠ **Personal** (ver dominio): no mezclar tablas ni conceptos.
-
----
-
-
-
-## 8. Cómo sumar reglas nuevas
-
-Cuando salga algo en una clase de teoría/práctica:
-
-1. Anotar en la sección correcta de este archivo (o en `DOMAIN.md` si es del negocio).
-2. Incluir un ejemplo ✅ / ❌ si evita confusiones.
-3. Avisar al grupo en el canal del equipo.
-

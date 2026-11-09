@@ -1,9 +1,10 @@
-"""Autenticación de la app privada. Sin Flask."""
+"""Autenticación de la app privada y la API. Sin Flask."""
 
 from core.exceptions.auth import AuthError
 from core.models.user import User
 from core.services.role_service import RoleService
 from core.services.user_service import UserService
+from core.utils.google_auth import verify_google_id_token
 from core.utils.hashing import check_password
 
 
@@ -24,6 +25,32 @@ class AuthService:
         user = UserService.find_by_email(email)
         if user is None or not check_password(password, user.password_hash):
             raise AuthError("invalid_credentials")
+        if not user.is_active:
+            raise AuthError("user_blocked")
+        return user
+
+    @staticmethod
+    def authenticate_google(token: str, client_id: str) -> User:
+        """Verifica un ID token de Google y devuelve el usuario si está registrado y activo.
+
+        Reglas de negocio (Etapa 2):
+        - No crea usuarios automáticamente: busca por email en los usuarios registrados.
+        - Exige que el usuario exista y esté activo (no bloqueado).
+
+        Códigos de AuthError:
+        - invalid_google_token: token inválido/expirado, iss/aud mal o email no verificado (401)
+        - user_not_registered: el email de Google no corresponde a ningún usuario del hospital (403)
+        - user_blocked: el usuario existe pero está bloqueado / inactivo (403)
+        """
+        try:
+            payload = verify_google_id_token(token, client_id)
+        except ValueError as exc:
+            raise AuthError("invalid_google_token") from exc
+
+        email = payload.get("email")
+        user = UserService.find_by_email(str(email))
+        if user is None:
+            raise AuthError("user_not_registered")
         if not user.is_active:
             raise AuthError("user_blocked")
         return user

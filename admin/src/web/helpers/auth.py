@@ -105,6 +105,7 @@ def login_required(view: Callable):
 
     @wraps(view)
     def wrapped(*args, **kwargs):
+        """Cierra la vista si no hay sesión; JSON 401 o redirect al login."""
         if not refresh_session_if_stale():
             if wants_json():
                 return _json_gate_error(
@@ -128,9 +129,12 @@ def permission_required(permission: str):
     """
 
     def decorator(view: Callable):
+        """Envuelve la vista con login_required + chequeo del permiso."""
+
         @wraps(view)
         @login_required
         def wrapped(*args, **kwargs):
+            """Cierra la vista si falta el permiso; JSON 403 o abort(403)."""
             if not has_permission(permission):
                 if wants_json():
                     return _json_gate_error(

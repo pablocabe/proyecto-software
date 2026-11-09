@@ -12,6 +12,7 @@ import os
 
 from sqlalchemy import select
 
+from core.constants.meal_hours import DEFAULT_ORDER_CUTOFF, MEAL_WINDOW_DEFAULTS
 from core.constants.menu_types import MENU_TYPE_NAMES
 from core.constants.personnel_types import PERSONNEL_TYPE_NAMES
 from core.constants.roles import (
@@ -99,6 +100,28 @@ SETTING_PERMISSION_NAMES = (
     "setting_update",
 )
 
+# Lectura de catálogos fijos (tipos de menú, personal y comida).
+CATALOG_PERMISSION_NAMES = ("catalog_index",)
+
+# Entregas registradas por el Sector Comedor.
+DELIVERY_PERMISSION_NAMES = (
+    "delivery_index",
+    "delivery_show",
+    "delivery_new",
+)
+
+# Consulta de comidas ya autorizadas (Comedor y Alimentación).
+AUTHORIZED_MEAL_PERMISSION_NAMES = (
+    "authorized_meal_index",
+    "authorized_meal_show",
+)
+
+# Resúmenes que no comparten público con la ruta operativa.
+SUMMARY_PERMISSION_NAMES = (
+    "summary_request_index",
+    "summary_delivery_index",
+)
+
 # Sectores/servicios del enunciado [*2]. Todos, activos, para desarrollo.
 _SEED_SECTOR_NAMES = (
     "Medicos Internos",
@@ -133,6 +156,7 @@ _SEED_SECTOR_NAMES = (
     "Estadistica",
     "Neurocirugia",
     "Hermanas",
+    "Residentes",
     "Residentes Jefes",
     "Niño Sano 63 Y 16",
     "Genetica Idip",
@@ -148,9 +172,7 @@ _SEED_SECTOR_CHIEFS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
         ("Laura", "Fernandez", "jefe.medicos2@hospital.local", "30000010"),
     ),
     # 1 jefe
-    "Quirofano": (
-        ("Pedro", "Suarez", "jefe.quirofano@hospital.local", "30000011"),
-    ),
+    "Quirofano": (("Pedro", "Suarez", "jefe.quirofano@hospital.local", "30000011"),),
     # 3 jefes
     "Hemoterapia": (
         ("Marta", "Diaz", "jefe.hemo1@hospital.local", "30000012"),
@@ -158,27 +180,21 @@ _SEED_SECTOR_CHIEFS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
         ("Sofia", "Castro", "jefe.hemo3@hospital.local", "30000014"),
     ),
     # 1 jefe
-    "Rayos": (
-        ("Andres", "Vega", "jefe.rayos@hospital.local", "30000015"),
-    ),
+    "Rayos": (("Andres", "Vega", "jefe.rayos@hospital.local", "30000015"),),
     # 2 jefes
     "Laboratorio De Guardia": (
         ("Elena", "Morales", "jefe.lab1@hospital.local", "30000016"),
         ("Hugo", "Paz", "jefe.lab2@hospital.local", "30000017"),
     ),
     # 1 jefe
-    "Neurocirugia": (
-        ("Valeria", "Nieto", "jefe.neuro@hospital.local", "30000018"),
-    ),
+    "Neurocirugia": (("Valeria", "Nieto", "jefe.neuro@hospital.local", "30000018"),),
     # 2 jefes
     "Salud Mental": (
         ("Julian", "Acosta", "jefe.sm1@hospital.local", "30000019"),
         ("Camila", "Rios", "jefe.sm2@hospital.local", "30000020"),
     ),
     # 1 jefe
-    "Direccion": (
-        ("Gabriel", "Ortiz", "jefe.direccion@hospital.local", "30000021"),
-    ),
+    "Direccion": (("Gabriel", "Ortiz", "jefe.direccion@hospital.local", "30000021"),),
     # 3 jefes
     "Quirofano Cardiovascular": (
         ("Irene", "Blanco", "jefe.qcv1@hospital.local", "30000022"),
@@ -206,6 +222,7 @@ def _log(msg: str) -> None:
 
 
 def _get_or_create_role(name: str) -> Role:
+    """Obtiene un rol por nombre o lo crea si no existe (idempotente)."""
     role = db.session.scalar(select(Role).filter_by(name=name))
     if role is None:
         role = Role(name=name)
@@ -216,6 +233,7 @@ def _get_or_create_role(name: str) -> Role:
 
 
 def _get_or_create_permission(name: str) -> Permission:
+    """Obtiene un permiso por nombre o lo crea si no existe (idempotente)."""
     permission = db.session.scalar(select(Permission).filter_by(name=name))
     if permission is None:
         permission = Permission(name=name)
@@ -226,6 +244,7 @@ def _get_or_create_permission(name: str) -> Permission:
 
 
 def _get_or_create_sector(name: str, description: str) -> Sector:
+    """Obtiene un sector por nombre o lo crea activo con descripción."""
     sector = db.session.scalar(select(Sector).filter_by(name=name))
     if sector is None:
         sector = Sector(name=name, description=description, is_active=True)
@@ -236,6 +255,7 @@ def _get_or_create_sector(name: str, description: str) -> Sector:
 
 
 def _get_or_create_personnel_type(name: str) -> PersonnelType:
+    """Obtiene un tipo de personal por nombre o lo crea si no existe."""
     row = db.session.scalar(select(PersonnelType).filter_by(name=name))
     if row is None:
         row = PersonnelType(name=name)
@@ -246,6 +266,7 @@ def _get_or_create_personnel_type(name: str) -> PersonnelType:
 
 
 def _get_or_create_menu_type(name: str) -> MenuType:
+    """Obtiene un tipo de menú por nombre o lo crea si no existe."""
     row = db.session.scalar(select(MenuType).filter_by(name=name))
     if row is None:
         row = MenuType(name=name)
@@ -256,6 +277,7 @@ def _get_or_create_menu_type(name: str) -> MenuType:
 
 
 def _ensure_role_permission(role: Role, permission: Permission) -> None:
+    """Asocia un permiso al rol si el vínculo aún no existe."""
     link = db.session.scalar(
         select(RolePermission).filter_by(
             role_id=role.id,
@@ -263,10 +285,21 @@ def _ensure_role_permission(role: Role, permission: Permission) -> None:
         )
     )
     if link is None:
-        db.session.add(
-            RolePermission(role_id=role.id, permission_id=permission.id)
-        )
+        db.session.add(RolePermission(role_id=role.id, permission_id=permission.id))
         _log(f"  + {role.name} <- {permission.name}")
+
+
+def _drop_role_permission(role: Role, permission: Permission) -> None:
+    """Quita un permiso que un seed anterior asignó de más. Idempotente."""
+    link = db.session.scalar(
+        select(RolePermission).filter_by(
+            role_id=role.id,
+            permission_id=permission.id,
+        )
+    )
+    if link is not None:
+        db.session.delete(link)
+        _log(f"  - {role.name} <- {permission.name}")
 
 
 def seed_roles() -> dict[str, Role]:
@@ -292,18 +325,18 @@ def seed_sector_permissions() -> list[Permission]:
     _log("Permisos de sectores...")
     return [_get_or_create_permission(name) for name in SECTOR_PERMISSION_NAMES]
 
+
 def seed_order_permissions() -> list[Permission]:
     """Carga los permisos del módulo pedidos (no los asigna a roles)."""
     _log("Permisos de pedidos...")
     return [_get_or_create_permission(name) for name in ORDER_PERMISSION_NAMES]
 
+
 def seed_quota_permissions() -> list[Permission]:
     """Carga los permisos del módulo cupos."""
     _log("Permisos de cupos...")
-    return [
-        _get_or_create_permission(name)
-        for name in QUOTA_PERMISSION_NAMES
-    ]
+    return [_get_or_create_permission(name) for name in QUOTA_PERMISSION_NAMES]
+
 
 def seed_setting_permissions() -> list[Permission]:
     """Carga los permisos del módulo ajustes (no los asigna a roles)."""
@@ -315,6 +348,30 @@ def seed_authorization_permissions() -> list[Permission]:
     """Carga los permisos del módulo autorizaciones."""
     _log("Permisos de autorizaciones...")
     return [_get_or_create_permission(name) for name in AUTHORIZATION_PERMISSION_NAMES]
+
+
+def seed_catalog_permissions() -> list[Permission]:
+    """Carga el permiso de lectura de catálogos fijos."""
+    _log("Permisos de catálogos...")
+    return [_get_or_create_permission(name) for name in CATALOG_PERMISSION_NAMES]
+
+
+def seed_delivery_permissions() -> list[Permission]:
+    """Carga los permisos del módulo entregas."""
+    _log("Permisos de entregas...")
+    return [_get_or_create_permission(name) for name in DELIVERY_PERMISSION_NAMES]
+
+
+def seed_authorized_meal_permissions() -> list[Permission]:
+    """Carga los permisos de consulta de comidas autorizadas."""
+    _log("Permisos de comidas autorizadas...")
+    return [_get_or_create_permission(name) for name in AUTHORIZED_MEAL_PERMISSION_NAMES]
+
+
+def seed_summary_permissions() -> list[Permission]:
+    """Carga los permisos de los resúmenes con público propio."""
+    _log("Permisos de resúmenes...")
+    return [_get_or_create_permission(name) for name in SUMMARY_PERMISSION_NAMES]
 
 
 def seed_admin_permissions(
@@ -332,14 +389,14 @@ def seed_personnel_role_permissions(
     roles: dict[str, Role],
     permissions: list[Permission],
 ) -> None:
-    """Asigna permisos personnel_* a quien gestiona personal (enunciado §6).
+    """Asigna personnel_* a Jefe y Alimentación.
 
-    Administrador, Jefe de Servicio y Servicio de Alimentación.
-    Sector Comedor no gestiona personal desde la app privada.
+    El Administrador ya los recibe en seed_admin_permissions.
+    Comedor solo recibe personnel_show: consulta por la API y no abre el
+    módulo privado, que mira personnel_index.
     """
     _log("Permisos de personal por rol...")
     role_names = (
-        ROLE_ADMINISTRADOR,
         ROLE_JEFE_DE_SERVICIO,
         ROLE_SERVICIO_ALIMENTACION,
     )
@@ -348,32 +405,47 @@ def seed_personnel_role_permissions(
         for permission in permissions:
             _ensure_role_permission(role, permission)
 
+    comedor_role = roles[ROLE_SECTOR_COMEDOR]
+    for permission in permissions:
+        if permission.name == "personnel_show":
+            _ensure_role_permission(comedor_role, permission)
+
 
 def seed_sector_role_permissions(
     roles: dict[str, Role],
     permissions: list[Permission],
 ) -> None:
-    """Asigna permisos de lectura de sectores al Jefe de Servicio."""
+    """Lectura de sectores por la API: sector_show.
+
+    Alimentación y Comedor consultan el listado. El Jefe no: su sector
+    sale de /api/auth/me. sector_index queda en el Administrador, que es
+    quien ve el módulo privado.
+    """
     _log("Permisos de sectores por rol...")
     jefe_role = roles[ROLE_JEFE_DE_SERVICIO]
+    alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
+    comedor_role = roles[ROLE_SECTOR_COMEDOR]
     for permission in permissions:
         if permission.name in ("sector_index", "sector_show"):
-            _ensure_role_permission(jefe_role, permission)
+            _drop_role_permission(jefe_role, permission)
+        if permission.name == "sector_show":
+            _ensure_role_permission(alimentacion_role, permission)
+            _ensure_role_permission(comedor_role, permission)
+
 
 def seed_order_role_permissions(
     roles: dict[str, Role],
     permissions: list[Permission],
 ) -> None:
-    """Asigna permisos de pedidos al Jefe de Servicio y Servicio de Alimentación."""
+    """Los pedidos de la API son del Jefe. Alimentación los ve por autorizaciones."""
     _log("Permisos de pedidos por rol...")
     jefe_role = roles[ROLE_JEFE_DE_SERVICIO]
     alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
-    
+
     for permission in permissions:
-        if permission.name in ("order_index", "order_show", "order_new", "order_update", "order_destroy"):
-            _ensure_role_permission(jefe_role, permission)
+        _ensure_role_permission(jefe_role, permission)
         if permission.name in ("order_index", "order_show", "order_update"):
-            _ensure_role_permission(alimentacion_role, permission)
+            _drop_role_permission(alimentacion_role, permission)
 
 
 def seed_authorization_role_permissions(
@@ -410,13 +482,73 @@ def seed_quota_role_permissions(
         if permission.name in ("quota_index", "quota_show"):
             _ensure_role_permission(comedor_role, permission)
 
+
+def seed_catalog_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Asigna catalog_index a los tres roles operativos.
+
+    El Administrador ya lo recibe en seed_admin_permissions.
+    """
+    _log("Permisos de catálogos por rol...")
+    role_names = (
+        ROLE_JEFE_DE_SERVICIO,
+        ROLE_SERVICIO_ALIMENTACION,
+        ROLE_SECTOR_COMEDOR,
+    )
+    for role_name in role_names:
+        role = roles[role_name]
+        for permission in permissions:
+            _ensure_role_permission(role, permission)
+
+
+def seed_delivery_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Comedor lee y registra entregas. Alimentación solo lee."""
+    _log("Permisos de entregas por rol...")
+    alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
+    comedor_role = roles[ROLE_SECTOR_COMEDOR]
+    for permission in permissions:
+        if permission.name in ("delivery_index", "delivery_show"):
+            _ensure_role_permission(alimentacion_role, permission)
+        _ensure_role_permission(comedor_role, permission)
+
+
+def seed_summary_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Pedidos: Jefe y Alimentación. Entregas: solo Alimentación."""
+    _log("Permisos de resúmenes por rol...")
+    jefe_role = roles[ROLE_JEFE_DE_SERVICIO]
+    alimentacion_role = roles[ROLE_SERVICIO_ALIMENTACION]
+    for permission in permissions:
+        if permission.name == "summary_request_index":
+            _ensure_role_permission(jefe_role, permission)
+            _ensure_role_permission(alimentacion_role, permission)
+        if permission.name == "summary_delivery_index":
+            _ensure_role_permission(alimentacion_role, permission)
+
+
+def seed_authorized_meal_role_permissions(
+    roles: dict[str, Role],
+    permissions: list[Permission],
+) -> None:
+    """Comedor y Alimentación consultan las comidas ya autorizadas."""
+    _log("Permisos de comidas autorizadas por rol...")
+    for role_name in (ROLE_SERVICIO_ALIMENTACION, ROLE_SECTOR_COMEDOR):
+        role = roles[role_name]
+        for permission in permissions:
+            _ensure_role_permission(role, permission)
+
+
 def seed_sectors() -> list[Sector]:
     """Instancia todos los sectores/servicios del listado [*2] del enunciado."""
     _log("Sectores...")
-    return [
-        _get_or_create_sector(name, f"Sector/servicio: {name}")
-        for name in _SEED_SECTOR_NAMES
-    ]
+    return [_get_or_create_sector(name, f"Sector/servicio: {name}") for name in _SEED_SECTOR_NAMES]
 
 
 def seed_personnel_types() -> list[PersonnelType]:
@@ -463,17 +595,28 @@ def seed_system_settings() -> SystemSetting:
         _log("  = ya existe: system_settings id=1")
         return existing
 
+    hours = {window.key: window for window in MEAL_WINDOW_DEFAULTS}
     settings = SystemSetting(
         id=1,
         items_per_page=_DEFAULT_ITEMS_PER_PAGE,
         is_maintenance=False,
         maintenance_message=_DEFAULT_MAINTENANCE_MESSAGE,
+        breakfast_start=hours["breakfast"].start,
+        breakfast_end=hours["breakfast"].end,
+        lunch_start=hours["lunch"].start,
+        lunch_end=hours["lunch"].end,
+        snack_start=hours["snack"].start,
+        snack_end=hours["snack"].end,
+        dinner_start=hours["dinner"].start,
+        dinner_end=hours["dinner"].end,
+        order_cutoff=DEFAULT_ORDER_CUTOFF,
     )
     db.session.add(settings)
     db.session.flush()
     _log(
         f"  + items_per_page={_DEFAULT_ITEMS_PER_PAGE}, "
-        "is_maintenance=False"
+        f"is_maintenance=False, horarios de comida y corte "
+        f"{DEFAULT_ORDER_CUTOFF.strftime('%H:%M')}"
     )
     return settings
 
@@ -494,9 +637,7 @@ def seed_system_admin(
     Nunca imprime la contraseña.
     """
     email = (email or os.environ.get("ADMIN_EMAIL", _DEFAULT_ADMIN_EMAIL)).strip().lower()
-    password = password or os.environ.get(
-        "ADMIN_PASSWORD", _DEFAULT_ADMIN_PASSWORD
-    )
+    password = password or os.environ.get("ADMIN_PASSWORD", _DEFAULT_ADMIN_PASSWORD)
     dni = (dni or os.environ.get("ADMIN_DNI", _DEFAULT_ADMIN_DNI)).strip()
 
     _log("Usuario administrador de sistema...")
@@ -749,7 +890,9 @@ def seed_test_data(roles: dict[str, Role]) -> None:
         if jefe_user:
             today = date.today()
 
-            existing_order = db.session.scalar(select(Order).filter_by(sector_id=sector.id, load_date=today))
+            existing_order = db.session.scalar(
+                select(Order).filter_by(sector_id=sector.id, load_date=today)
+            )
             if existing_order is None:
                 sample_order = Order(
                     load_date=today,
@@ -760,14 +903,22 @@ def seed_test_data(roles: dict[str, Role]) -> None:
                 db.session.flush()
 
                 # Viandas de prueba
-                personnel_list = list(db.session.scalars(select(Personnel).where(Personnel.sector_id == sector.id)).all())
-                meal_des = db.session.scalar(select(MealType).where(MealType.type.ilike("Desayuno"))) or db.session.scalar(select(MealType).filter_by(id=1))
-                meal_alm = db.session.scalar(select(MealType).where(MealType.type.ilike("Almuerzo"))) or db.session.scalar(select(MealType).filter_by(id=2))
+                personnel_list = list(
+                    db.session.scalars(
+                        select(Personnel).where(Personnel.sector_id == sector.id)
+                    ).all()
+                )
+                meal_des = db.session.scalar(
+                    select(MealType).where(MealType.type.ilike("Desayuno"))
+                ) or db.session.scalar(select(MealType).filter_by(id=1))
+                meal_alm = db.session.scalar(
+                    select(MealType).where(MealType.type.ilike("Almuerzo"))
+                ) or db.session.scalar(select(MealType).filter_by(id=2))
                 all_meals = list(db.session.scalars(select(MealType)).all())
                 if not meal_des and all_meals:
                     meal_des = all_meals[0]
                 if not meal_alm and all_meals:
-                    meal_alm = all_meals[min(1, len(all_meals)-1)]
+                    meal_alm = all_meals[min(1, len(all_meals) - 1)]
 
                 for idx, p in enumerate(personnel_list[:4]):
                     m_type = meal_des if idx % 2 == 0 else meal_alm
@@ -801,8 +952,13 @@ def seed_test_data(roles: dict[str, Role]) -> None:
 def run(
     admin_email: str | None = None,
     admin_password: str | None = None,
+    admin_dni: str | None = None,
 ) -> None:
-    """Punto de entrada del seed. Extender acá futuros catálogos."""
+    """Punto de entrada del seed. Extender acá futuros catálogos.
+
+    admin_email / admin_password / admin_dni: si no se pasan, seed_system_admin
+    cae a ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_DNI (o defaults locales).
+    """
     _log("Cargando seeds...")
     roles = seed_roles()
     user_permissions = seed_user_permissions()
@@ -812,6 +968,10 @@ def run(
     setting_permissions = seed_setting_permissions()
     quota_permissions = seed_quota_permissions()
     authorization_permissions = seed_authorization_permissions()
+    catalog_permissions = seed_catalog_permissions()
+    delivery_permissions = seed_delivery_permissions()
+    authorized_meal_permissions = seed_authorized_meal_permissions()
+    summary_permissions = seed_summary_permissions()
 
     seed_admin_permissions(
         roles,
@@ -821,7 +981,11 @@ def run(
         + order_permissions
         + quota_permissions
         + setting_permissions
-        + authorization_permissions,
+        + authorization_permissions
+        + catalog_permissions
+        + delivery_permissions
+        + authorized_meal_permissions
+        + summary_permissions,
     )
 
     seed_personnel_role_permissions(roles, personnel_permissions)
@@ -829,6 +993,10 @@ def run(
     seed_order_role_permissions(roles, order_permissions)
     seed_quota_role_permissions(roles, quota_permissions)
     seed_authorization_role_permissions(roles, authorization_permissions)
+    seed_catalog_role_permissions(roles, catalog_permissions)
+    seed_delivery_role_permissions(roles, delivery_permissions)
+    seed_authorized_meal_role_permissions(roles, authorized_meal_permissions)
+    seed_summary_role_permissions(roles, summary_permissions)
     seed_sectors()
     seed_personnel_types()
     seed_menu_types()
@@ -838,6 +1006,7 @@ def run(
         roles,
         email=admin_email,
         password=admin_password,
+        dni=admin_dni,
     )
     seed_test_data(roles)
     db.session.commit()

@@ -9,7 +9,7 @@
         Configuración general de la aplicación privada. Solo un administrador puede modificarla.
     </p>
 
-    <form action="{{ url_for('settings.edit') }}" method="POST" class="js-native-validate" novalidate>
+    <form action="{{ url_for('settings.edit') }}" method="POST" class="js-native-validate js-settings-hours" novalidate>
         <div class="row g-3">
             <div class="col-md-6">
                 <label for="items_per_page" class="form-label">Elementos por página *</label>
@@ -63,6 +63,77 @@
                 <p class="form-text">Opcional. Si queda vacío se muestra un mensaje por defecto.</p>
                 <div class="invalid-feedback {% if errores.get('maintenance_message') %}d-block{% endif %}">
                     {{ errores.get('maintenance_message') or 'El mensaje no puede superar los 255 caracteres.' }}
+                </div>
+            </div>
+        </div>
+
+        <h2 class="h5 mt-4 mb-1">Horarios de las comidas</h2>
+        <p class="text-body-secondary mb-3">
+            Inicio y fin de desayuno, almuerzo, merienda y cena.
+            El comedor usa estos rangos para mostrar la comida en curso.
+            El fin tiene que ser posterior al inicio.
+        </p>
+        <div class="row g-3">
+            {% for key, label in [
+                ('breakfast', 'Desayuno'),
+                ('lunch', 'Almuerzo'),
+                ('snack', 'Merienda'),
+                ('dinner', 'Cena')
+            ] %}
+            <div class="col-md-6">
+                <label for="{{ key }}_start" class="form-label">{{ label }}, inicio *</label>
+                <input
+                    type="time"
+                    class="form-control {% if errores.get(key ~ '_start') %}is-invalid{% endif %}"
+                    id="{{ key }}_start"
+                    name="{{ key }}_start"
+                    value="{{ form.get(key ~ '_start', '') }}"
+                    step="60"
+                    required
+                    {% if not can_update %}disabled{% endif %}
+                >
+                <div class="invalid-feedback {% if errores.get(key ~ '_start') %}d-block{% endif %}">
+                    {{ errores.get(key ~ '_start') or 'Ingresá una hora válida.' }}
+                </div>
+            </div>
+            <div class="col-md-6">
+                <label for="{{ key }}_end" class="form-label">{{ label }}, fin *</label>
+                <input
+                    type="time"
+                    class="form-control {% if errores.get(key ~ '_end') %}is-invalid{% endif %}"
+                    id="{{ key }}_end"
+                    name="{{ key }}_end"
+                    value="{{ form.get(key ~ '_end', '') }}"
+                    step="60"
+                    required
+                    {% if not can_update %}disabled{% endif %}
+                >
+                <div class="invalid-feedback {% if errores.get(key ~ '_end') %}d-block{% endif %}">
+                    {{ errores.get(key ~ '_end') or 'Ingresá una hora válida.' }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <h2 class="h5 mt-4 mb-1">Horario de corte</h2>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="order_cutoff" class="form-label">Hora límite del día anterior *</label>
+                <input
+                    type="time"
+                    class="form-control {% if errores.get('order_cutoff') %}is-invalid{% endif %}"
+                    id="order_cutoff"
+                    name="order_cutoff"
+                    value="{{ form.get('order_cutoff', '') }}"
+                    step="60"
+                    required
+                    {% if not can_update %}disabled{% endif %}
+                >
+                <p class="form-text">
+                    Con 18:00, el pedido del jueves se puede cargar, modificar o eliminar hasta el miércoles a las 18:00.
+                </p>
+                <div class="invalid-feedback {% if errores.get('order_cutoff') %}d-block{% endif %}">
+                    {{ errores.get('order_cutoff') or 'Ingresá una hora válida.' }}
                 </div>
             </div>
         </div>

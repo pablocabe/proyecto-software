@@ -19,7 +19,12 @@
     {% if not is_jefe %}
     <form method="GET" action="{{ url_for('sectors.index') }}" class="row g-3 mb-4">
         <div class="col-md-3">
-            <input type="text" id="filter-name" name="name" class="form-control" placeholder="Buscar por nombre..." value="{{ request.args.get('name', '') }}">
+            <input type="search" id="filter-name" name="name" class="form-control"
+                   placeholder="Buscar por nombre..."
+                   value="{{ request.args.get('name', '') }}"
+                   maxlength="50"
+                   pattern="[0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ .,'()\-]+"
+                   title="Letras, números, espacios y . , ' ( ) -">
         </div>
         <div class="col-md-3">
             <select id="filter-active" name="is_active" class="form-select">

@@ -3,8 +3,8 @@
 Maneja exclusivamente consultas y persistencia con SQLAlchemy.
 """
 
-from datetime import date, datetime
-from sqlalchemy import select, func, and_
+from datetime import date
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from core.database import db
@@ -12,18 +12,10 @@ from core.models.delivery import Delivery
 from core.models.authorization import Authorization
 from core.models.request_detail import RequestDetail
 from core.models.order import Order
-from core.constants.authorizations import AUTHORIZATION_STATUS_AUTORIZADA
 
 
 class DeliveryRepository:
     """Acceso a datos de entregas físicas de viandas (Sector Comedor)."""
-
-    @staticmethod
-    def save_with_flush(delivery: Delivery) -> Delivery:
-        """Agrega la entrega y realiza flush en la transacción actual."""
-        db.session.add(delivery)
-        db.session.flush()
-        return delivery
 
     @staticmethod
     def save_all_with_flush(deliveries: list[Delivery]) -> list[Delivery]:
@@ -76,30 +68,10 @@ class DeliveryRepository:
     @staticmethod
     def exists_for_user(user_id: int) -> bool:
         """True si el usuario registró al menos una entrega."""
-        return db.session.scalar(
-            select(Delivery.id).where(Delivery.user_id == user_id).limit(1)
-        ) is not None
-
-    @staticmethod
-    def count_for_sector_and_meal(
-        sector_id: int,
-        meal_type_id: int,
-        *,
-        meal_date: date,
-    ) -> int:
-        """Cantidad de entregas de un sector y tipo de comida en una fecha."""
-        stmt = (
-            select(func.count(Delivery.id))
-            .join(Delivery.authorization)
-            .join(Authorization.request_detail)
-            .join(RequestDetail.order)
-            .where(
-                Order.sector_id == sector_id,
-                RequestDetail.meal_type_id == meal_type_id,
-                RequestDetail.meal_date == meal_date,
-            )
+        return (
+            db.session.scalar(select(Delivery.id).where(Delivery.user_id == user_id).limit(1))
+            is not None
         )
-        return db.session.scalar(stmt) or 0
 
     @staticmethod
     def list_deliveries(
@@ -158,35 +130,3 @@ class DeliveryRepository:
 
         items = list(db.session.scalars(stmt).all())
         return items, total
-
-    @staticmethod
-    def get_authorized_meals_for_summary(
-        *,
-        target_date: date,
-        meal_type_id: int | None = None,
-        sector_id: int | None = None,
-    ) -> list[RequestDetail]:
-        """Recupera solicitudes autorizadas para cálculo de resúmenes de entregas."""
-        stmt = (
-            select(RequestDetail)
-            .join(RequestDetail.authorization)
-            .options(
-                selectinload(RequestDetail.meal_type),
-                selectinload(RequestDetail.menu_type),
-                selectinload(RequestDetail.order),
-                selectinload(RequestDetail.authorization).selectinload(Authorization.delivery),
-            )
-            .where(
-                RequestDetail.meal_date == target_date,
-                Authorization.status == AUTHORIZATION_STATUS_AUTORIZADA,
-            )
-        )
-
-        if meal_type_id is not None:
-            stmt = stmt.where(RequestDetail.meal_type_id == meal_type_id)
-
-        if sector_id is not None:
-            stmt = stmt.join(RequestDetail.order).where(Order.sector_id == sector_id)
-
-        return list(db.session.scalars(stmt).all())
-

@@ -14,18 +14,23 @@
     <form method="get" action="{{ url_for('users.index') }}" class="row g-2 align-items-end mb-4">
         <div class="col-md-3">
             <label class="form-label" for="filter-email">Email</label>
-            <input class="form-control" type="search" id="filter-email" name="email"
-                   value="{{ filters.email }}">
+            <input class="form-control" type="email" id="filter-email" name="email"
+                   value="{{ filters.email }}" maxlength="100"
+                   autocomplete="off">
         </div>
         <div class="col-md-3">
             <label class="form-label" for="filter-name">Nombre / apellido</label>
             <input class="form-control" type="search" id="filter-name" name="name"
-                   value="{{ filters.name }}">
+                   value="{{ filters.name }}" maxlength="50"
+                   pattern="[A-Za-zÀ-ÿ\u00f1\u00d1]+(?:[ '\-][A-Za-zÀ-ÿ\u00f1\u00d1]+)*"
+                   title="Solo letras, espacios, apóstrofe o guion">
         </div>
         <div class="col-md-2">
             <label class="form-label" for="filter-dni">DNI</label>
             <input class="form-control" type="search" id="filter-dni" name="dni"
-                   value="{{ filters.dni }}">
+                   value="{{ filters.dni }}" maxlength="8"
+                   pattern="[0-9]{1,8}" inputmode="numeric"
+                   title="Solo dígitos (hasta 8)">
         </div>
         <div class="col-md-2">
             <label class="form-label" for="filter-active">Estado</label>
@@ -144,10 +149,12 @@
                             </td>
                             <td>{{ user.created_at | hora_ar }}</td>
                             <td class="text-end text-nowrap">
-                                <button type="button"
-                                        class="btn btn-sm btn-outline-secondary"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#modalShowUser{{ user.id }}">Ver</button>
+                                {% if 'user_show' in session.get('permissions', []) %}
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalShowUser{{ user.id }}">Ver</button>
+                                {% endif %}
                                 <button type="button"
                                         class="btn btn-sm btn-outline-primary"
                                         data-bs-toggle="modal"
@@ -174,6 +181,7 @@
         </div>
 
         {% for user in users %}
+            {% if 'user_show' in session.get('permissions', []) %}
             <div class="modal fade" id="modalShowUser{{ user.id }}" tabindex="-1" aria-labelledby="modalShowUserLabel{{ user.id }}" aria-hidden="true">
                 <div class="modal-dialog modal-detail modal-dialog-centered text-start">
                     <div class="modal-content">
@@ -214,6 +222,7 @@
                     </div>
                 </div>
             </div>
+            {% endif %}
 
             <div class="modal fade" id="modalEditUser{{ user.id }}" tabindex="-1" aria-labelledby="modalEditUserLabel{{ user.id }}" aria-hidden="true">
                 <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable text-start">

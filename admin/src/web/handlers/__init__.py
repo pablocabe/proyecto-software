@@ -19,4 +19,3 @@ __all__ = [
     "not_found",
     "internal_server_error",
 ]
-

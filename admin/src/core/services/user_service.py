@@ -79,9 +79,9 @@ class UserService:
             sector_id=None,
         )
         user = UserRepository.save(user)
-        
+
         PersonnelService.sync_user_as_personnel(user)
-        
+
         return user
 
     @staticmethod
@@ -93,7 +93,7 @@ class UserService:
 
         errors = UserService._validate_references(dto, user_id=user_id)
 
-        if not dto.is_active and UserService._is_protected_admin(user):
+        if not dto.is_active and UserService.is_protected_admin(user):
             errors["is_active"] = "admin_not_blockable"
 
         if errors:
@@ -110,12 +110,19 @@ class UserService:
 
         if dto.password is not None:
             user.password_hash = hash_password(dto.password)
+            user.token_version = (user.token_version or 0) + 1
 
         user = UserRepository.save(user)
-        
+
         PersonnelService.sync_user_as_personnel(user)
-        
+
         return user
+
+    @staticmethod
+    def revoke_access_tokens(user: User) -> None:
+        """Invalida los JWT ya emitidos. El próximo login recibe una versión nueva."""
+        user.token_version = (user.token_version or 0) + 1
+        UserRepository.save(user)
 
     @staticmethod
     def toggle_active(user_id: int) -> bool:
@@ -124,7 +131,7 @@ class UserService:
         if user is None:
             raise UserNotFoundError()
 
-        if user.is_active and UserService._is_protected_admin(user):
+        if user.is_active and UserService.is_protected_admin(user):
             raise UserValidationError({"form": "admin_not_destroyable"})
 
         user.is_active = not user.is_active
@@ -133,7 +140,8 @@ class UserService:
 
     @staticmethod
     def destroy(user_id: int) -> str:
-        """Elimina físicamente al usuario si no tiene historial; si tiene historial, lo desactiva."""
+        """Elimina físicamente al usuario si no tiene historial; si tiene historial, lo
+        desactiva."""
         # Import local: esos servicios importan UserService en cabecera (ciclo).
         from core.services.order_service import OrderService
         from core.services.authorization_service import AuthorizationService
@@ -143,7 +151,7 @@ class UserService:
         if user is None:
             raise UserNotFoundError()
 
-        if UserService._is_protected_admin(user):
+        if UserService.is_protected_admin(user):
             raise UserValidationError({"form": "admin_not_destroyable"})
 
         has_history = (
@@ -205,10 +213,6 @@ class UserService:
         return role is not None and role.name == ROLE_ADMINISTRADOR
 
     @staticmethod
-    def _is_protected_admin(user: User) -> bool:
-        return UserService.is_protected_admin(user)
-
-    @staticmethod
     def assign_sector(user_id: int, sector_id: int) -> User:
         """Asigna un Jefe de Servicio a un sector activo."""
         user = UserRepository.get_by_id(user_id)
@@ -250,6 +254,7 @@ class UserService:
 
     @staticmethod
     def _jefe_role_id() -> int | None:
+        """Id del rol Jefe de Servicio, o None si el catálogo no lo tiene."""
         roles = RoleService.list_all()
         jefe = next((r for r in roles if r.name == ROLE_JEFE_DE_SERVICIO), None)
         return jefe.id if jefe else None
@@ -287,24 +292,11 @@ class UserService:
         return asignados
 
     @staticmethod
-    def list_jefes(sector_id: int | None = None) -> list[User]:
-        """Devuelve jefes libres, o libres + los del sector si se indica sector_id."""
-        jefe_role_id = UserService._jefe_role_id()
-        if jefe_role_id is None:
-            return []
-
-        return UserRepository.list_by_role_and_sector(
-            role_id=jefe_role_id,
-            sector_id=sector_id,
-        )
-
-    @staticmethod
     def list_jefes_for_sector_form(sector_id: int | None = None) -> list[User]:
         """Jefes activos libres (sin sector) o ya asignados al sector en edición."""
         jefes = UserService.list_active_jefes()
         return [
             jefe
             for jefe in jefes
-            if jefe.sector_id is None
-            or (sector_id is not None and jefe.sector_id == sector_id)
+            if jefe.sector_id is None or (sector_id is not None and jefe.sector_id == sector_id)
         ]

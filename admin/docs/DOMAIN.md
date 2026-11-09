@@ -45,7 +45,8 @@ Cada **usuario** del sistema tiene **un único rol**.
 
 Reglas clave de asociación a sector:
 
-- Solo el **Jefe de Servicio** tiene sector obligatorio (exactamente uno).
+- La asociación no se carga en el módulo de usuarios. Se hace al crear o modificar un sector, y el listado muestra solo usuarios con rol Jefe de Servicio.
+- Un jefe tiene como máximo un sector. Hasta que se lo asigna, no tiene ninguno.
 - Un sector puede tener **varios** jefes; todos gestionan los pedidos de ese sector.
 - Admin / Servicio de Alimentación / Comedor: **sin** sector asociado.
 - Si un jefe cambia de rol → se elimina la asociación al sector.

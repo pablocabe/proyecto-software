@@ -16,7 +16,7 @@ Antes de esta arquitectura, cada controlador de la API y de la Web asumía múlt
 - **Capa de Servicios (`src/core/services/`)**: Únicamente evalúa reglas de negocio y, si alguna se viola, levanta excepciones semánticas de dominio heredadas de una jerarquía común (`src/core/exceptions/`). No conoce conceptos HTTP ni Flask.
 - **Capa 1 — Manejo Contextual en Controladores (`src/web/controllers/` y `src/web/api/`)**:
   - **En la Web Privada (`users`, `sectors`, `personnel`)**: Atrapan la validación (`ValidationError` / excepciones de dominio) para dar feedback inmediato al usuario: si la petición proviene de un modal (`wants_json()` = `True`), devuelven `422 Unprocessable Entity` con `{"success": false, "errors": {...}}`; si proviene de un formulario tradicional, agregan mensajes `flash()` y redirigen (`redirect`).
-  - **En la API REST (`requests`, `authorizations`, `deliveries`, `quotas`, `personnel`)**: Atrapan las excepciones previsibles de negocio (`OrderConflictError`, `OrderForbiddenError`, etc.) para devolver el código HTTP exacto exigido por el Enunciado  (`400`, `403`, `404`, `409`) junto con el detalle estructurado de campos.
+  - **En la API REST (`requests`, `authorizations`, `deliveries`, `quotas`, `personnel`)**: Atrapan las excepciones previsibles y devuelven el código de cada caso: **400** `bad_request` si el filtro de la query es inválido, **400** `invalid_json` si el cuerpo no se pudo leer como JSON, **422** `validation_error` si el JSON se leyó y no cumple el contrato (Pydantic o `ValidationError` de dominio), **403**, **404** y **409** para permiso, ausencia y conflicto. El detalle va en el cuerpo.
 - **Capa 2 — Red de Contención Centralizada (`src/web/handlers/error.py`)**:
   - Actúa como la **red de seguridad global (fallback)** para todo lo que no haya sido capturado en los controladores: rutas inexistentes (`404`), métodos no permitidos (`405`), excepciones de dominio que se escapen sin atrapar, y errores internos no controlados (`500`).
   - **Diferenciación de canal:** Si la petición es hacia `/api/*` o pide JSON (`wants_json()`), responde con el sobre estándar JSON `{"error": {"code": "...", "message": "..."}}`, garantizando que la API **nunca** devuelva una plantilla HTML. Si es una petición Web HTML tradicional, renderiza la plantilla amigable de error (`error.html`).
@@ -97,12 +97,12 @@ admin/src/core/exceptions/
 
 ## 3. Mapeo Automático a Códigos HTTP
 
-El manejador centralizado traduce automáticamente cada tipo de excepción a su estado HTTP correspondiente según el **Enunciado**:
+El manejador centralizado traduce cada tipo de excepción al estado HTTP del contrato. Un JSON que se pudo leer y no cumple el contrato responde **422** `validation_error`. Antes de llegar acá, los controladores responden **400** `invalid_json` si el cuerpo no se pudo leer, y **400** `bad_request` si el filtro de la query es inválido.
 
 | Tipo de Excepción | Código HTTP | Significado en el Sistema | Estructura JSON (API) |
 |---|:---:|---|---|
-| `ValidationError` | `400 Bad Request` | Error en datos de entrada, formato o regla de negocio. | `{"error": {"code": "validation_error", "message": "...", "fields": {...}}}` |
-| `PydanticValidationError` | `400 Bad Request` | Fallo de esquema o tipos en DTO de entrada. | `{"error": {"code": "validation_error", "message": "Datos de entrada inválidos.", "fields": {...}}}` |
+| `ValidationError` | `422 Unprocessable Entity` | El JSON ya se leyó y una regla de negocio sobre esos datos no se cumple. | `{"error": {"code": "validation_error", "message": "...", "fields": {...}}}` |
+| `PydanticValidationError` | `422 Unprocessable Entity` | El JSON ya se leyó y no cumple el esquema del DTO. | `{"error": {"code": "validation_error", "message": "Datos de entrada inválidos.", "fields": {...}}}` |
 | `ForbiddenError` | `403 Forbidden` | Usuario autenticado pero sin rol ni permisos para la operación. | `{"error": {"code": "forbidden", "message": "..."}}` |
 | `NotFoundError` | `404 Not Found` | El recurso solicitado (pedido, persona, sector, cupo) no existe. | `{"error": {"code": "not_found", "message": "..."}}` |
 | `ConflictError` | `409 Conflict` | Conflicto con el estado (pedido ya autorizado/rechazado, comida ya entregada). | `{"error": {"code": "conflict", "message": "..."}}` |

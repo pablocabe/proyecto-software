@@ -29,7 +29,7 @@ Un login de API que responde 400 o 401 queda además en el `after_request`. La l
 
 No hace falta un logger en cada `except`.
 
-Los controladores de usuarios, personal, sectores, cupos, pedidos, autorizaciones y entregas atrapan la validación y arman ellos la respuesta (422 del modal, 400 o 409 de la API, 403 de permisos). Esa excepción **no llega** a `src/web/handlers/error.py`. Si el log viviera solo ahí, esos rechazos no existirían en el archivo.
+Los controladores de usuarios, personal, sectores, cupos, pedidos, autorizaciones y entregas atrapan la validación y arman ellos la respuesta (422 del modal, con `success` y `errors`; en la API, 422 `validation_error` cuando el JSON se leyó y no cumple el contrato, 400 `invalid_json` si el cuerpo no se pudo leer, 400 `bad_request` si el filtro es inválido, 409 de conflicto, 403 de permisos). Esa excepción **no llega** a `src/web/handlers/error.py`. Si el log viviera solo ahí, esos rechazos no existirían en el archivo.
 
 `register_request_logging` cuelga un `after_request` en la app. Corre para toda respuesta, cuando el controlador ya terminó, y escribe una línea solo si el status es **4xx o 5xx**:
 

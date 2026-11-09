@@ -25,4 +25,3 @@ class MenuTypeRepository:
         """Lista todos los tipos de menú ordenados por id."""
         stmt = select(MenuType).order_by(MenuType.id)
         return list(db.session.scalars(stmt).all())
-

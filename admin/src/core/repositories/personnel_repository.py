@@ -1,14 +1,11 @@
 """Acceso a BD de la entidad Personnel. Sin reglas de negocio."""
 
 from sqlalchemy import Select, asc, desc, func, or_, select
+from sqlalchemy.orm import selectinload
 
 from core.database import db
 from core.models.personnel import Personnel
 from core.models.request_detail import RequestDetail
-
-
-# Tope del enunciado (§6 personal: máx. 25 por página).
-# _MAX_PER_PAGE = 25 (Eliminado para permitir configuración dinámica desde BD)
 
 _SORT_FIELDS = frozenset({"created_at", "name", "dni"})
 
@@ -35,6 +32,23 @@ class PersonnelRepository:
     def list_all() -> list[Personnel]:
         """Lista todo el personal."""
         return list(db.session.scalars(select(Personnel)).all())
+
+    @staticmethod
+    def list_active_by_type_id(personnel_type_id: int) -> list[Personnel]:
+        """Lista el personal activo de un tipo específico ordenado por apellido y nombre."""
+        stmt = (
+            select(Personnel)
+            .where(
+                Personnel.personnel_type_id == personnel_type_id,
+                Personnel.is_active.is_(True),
+            )
+            .order_by(
+                Personnel.last_name.asc(),
+                Personnel.first_name.asc(),
+                Personnel.id.asc(),
+            )
+        )
+        return list(db.session.scalars(stmt).all())
 
     @staticmethod
     def list_paginated(
@@ -69,19 +83,13 @@ class PersonnelRepository:
             sector_or_resident_type=sector_or_resident_type,
         )
 
-        total = (
-            db.session.scalar(
-                select(func.count()).select_from(stmt.subquery())
-            )
-            or 0
-        )
+        total = db.session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
 
-        stmt = PersonnelRepository._apply_sort(
-            stmt, sort_by=sort_by, sort_dir=sort_dir
-        )
+        stmt = PersonnelRepository._apply_sort(stmt, sort_by=sort_by, sort_dir=sort_dir)
 
+        # El tope (≤25) lo impone Ajustes / callers vía items_per_page.
         page = max(1, page)
-        per_page = max(1, per_page) # Sin límite duro
+        per_page = max(1, per_page)
         stmt = stmt.offset((page - 1) * per_page).limit(per_page)
 
         items = list(db.session.scalars(stmt).all())
@@ -93,6 +101,23 @@ class PersonnelRepository:
         db.session.add(person)
         db.session.commit()
         return person
+
+    @staticmethod
+    def save_with_flush(person: Personnel) -> Personnel:
+        """Agrega la persona y hace flush sin commit (transacción del llamador)."""
+        db.session.add(person)
+        db.session.flush()
+        return person
+
+    @staticmethod
+    def commit() -> None:
+        """Confirma la transacción activa."""
+        db.session.commit()
+
+    @staticmethod
+    def rollback() -> None:
+        """Deshace la transacción activa."""
+        db.session.rollback()
 
     @staticmethod
     def delete(person: Personnel) -> None:
@@ -114,9 +139,10 @@ class PersonnelRepository:
     @staticmethod
     def exists_for_sector(sector_id: int) -> bool:
         """True si hay personal fijo asignado a ese sector."""
-        return db.session.scalar(
-            select(Personnel.id).where(Personnel.sector_id == sector_id).limit(1)
-        ) is not None
+        return (
+            db.session.scalar(select(Personnel.id).where(Personnel.sector_id == sector_id).limit(1))
+            is not None
+        )
 
     @staticmethod
     def _apply_filters(
@@ -129,6 +155,7 @@ class PersonnelRepository:
         is_active: bool | None,
         sector_or_resident_type: tuple[int, int] | None = None,
     ) -> Select[tuple[Personnel]]:
+        """Aplica filtros opcionales de listado al Select de personal."""
         if dni:
             stmt = stmt.where(Personnel.dni.ilike(f"%{dni.strip()}%"))
         if name:
@@ -162,6 +189,7 @@ class PersonnelRepository:
         sort_by: str,
         sort_dir: str,
     ) -> Select[tuple[Personnel]]:
+        """Ordena el Select por el campo permitido o created_at."""
         direction = asc if sort_dir == "asc" else desc
         field = sort_by if sort_by in _SORT_FIELDS else "created_at"
 
@@ -176,6 +204,12 @@ class PersonnelRepository:
 
     @staticmethod
     def get_by_ids(personnel_ids: set[int]) -> list[Personnel]:
-        """Obtiene una lista de personas filtrada por sus IDs."""
-        query = select(Personnel).where(Personnel.id.in_(personnel_ids))
-        return db.session.execute(query).scalars().all()
+        """Obtiene personas por sus IDs con su tipo de personal cargado."""
+        if not personnel_ids:
+            return []
+        query = (
+            select(Personnel)
+            .options(selectinload(Personnel.personnel_type))
+            .where(Personnel.id.in_(personnel_ids))
+        )
+        return list(db.session.execute(query).scalars().all())

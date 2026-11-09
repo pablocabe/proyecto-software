@@ -27,11 +27,31 @@ class QuotaRepository:
         return db.session.scalar(stmt)
 
     @staticmethod
+    def get_amounts_locked(sector_id: int, meal_type_ids: list[int] | set[int]) -> dict[int, int]:
+        """Retorna un mapa {meal_type_id: amount} bloqueando las filas en orden ascendente."""
+        if not meal_type_ids:
+            return {}
+
+        sorted_ids = sorted(meal_type_ids)
+        stmt = (
+            select(Quota)
+            .where(
+                Quota.sector_id == sector_id,
+                Quota.meal_type_id.in_(sorted_ids),
+            )
+            .order_by(Quota.meal_type_id.asc())
+            .with_for_update()
+        )
+        quotas = db.session.scalars(stmt).all()
+        return {q.meal_type_id: q.amount for q in quotas}
+
+    @staticmethod
     def exists_for_sector(sector_id: int) -> bool:
         """True si el sector tiene al menos un cupo."""
-        return db.session.scalar(
-            select(Quota.id).where(Quota.sector_id == sector_id).limit(1)
-        ) is not None
+        return (
+            db.session.scalar(select(Quota.id).where(Quota.sector_id == sector_id).limit(1))
+            is not None
+        )
 
     @staticmethod
     def list_paginated(
@@ -74,9 +94,9 @@ class QuotaRepository:
         else:
             stmt = stmt.order_by(order_column.asc(), Quota.id.asc())
 
-        # Limitar la paginación a un máximo de 25 registros
+        # El tope (≤25) lo impone Ajustes / callers vía items_per_page.
         page = max(1, page)
-        per_page = max(1, min(per_page, 25))
+        per_page = max(1, per_page)
 
         stmt = stmt.offset((page - 1) * per_page).limit(per_page)
         items = list(db.session.scalars(stmt).all())

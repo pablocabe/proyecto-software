@@ -3,6 +3,7 @@
 import os
 
 from flask import Flask, jsonify, redirect, render_template, url_for
+from flask_cors import CORS
 from flask_session import Session
 
 from .handlers import register_error_handlers
@@ -20,6 +21,14 @@ def create_app(env="development", static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
 
     app.config.from_object(config[env])
+    # Solo la API. La app privada vive en el mismo origen y no pasa por CORS.
+    # PUT está porque pedidos, personal, cupos y autorizaciones lo usan.
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
+        methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Content-Type", "Authorization"],  # token Bearer
+    )
     configure_logging(app)
     register_request_logging(app)
     app.logger.info("Configuración cargada: %s", env)
@@ -62,7 +71,7 @@ def create_app(env="development", static_folder="../../static"):
     from .controllers.users_controller import users_bp
     from .controllers.sectors_controller import sectors_bp
     from .controllers.settings_controller import settings_bp
-    from .helpers.auth import login_required, refresh_session_if_stale
+    from .helpers.auth import refresh_session_if_stale
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(users_bp)
@@ -85,9 +94,16 @@ def create_app(env="development", static_folder="../../static"):
         # El perfil es una pantalla autenticada y sí queda bloqueada.
         if endpoint in ("auth.login", "auth.logout"):
             return None
-        # Login de API sigue disponible para que un admin pueda autenticarse
-        # por otros canales; el resto de /api responde JSON 503.
-        if endpoint == "api_auth.login":
+        # El login de la API sigue abierto. GET /api/configuration tampoco
+        # pide token y no entra al 503: el portal lee ahí el mensaje de
+        # mantenimiento antes de iniciar sesión. GET /api/health tampoco:
+        # el kiosco distingue “API caída” de “sitio en mantenimiento”.
+        # El resto de /api responde 503.
+        if endpoint in (
+            "api_auth.login",
+            "api_catalog.get_configuration",
+            "api_health.get_health",
+        ):
             return None
         if not SystemSettingService.is_maintenance():
             return None

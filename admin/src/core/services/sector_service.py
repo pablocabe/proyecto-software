@@ -25,14 +25,14 @@ class SectorService:
         return SectorRepository.get_by_id(sector_id)
 
     @staticmethod
+    def find_by_name(name: str) -> Sector | None:
+        """Devuelve el sector por su nombre o None si no existe."""
+        return SectorRepository.get_by_name(name)
+
+    @staticmethod
     def list_active() -> list[Sector]:
         """Lista los sectores activos."""
         return SectorRepository.list_active()
-
-    @staticmethod
-    def list_all() -> list[Sector]:
-        """Lista todos los sectores."""
-        return SectorRepository.list_all()
 
     @staticmethod
     def list(
@@ -84,25 +84,25 @@ class SectorService:
     @staticmethod
     def update(sector_id: int, dto: SectorFormDTO) -> Sector:
         """Actualiza un sector y sincroniza sus jefes."""
-        #Cargar sector o lanzar error
+        # Cargar sector o lanzar error
         sector = SectorRepository.get_by_id(sector_id)
         if sector is None:
             raise SectorNotFoundError()
 
-        #Validar referencias
+        # Validar referencias
         errors = SectorService._validate_references(dto, sector_id=sector_id)
         if errors:
             raise SectorValidationError(errors)
 
-        #Asignar nuevos campos
+        # Asignar nuevos campos
         sector.name = dto.name
         sector.description = dto.description
         sector.is_active = dto.is_active
 
-        #Guardar
+        # Guardar
         sector = SectorRepository.save(sector)
 
-        #Sincronizar jefes
+        # Sincronizar jefes
         SectorService._sync_chiefs(sector, dto.chief_ids)
 
         return sector
@@ -123,7 +123,8 @@ class SectorService:
 
     @staticmethod
     def destroy(sector_id: int) -> str:
-        """Elimina físicamente si no tiene asociaciones; si tiene personal, usuarios, pedidos o cupos, desactiva."""
+        """Elimina físicamente si no tiene asociaciones; si tiene personal, usuarios, pedidos o
+        cupos, desactiva."""
         # Import local: Order/Quota/PersonnelService importan SectorService en cabecera (ciclo).
         from core.services.order_service import OrderService
         from core.services.quota_service import QuotaService
@@ -155,16 +156,12 @@ class SectorService:
         *,
         sector_id: int | None = None,
     ) -> dict[str, str]:
+        """Valida nombre único y jefes (sin jefes si el sector queda inactivo)."""
         errors: dict[str, str] = {}
 
         existing = SectorRepository.get_by_name(data.name)
         if existing is not None and existing.id != sector_id:
             errors["name"] = "name_taken"
-
-        # Si se intenta dejar inactivo:
-        #if not data.is_active and sector_id is not None:
-            #if SectorService._has_active_users(sector_id):
-                #errors["is_active"] = "sector_has_active_users"
 
         # No asociar jefes a sector que queda inactivo
         if not data.is_active and data.chief_ids:
@@ -177,29 +174,29 @@ class SectorService:
         errors.update(chief_errors)
         return errors
 
-
     @staticmethod
     def _validate_chiefs(chief_ids: list[int], *, sector_id: int | None = None) -> dict[str, str]:
+        """Verifica que cada chief_id sea un Jefe activo y libre/del sector."""
         from core.services.user_service import UserService  # <-- Importación local
 
         errors: dict[str, str] = {}
 
         for chief_id in chief_ids:
-            #Usuario no existe
+            # Usuario no existe
             user = UserService.find_by_id(chief_id)
             if not user:
                 return {"chief_ids": "chief_not_found"}
 
-            #Rol ≠ Jefe de Servicio
+            # Rol ≠ Jefe de Servicio
             role = RoleService.get(user.role_id)
             if not role or role.name != ROLE_JEFE_DE_SERVICIO:
                 return {"chief_ids": "chief_not_jefe"}
 
-            #Usuario inactivo
+            # Usuario inactivo
             if not user.is_active:
                 return {"chief_ids": "chief_inactive"}
 
-            #Tiene otro sector_id distinto al que estamos editando
+            # Tiene otro sector_id distinto al que estamos editando
             if user.sector_id is not None and user.sector_id != sector_id:
                 return {"chief_ids": "chief_other_sector"}
 
@@ -207,20 +204,22 @@ class SectorService:
 
     @staticmethod
     def _sync_chiefs(sector: Sector, new_chief_ids: list[int]) -> None:
-        from core.services.user_service import UserService, UserValidationError
+        """Sincroniza la lista de jefes del sector (libera y asigna)."""
+        from core.exceptions.user import UserValidationError
+        from core.services.user_service import UserService
 
-        #IDs numéricos de los jefes que el sector tiene actualmente
+        # IDs numéricos de los jefes que el sector tiene actualmente
         current_chief_ids = {chief.id for chief in sector.chiefs_of_sector}
 
-        #Asegura que new_chief_ids sean enteros por si el formulario mando strings
+        # Asegura que new_chief_ids sean enteros por si el formulario mando strings
         new_ids_set = {int(chief_id) for chief_id in new_chief_ids}
 
-        #Liberar a los jefes que estaban en el sector pero ya no estan en la lista
+        # Liberar a los jefes que estaban en el sector pero ya no estan en la lista
         chiefs_to_remove = current_chief_ids - new_ids_set
         for chief_id in chiefs_to_remove:
             UserService.clear_sector(chief_id)
 
-        #Asignar o mantener a los jefes de la nueva lista
+        # Asignar o mantener a los jefes de la nueva lista
         try:
             for chief_id in new_ids_set:
                 UserService.assign_sector(chief_id, sector.id)
@@ -233,7 +232,6 @@ class SectorService:
             }
             raise SectorValidationError({"chief_ids": remap.get(code, code)}) from error
 
-
     @staticmethod
     def _has_active_users(sector_id: int) -> bool:
         """Verifica si el sector tiene algún jefe activo asociado."""
@@ -245,6 +243,7 @@ class SectorService:
 
     @staticmethod
     def _has_any_users(sector_id: int) -> bool:
+        """True si el sector tiene al menos un jefe asociado (activo o no)."""
         sector = SectorRepository.get_by_id(sector_id)
         if not sector:
             return False

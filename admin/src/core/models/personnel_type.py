@@ -8,6 +8,7 @@ from core.database import BaseModel
 
 class PersonnelType(BaseModel):
     """Tipo de personal."""
+
     __tablename__ = "personnel_types"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -17,4 +18,5 @@ class PersonnelType(BaseModel):
     personnel: Mapped[list["Personnel"]] = relationship(back_populates="personnel_type")
 
     def __repr__(self) -> str:
+        """Representación corta para depuración."""
         return f"<PersonnelType ID: {self.id}, Name: {self.name}>"

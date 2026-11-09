@@ -2,6 +2,7 @@
 
 from core.exceptions.auth import AuthError
 from core.exceptions.authorization import (
+    AuthorizationBadRequestError,
     AuthorizationConflictError,
     AuthorizationForbiddenError,
     AuthorizationNotFoundError,
@@ -15,13 +16,16 @@ from core.exceptions.base import (
     ValidationError,
 )
 from core.exceptions.delivery import (
+    DeliveryBadRequestError,
     DeliveryConflictError,
     DeliveryForbiddenError,
     DeliveryNotFoundError,
     DeliveryValidationError,
 )
 from core.exceptions.order import (
+    OrderBadRequestError,
     OrderConflictError,
+    OrderCutoffError,
     OrderForbiddenError,
     OrderNotFoundError,
     OrderValidationError,
@@ -48,17 +52,21 @@ __all__ = [
     "ForbiddenError",
     "AuthError",
     "AuthorizationValidationError",
+    "AuthorizationBadRequestError",
     "AuthorizationNotFoundError",
     "AuthorizationConflictError",
     "AuthorizationForbiddenError",
     "DeliveryValidationError",
+    "DeliveryBadRequestError",
     "DeliveryNotFoundError",
     "DeliveryConflictError",
     "DeliveryForbiddenError",
     "OrderValidationError",
+    "OrderBadRequestError",
     "OrderNotFoundError",
     "OrderConflictError",
     "OrderForbiddenError",
+    "OrderCutoffError",
     "PersonnelValidationError",
     "PersonnelNotFoundError",
     "PersonnelForbiddenError",
@@ -71,4 +79,3 @@ __all__ = [
     "UserValidationError",
     "UserNotFoundError",
 ]
-

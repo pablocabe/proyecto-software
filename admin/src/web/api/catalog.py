@@ -14,24 +14,23 @@ from core.services.system_setting_service import (
     SettingNotFoundError,
     SystemSettingService,
 )
-from web.helpers.jwt_auth import api_auth_required
+from web.helpers.jwt_auth import api_permission_required
 
 catalog_api_bp = Blueprint("api_catalog", __name__, url_prefix="/api")
 
 
 @catalog_api_bp.get("/menu-types")
-@api_auth_required
+@api_permission_required("catalog_index")
 def list_menu_types():
     """Listado completo de tipos de menú predefinidos."""
     items = [
-        {"id": menu_type.id, "name": menu_type.name}
-        for menu_type in MenuTypeService.list_all()
+        {"id": menu_type.id, "name": menu_type.name} for menu_type in MenuTypeService.list_all()
     ]
     return jsonify({"data": items}), 200
 
 
 @catalog_api_bp.get("/personnel-types")
-@api_auth_required
+@api_permission_required("catalog_index")
 def list_personnel_types():
     """Listado completo de tipos de personal predefinidos."""
     items = [
@@ -42,7 +41,7 @@ def list_personnel_types():
 
 
 @catalog_api_bp.get("/meal-types")
-@api_auth_required
+@api_permission_required("catalog_index")
 def list_meal_types():
     """Listado completo de tipos de comidas (Desayuno, Almuerzo, Merienda, Cena)."""
     meals = MealTypeService.list_all()
@@ -51,9 +50,8 @@ def list_meal_types():
 
 
 @catalog_api_bp.get("/configuration")
-@api_auth_required
 def get_configuration():
-    """Parámetros generales útiles para las interfaces operativas."""
+    """Parámetros para el portal. No pide token: el mantenimiento se muestra antes del login."""
     try:
         settings = SystemSettingService.get()
     except SettingNotFoundError:
@@ -69,13 +67,4 @@ def get_configuration():
             404,
         )
 
-    return (
-        jsonify(
-            {
-                "items_per_page": settings.items_per_page,
-                "is_maintenance": settings.is_maintenance,
-                "maintenance_message": settings.maintenance_message or "",
-            }
-        ),
-        200,
-    )
+    return jsonify(SystemSettingService.configuration_payload(settings)), 200

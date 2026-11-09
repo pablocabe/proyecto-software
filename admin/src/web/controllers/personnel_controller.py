@@ -28,26 +28,31 @@ from core.services.personnel_service import (
 )
 from core.services.personnel_type_service import PersonnelTypeService
 from core.services.sector_service import SectorService
+from core.services.system_setting_service import SystemSettingService
 from core.validators.personnel_validator import PersonnelFormDTO
 
 from ..helpers.auth import permission_required
-from ..helpers.form_errors import codigos_en_espanol, mensajes_en_espanol
+from ..helpers.form_errors import (
+    codigos_en_espanol,
+    items_en_espanol,
+    mensajes_en_espanol,
+)
 from ..helpers.http import wants_json
-
-from core.services.system_setting_service import SystemSettingService
+from ..helpers.query_args import optional_bool, optional_int, optional_str
 
 personnel_bp = Blueprint("personnel", __name__, url_prefix="/personnel")
 
-def _form_context(form=None, errores=None):
-    """Contexto con listas para los desplegables de tipos y sectores."""
+
+def _form_context():
+    """Listas de desplegables para el listado / modales (form vacío: errores van por JSON)."""
     pt_types = PersonnelTypeService.list_all()
     residente_type_id = next(
         (pt.id for pt in pt_types if pt.name == PERSONNEL_TYPE_RESIDENTE),
         None,
     )
     return {
-        "form": form or {},
-        "errores": errores or {},
+        "form": {},
+        "errores": {},
         "personnel_types": pt_types,
         "menu_types": MenuTypeService.list_all(),
         "sectors": SectorService.list_active(),
@@ -55,42 +60,18 @@ def _form_context(form=None, errores=None):
     }
 
 
-def _optional_str(name: str) -> str | None:
-    value = request.args.get(name, "").strip()
-    return value or None
-
-
-def _optional_int(name: str) -> int | None:
-    raw = request.args.get(name, "").strip()
-    if not raw:
-        return None
-    try:
-        return int(raw)
-    except ValueError:
-        return None
-
-
-def _optional_bool(name: str) -> bool | None:
-    raw = request.args.get(name, "").strip().lower()
-    if raw in {"1", "true", "si", "sí", "yes"}:
-        return True
-    if raw in {"0", "false", "no"}:
-        return False
-    return None
-
-
 @personnel_bp.route("/")
 @permission_required("personnel_index")
 def index():
     """Listado paginado con filtros combinables y ordenamiento."""
-    dni = _optional_str("dni")
-    name = _optional_str("name")
-    sector_id = _optional_int("sector_id")
-    personnel_type_id = _optional_int("personnel_type_id")
-    is_active = _optional_bool("is_active")
+    dni = optional_str("dni")
+    name = optional_str("name")
+    sector_id = optional_int("sector_id")
+    personnel_type_id = optional_int("personnel_type_id")
+    is_active = optional_bool("is_active")
     sort_by = request.args.get("sort_by", "created_at").strip() or "created_at"
     sort_dir = request.args.get("sort_dir", "desc").strip() or "desc"
-    page = _optional_int("page") or 1
+    page = optional_int("page") or 1
 
     per_page = SystemSettingService.get_items_per_page()
 
@@ -202,10 +183,10 @@ def edit(person_id: int):
 
 
 @personnel_bp.route("/<int:person_id>/delete", methods=["POST"])
-@personnel_bp.route("/<int:person_id>/toggle-active", methods=["POST"])
 @permission_required("personnel_destroy")
 def delete(person_id: int):
-    """Baja de personal o reactivación. Si tiene historial se desactiva, si no se borra físicamente."""
+    """Baja de personal o reactivación. Si tiene historial se desactiva, si no se borra
+    físicamente."""
     try:
         person = PersonnelService.get(person_id)
     except PersonnelNotFoundError:
@@ -221,9 +202,27 @@ def delete(person_id: int):
         if action == "deleted":
             flash("Persona eliminada del sistema con éxito.", "success")
         else:
-            flash("La persona tiene operaciones asociadas en el historial; fue desactivada.", "warning")
+            flash(
+                "La persona tiene operaciones asociadas en el historial; fue desactivada.",
+                "warning",
+            )
 
     return redirect(request.referrer or url_for("personnel.index"))
+
+
+def _flash_csv_row_error(err: dict) -> None:
+    """Traduce un error de fila del CSV a español y lo muestra en flash."""
+    prefix = f"Fila {err['row']} (DNI {err['dni']}): "
+    kind = err.get("kind")
+    if kind == "business":
+        msgs = codigos_en_espanol(err.get("errors") or {}, ctx=err.get("ctx"))
+        detail = "; ".join(msgs.values()) if msgs else "Revisá esta fila."
+    elif kind == "pydantic":
+        msgs = items_en_espanol(err.get("errors") or [])
+        detail = "; ".join(msgs.values()) if msgs else "Revisá esta fila."
+    else:
+        detail = err.get("message") or "No se pudo importar esta fila."
+    flash(prefix + detail, "danger")
 
 
 @personnel_bp.route("/import-csv", methods=["POST"])
@@ -239,7 +238,19 @@ def import_csv():
         flash("El archivo debe tener formato .csv.", "error")
         return redirect(url_for("personnel.index"))
 
-    summary = PersonnelService.import_from_csv(file.stream)
+    try:
+        summary = PersonnelService.import_from_csv(file.stream)
+    except UnicodeDecodeError:
+        flash("El archivo debe estar codificado en UTF-8.", "error")
+        return redirect(url_for("personnel.index"))
+    except PersonnelValidationError as error:
+        errores = codigos_en_espanol(error.errors, ctx=getattr(error, "ctx", None))
+        mensaje = errores.get("form") or next(
+            iter(errores.values()),
+            "No se pudo importar el CSV.",
+        )
+        flash(mensaje, "error")
+        return redirect(url_for("personnel.index"))
 
     msg = (
         f"Importación completada: {summary['imported_count']} personas añadidas "
@@ -247,11 +258,8 @@ def import_csv():
     )
     if summary["rejected_count"] > 0:
         flash(f"{msg} ({summary['rejected_count']} filas con error).", "warning")
-        # Mostrar los primeros 5 errores para no saturar los flashes
-        for err in summary["errors"][:5]:
-            flash(err, "danger")
-        if len(summary["errors"]) > 5:
-            flash(f"... y {len(summary['errors']) - 5} errores más.", "secondary")
+        for err in summary["errors"]:
+            _flash_csv_row_error(err)
     else:
         flash(msg, "success")
 
@@ -266,8 +274,5 @@ def export_csv():
     return Response(
         csv_bytes,
         mimetype="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": "attachment; filename=personal_hospital.csv"
-        },
+        headers={"Content-Disposition": "attachment; filename=personal_hospital.csv"},
     )
-

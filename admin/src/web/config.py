@@ -35,6 +35,12 @@ class Config:
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY") or SECRET_KEY
     JWT_ALGORITHM = "HS256"
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=8)
+    # iss: quién emite el token. aud: para qué API es. La API rechaza otro par.
+    JWT_ISSUER = "ludovica-admin"
+    JWT_AUDIENCE = "ludovica-api"
+
+    # Google Identity Services (OAuth 2.0 Client ID para POST /api/auth/google).
+    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 
 
 # Las siguientes clases heredan de Config
@@ -49,9 +55,12 @@ class DevelopmentConfig(Config):
     DB_NAME = os.environ.get("DB_NAME", "ludovica")
     # DB_URI = 'postgresql+psycopg://postgres:postgres@localhost:5432/mydatabase'
     SQLALCHEMY_ENGINES = {
-        # Se podría poner de forma plana pero es mejor usar variables de entorno para evitar hardcodear las credenciales
+        # Se podría poner de forma plana pero es mejor usar variables de entorno para evitar
+        # hardcodear las credenciales
         "default": f"postgresql+psycopg://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
     }
+    # En desarrollo cualquier origen puede llamar a la API.
+    CORS_ORIGINS = "*"
 
 
 class ProductionConfig(Config):
@@ -59,12 +68,18 @@ class ProductionConfig(Config):
 
     SESSION_COOKIE_SECURE = True
     SQLALCHEMY_ENGINES = {"default": os.environ.get("DATABASE_URL")}
+    # Origen del portal Vue (browser), no el de admin/API.
+    # API:  https://admin-grupo11.proyecto2026.linti.unlp.edu.ar
+    # Front: https://grupo11.proyecto2026.linti.unlp.edu.ar
+    # Sin barra final. Con "*" cualquier sitio podría usar la API.
+    CORS_ORIGINS = ["https://grupo11.proyecto2026.linti.unlp.edu.ar"]
 
 
 class TestingConfig(Config):
     """Configuración del entorno de testing."""
 
     TESTING = True
+    CORS_ORIGINS = "*"
 
 
 # Diccionario de configuraciones

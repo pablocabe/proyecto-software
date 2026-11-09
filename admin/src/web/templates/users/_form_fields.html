@@ -62,9 +62,9 @@
         </label>
         <input class="form-control {% if errores.password %}is-invalid{% endif %}"
                type="password" id="{{ prefix }}_password" name="password"
-               {% if mode == 'create' %}required{% endif %} minlength="8"
+               {% if mode == 'create' %}required{% endif %} minlength="8" maxlength="72"
                autocomplete="new-password">
-        <div class="invalid-feedback {% if errores.password %}d-block{% endif %}">{{ errores.password or 'La contraseña debe tener al menos 8 caracteres.' }}</div>
+        <div class="invalid-feedback {% if errores.password %}d-block{% endif %}">{{ errores.password or 'La contraseña debe tener entre 8 y 72 caracteres.' }}</div>
     </div>
 
     <div class="col-md-6">
@@ -73,7 +73,7 @@
         </label>
         <input class="form-control {% if errores.confirm_password %}is-invalid{% endif %}"
                type="password" id="{{ prefix }}_confirm_password" name="confirm_password"
-               {% if mode == 'create' %}required{% endif %} minlength="8"
+               {% if mode == 'create' %}required{% endif %} minlength="8" maxlength="72"
                autocomplete="new-password">
         <div class="invalid-feedback {% if errores.confirm_password %}d-block{% endif %}">{{ errores.confirm_password or 'Confirmá la contraseña.' }}</div>
     </div>

@@ -15,30 +15,43 @@ from core.services.role_service import RoleService
 class ApiAuthError(Exception):
     """Token ausente, inválido o expirado."""
 
-    def __init__(self, code: str = "unauthorized", message: str = "Token inválido o ausente.") -> None:
+    def __init__(
+        self, code: str = "unauthorized", message: str = "Token inválido o ausente."
+    ) -> None:
+        """Guarda code y message para armar la respuesta 401."""
         self.code = code
         self.message = message
         super().__init__(message)
 
 
 def _jwt_secret() -> str:
+    """Secreto JWT de la app (JWT_SECRET_KEY)."""
     return current_app.config["JWT_SECRET_KEY"]
 
 
 def _jwt_algorithm() -> str:
+    """Algoritmo JWT configurado (default HS256)."""
     return current_app.config.get("JWT_ALGORITHM", "HS256")
 
 
 def _token_ttl():
+    """TTL del access token (JWT_ACCESS_TOKEN_EXPIRES)."""
     return current_app.config["JWT_ACCESS_TOKEN_EXPIRES"]
 
 
 def create_access_token(user: User) -> str:
-    """Emite un JWT con el id del usuario y expiración configurada."""
+    """Emite un JWT para esta API.
+
+    iss dice quién lo emitió y aud para quién es. ver es la versión de
+    credencial del usuario: logout y cambio de clave la dejan atrás.
+    El email no viaja: el payload se puede leer y no hace falta para entrar.
+    """
     now = datetime.now(timezone.utc)
     payload = {
+        "iss": current_app.config["JWT_ISSUER"],
+        "aud": current_app.config["JWT_AUDIENCE"],
         "sub": str(user.id),
-        "email": user.email,
+        "ver": int(user.token_version or 0),
         "iat": now,
         "exp": now + _token_ttl(),
     }
@@ -46,13 +59,19 @@ def create_access_token(user: User) -> str:
 
 
 def decode_access_token(token: str) -> dict[str, Any]:
-    """Decodifica y valida firma/expiración. Lanza ApiAuthError si falla."""
+    """Valida firma, algoritmo, emisor, audiencia y expiración.
+
+    Lanza ApiAuthError si falla. Un token de otra API, aunque esté firmado
+    con la misma clave, no pasa: aud no es la nuestra.
+    """
     try:
         return jwt.decode(
             token,
             _jwt_secret(),
             algorithms=[_jwt_algorithm()],
-            options={"require": ["exp", "sub"]},
+            issuer=current_app.config["JWT_ISSUER"],
+            audience=current_app.config["JWT_AUDIENCE"],
+            options={"require": ["exp", "sub", "iss", "aud", "ver"]},
         )
     except jwt.ExpiredSignatureError as exc:
         raise ApiAuthError("token_expired", "El token expiró.") from exc
@@ -99,12 +118,18 @@ def get_current_api_user() -> User:
     payload = decode_access_token(token)
     try:
         user_id = int(payload["sub"])
+        token_version = int(payload["ver"])
     except (KeyError, TypeError, ValueError) as exc:
         raise ApiAuthError("token_invalid", "El token es inválido.") from exc
 
     user = AuthService.get_active_user(user_id)
     if user is None:
         raise ApiAuthError("unauthorized", "Usuario inexistente o bloqueado.")
+    if token_version != int(user.token_version or 0):
+        raise ApiAuthError(
+            "token_revoked",
+            "El token fue revocado. Volvé a iniciar sesión.",
+        )
     return user
 
 
@@ -113,6 +138,7 @@ def api_auth_required(view: Callable):
 
     @wraps(view)
     def wrapped(*args, **kwargs):
+        """Resuelve Bearer a g.api_user o responde 401 JSON."""
         try:
             g.api_user = get_current_api_user()
         except ApiAuthError as error:
@@ -133,20 +159,32 @@ def api_auth_required(view: Callable):
 
 
 def role_name_of(user: User) -> str | None:
-    """Nombre del rol del usuario, o None si no tiene rol cargable."""
+    """Nombre del rol del usuario, para acotar un recurso (el sector del jefe).
+
+    No decide si la operación está permitida: eso lo pregunta
+    ``api_permission_required`` contra el catálogo.
+    """
     role = RoleService.get(user.role_id)
     return role.name if role else None
 
 
-def api_roles_required(*allowed_roles: str):
-    """Exige Bearer + que el rol del usuario esté en allowed_roles (403 si no)."""
+def api_permission_required(permission: str):
+    """Exige Bearer y un permiso del catálogo (403 si no está).
+
+    El nombre es el mismo que usa la web (``personnel_index``, ``order_new``).
+    Quién lo tiene sale de la tabla de permisos del rol, releída en cada
+    request. No se escribe una lista de roles en el controlador.
+    """
 
     def decorator(view: Callable):
+        """Envuelve la vista con api_auth_required + chequeo del permiso."""
+
         @wraps(view)
         @api_auth_required
         def wrapped(*args, **kwargs):
-            role_name = role_name_of(g.api_user)
-            if role_name not in allowed_roles:
+            """Responde 403 JSON si el permiso no está en el catálogo del usuario."""
+            names = AuthService.permission_names_for(g.api_user)
+            if permission not in names:
                 return (
                     jsonify(
                         {

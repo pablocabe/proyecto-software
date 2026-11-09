@@ -1,14 +1,11 @@
 """Servicio de lógica de negocio de cupos. Sin Flask."""
 
-from datetime import date
-
 from core.exceptions.quota import (
     QuotaForbiddenError,
     QuotaNotFoundError,
     QuotaValidationError,
 )
 from core.models.quota import Quota
-from core.repositories.delivery_repository import DeliveryRepository
 from core.repositories.quota_repository import QuotaRepository
 from core.services.sector_service import SectorService
 from core.services.meal_type_service import MealTypeService
@@ -40,19 +37,15 @@ class QuotaService:
 
             jefe = UserService.find_by_id(chief_id)
 
-            if (
-                jefe is None
-                or jefe.sector_id is None
-                or quota.sector_id != jefe.sector_id
-            ):
+            if jefe is None or jefe.sector_id is None or quota.sector_id != jefe.sector_id:
                 raise QuotaForbiddenError()
 
         return quota
 
     @staticmethod
-    def get_by_sector_and_meal(sector_id: int, meal_type_id: int) -> Quota | None:
-        """Obtiene el cupo vigente para un sector y tipo de comida."""
-        return QuotaRepository.get_by_sector_and_meal(sector_id, meal_type_id)
+    def get_amounts_locked(sector_id: int, meal_type_ids: list[int] | set[int]) -> dict[int, int]:
+        """Obtiene los límites de cupo bloqueando las filas en orden determinista."""
+        return QuotaRepository.get_amounts_locked(sector_id, meal_type_ids)
 
     @staticmethod
     def list(
@@ -89,7 +82,6 @@ class QuotaService:
             per_page=per_page,
         )
 
-
     @staticmethod
     def create(dto: QuotaFormDTO) -> Quota:
         """Crea un cupo validando reglas de negocio."""
@@ -117,15 +109,6 @@ class QuotaService:
             current_quota=quota,
         )
 
-        # No bajar el cupo por debajo de lo ya entregado en el día actual (sector + comida).
-        delivered_today = DeliveryRepository.count_for_sector_and_meal(
-            dto.sector_id,
-            dto.meal_type_id,
-            meal_date=date.today(),
-        )
-        if dto.amount < delivered_today:
-            errors["amount"] = "below_delivered"
-
         if errors:
             raise QuotaValidationError(errors)
 
@@ -148,6 +131,7 @@ class QuotaService:
         quota_id: int | None = None,
         current_quota: Quota | None = None,
     ) -> dict[str, str]:
+        """Valida sector, tipo de comida y unicidad del cupo; mapa campo→código."""
         errors: dict[str, str] = {}
 
         # Validar que el sector exista
@@ -156,8 +140,7 @@ class QuotaService:
         if sector is None:
             errors["sector_id"] = "sector_not_found"
         elif (
-            current_quota is None
-            or current_quota.sector_id != dto.sector_id
+            current_quota is None or current_quota.sector_id != dto.sector_id
         ) and not sector.is_active:
             errors["sector_id"] = "sector_inactive"
 

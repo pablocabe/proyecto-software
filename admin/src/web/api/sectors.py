@@ -6,16 +6,15 @@ GET /api/sectors/<sector_id>
 
 from flask import Blueprint, jsonify, request
 
-from core.constants.roles import ROLE_SECTOR_COMEDOR, ROLE_SERVICIO_ALIMENTACION
 from core.services.sector_service import SectorNotFoundError, SectorService
-from web.helpers.jwt_auth import api_roles_required
+from web.helpers.api_pagination import paginated_json, parse_page_args
+from web.helpers.jwt_auth import api_permission_required
 
 sectors_api_bp = Blueprint("api_sectors", __name__, url_prefix="/api/sectors")
 
-_SECTOR_READ_ROLES = (ROLE_SERVICIO_ALIMENTACION, ROLE_SECTOR_COMEDOR)
-
 
 def _sector_dict(sector) -> dict:
+    """Serializa un sector al dict del contrato API."""
     return {
         "id": sector.id,
         "name": sector.name,
@@ -27,27 +26,21 @@ def _sector_dict(sector) -> dict:
 
 @sectors_api_bp.get("")
 @sectors_api_bp.get("/")
-@api_roles_required(*_SECTOR_READ_ROLES)
+@api_permission_required("sector_show")
 def list_sectors():
-    """Lista sectores. Por defecto solo activos; estado=todos incluye inactivos."""
+    """Lista sectores paginados. Por defecto solo activos; estado=todos incluye inactivos."""
     estado = (request.args.get("estado") or "activo").strip().lower()
 
     if estado == "activo":
-        sectors = SectorService.list_active()
+        is_active = True
     elif estado == "todos":
-        sectors, _total = SectorService.list(
-            is_active=None,
-            sort_by="name",
-            sort_dir="asc",
-            page=1,
-            per_page=500,
-        )
+        is_active = None
     else:
         return (
             jsonify(
                 {
                     "error": {
-                        "code": "validation_error",
+                        "code": "bad_request",
                         "message": "Parámetro estado inválido. Usá 'activo' o 'todos'.",
                         "fields": {"estado": ["Debe ser 'activo' o 'todos'."]},
                     }
@@ -56,11 +49,34 @@ def list_sectors():
             400,
         )
 
-    return jsonify({"data": [_sector_dict(s) for s in sectors]}), 200
+    try:
+        page, per_page = parse_page_args()
+    except ValueError:
+        return (
+            jsonify(
+                {
+                    "error": {
+                        "code": "bad_request",
+                        "message": "Parámetros de paginación inválidos.",
+                    }
+                }
+            ),
+            400,
+        )
+
+    sectors, total = SectorService.list(
+        is_active=is_active,
+        sort_by="name",
+        sort_dir="asc",
+        page=page,
+        per_page=per_page,
+    )
+
+    return paginated_json([_sector_dict(s) for s in sectors], total, page, per_page)
 
 
 @sectors_api_bp.get("/<int:sector_id>")
-@api_roles_required(*_SECTOR_READ_ROLES)
+@api_permission_required("sector_show")
 def get_sector(sector_id: int):
     """Detalle de un sector (activo o inactivo) para trazabilidad."""
     try:

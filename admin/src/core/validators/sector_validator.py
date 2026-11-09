@@ -8,9 +8,7 @@ from pydantic_core import PydanticCustomError
 
 # Letras, números y los signos de los nombres del hospital: espacio, punto,
 # coma, guion, apóstrofe y paréntesis. Tiene que haber al menos una letra o un dígito.
-_NAME_PATTERN = re.compile(
-    r"^(?=.*[0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ])[0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ .,'()\-]+$"
-)
+_NAME_PATTERN = re.compile(r"^(?=.*[0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ])[0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ .,'()\-]+$")
 
 
 class SectorFormDTO(BaseModel):

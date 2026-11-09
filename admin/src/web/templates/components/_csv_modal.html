@@ -5,10 +5,16 @@
    - title (título del modal)
    - columns_help (ej: 'dni, first_name, last_name, personnel_type, sector, menu_type')
 #}
+{% set csv_columns = columns_help | replace(' ', '') %}
 <div class="modal fade" id="{{ modal_id | default('modalCsv') }}" tabindex="-1" aria-labelledby="{{ modal_id | default('modalCsv') }}Label" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form method="post" action="{{ action_url }}" enctype="multipart/form-data">
+            <form method="post"
+                  action="{{ action_url }}"
+                  enctype="multipart/form-data"
+                  class="js-csv-import"
+                  data-csv-columns="{{ csv_columns }}"
+                  novalidate>
                 <div class="modal-header">
                     <h2 class="modal-title h5" id="{{ modal_id | default('modalCsv') }}Label">{{ title }}</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
@@ -20,7 +26,11 @@
                     </p>
                     <div class="mb-3">
                         <label for="csv_file" class="form-label">Seleccionar archivo (.csv)</label>
-                        <input class="form-control" type="file" id="csv_file" name="csv_file" accept=".csv" required>
+                        <input class="form-control" type="file" id="csv_file" name="csv_file"
+                               accept=".csv,text/csv" required>
+                        <div class="invalid-feedback" data-csv-feedback>
+                            Seleccioná un archivo .csv con las columnas indicadas.
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -31,4 +41,3 @@
         </div>
     </div>
 </div>
-
