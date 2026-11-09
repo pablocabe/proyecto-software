@@ -40,7 +40,10 @@ class Config:
     JWT_AUDIENCE = "ludovica-api"
 
     # Google Identity Services (OAuth 2.0 Client ID para POST /api/auth/google).
-    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+    GOOGLE_CLIENT_ID = os.environ.get(
+        "CONFIG_SYSTEM_GOOGLE_CLIENT_ID",
+        os.environ.get("GOOGLE_CLIENT_ID", ""),
+    )
 
 
 # Las siguientes clases heredan de Config
