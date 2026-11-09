@@ -19,32 +19,20 @@ from core.validators.order_validator import (
     OrderListQueryDTO,
     OrderPayloadDTO,
 )
+from web.helpers.api_errors import (
+    api_error,
+    body_validation_error,
+    query_validation_error,
+)
 from web.helpers.api_pagination import clip_per_page, paginated_json
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 request_api_bp = Blueprint("request_api", __name__, url_prefix="/api/requests")
 
 
-def _api_error(code: str, message: str, status: int, fields: dict | None = None):
-    """Respuesta de error JSON uniforme de la API de pedidos."""
-    payload = {"error": {"code": code, "message": message}}
-    if fields:
-        payload["error"]["fields"] = fields
-    return jsonify(payload), status
-
-
-def _validation_error(error: ValidationError, message: str = "Datos de entrada inválidos."):
-    """400 bad_request con fields serializados sin context ni input."""
-    fields: dict[str, list[str]] = {}
-    for item in error.errors(include_context=False, include_input=False):
-        campo = str(item["loc"][0]) if item["loc"] else "body"
-        fields.setdefault(campo, []).append(item.get("type") or "validation_error")
-    return _api_error("bad_request", message, 400, fields)
-
-
 def _cutoff_error(dates: list[date]):
     """400 con las fechas cuyo corte ya pasó. No se guarda ningún día del lote."""
-    return _api_error(
+    return api_error(
         "bad_request",
         "Hay fechas cuyo horario de corte ya pasó.",
         400,
@@ -56,9 +44,9 @@ def _json_object_or_error():
     """Lee el body JSON; exige un objeto. Devuelve (body, error_response)."""
     body = request.get_json(silent=True)
     if body is None:
-        return None, _api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
+        return None, api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
     if not isinstance(body, dict):
-        return None, _api_error("bad_request", "Datos de entrada inválidos.", 400)
+        return None, api_error("bad_request", "Datos de entrada inválidos.", 400)
     return body, None
 
 
@@ -67,15 +55,15 @@ def _order_domain_error(exc: Exception):
     if isinstance(exc, OrderCutoffError):
         return _cutoff_error(exc.dates)
     if isinstance(exc, OrderConflictError):
-        return _api_error("conflict", str(exc), 409, fields=exc.fields)
+        return api_error("conflict", str(exc), 409, fields=exc.fields)
     if isinstance(exc, OrderForbiddenError):
-        return _api_error("forbidden", str(exc), 403)
+        return api_error("forbidden", str(exc), 403)
     if isinstance(exc, OrderNotFoundError):
-        return _api_error("not_found", str(exc), 404)
+        return api_error("not_found", str(exc), 404)
     if isinstance(exc, OrderValidationError):
         status = getattr(exc, "status_code", 422)
         code = "bad_request" if status == 400 else "validation_error"
-        return _api_error(
+        return api_error(
             code,
             str(exc),
             status,
@@ -95,7 +83,7 @@ def _jefe_sector_id():
     if role_name_of(user) != ROLE_JEFE_DE_SERVICIO:
         return None, None
     if not user.sector_id:
-        return None, _api_error(
+        return None, api_error(
             "forbidden",
             "El Jefe de Servicio no tiene sector asignado.",
             403,
@@ -123,7 +111,7 @@ def list_requests():
             per_page=request.args.get("per_page"),
         )
     except ValidationError as e:
-        return _validation_error(e, "Parámetros de filtro o paginación inválidos.")
+        return query_validation_error(e)
 
     per_page = clip_per_page(filters.per_page)
 
@@ -166,12 +154,12 @@ def create_request():
 
     user = g.api_user
     if not user.sector_id:
-        return _api_error("forbidden", "El usuario no pertenece a un sector.", 403)
+        return api_error("forbidden", "El usuario no pertenece a un sector.", 403)
 
     try:
         payload = OrderPayloadDTO.model_validate(body)
         if not payload.start_date or not payload.end_date:
-            return _api_error(
+            return api_error(
                 "bad_request",
                 "Se requiere fecha o rango junto con la periodicidad del pedido.",
                 400,
@@ -218,7 +206,7 @@ def create_request():
             {"Location": url_for("request_api.get_request", request_id=first_order.id)},
         )
     except ValidationError as e:
-        return _validation_error(e)
+        return body_validation_error(e)
     except (
         OrderCutoffError,
         OrderConflictError,
@@ -236,9 +224,9 @@ def get_request(request_id):
         return error
     order = OrderService.get_with_full_details(request_id)
     if not order:
-        return _api_error("not_found", "Pedido no encontrado.", 404)
+        return api_error("not_found", "Pedido no encontrado.", 404)
     if sector_id is not None and order.sector_id != sector_id:
-        return _api_error(
+        return api_error(
             "forbidden",
             "No tiene permisos para ver pedidos de otro sector.",
             403,
@@ -271,14 +259,14 @@ def update_request(request_id):
                 end_date = end_date or start_date
 
         if not start_date or not end_date:
-            return _api_error(
+            return api_error(
                 "bad_request",
                 "Se requiere fecha o rango junto con la periodicidad del pedido.",
                 400,
             )
         # PUT edita un pedido de un día (etapa 2); la carga semanal/mensual es solo en POST.
         if start_date != end_date:
-            return _api_error(
+            return api_error(
                 "bad_request",
                 "La modificación aplica a un único día; "
                 "use POST para cargas semanales o mensuales.",
@@ -304,7 +292,7 @@ def update_request(request_id):
             200,
         )
     except ValidationError as e:
-        return _validation_error(e)
+        return body_validation_error(e)
     except (
         OrderCutoffError,
         OrderConflictError,

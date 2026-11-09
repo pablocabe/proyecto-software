@@ -20,18 +20,11 @@ from core.exceptions.delivery import (
 from core.services.delivery_service import DeliveryService
 from core.validators.delivery_validator import DeliveryCreateDTO
 from core.utils.dates import parse_optional_date
+from web.helpers.api_errors import api_error, body_validation_error
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required
 
 deliveries_api_bp = Blueprint("api_deliveries", __name__, url_prefix="/api/deliveries")
-
-
-def _api_error(code: str, message: str, status: int, fields: dict | None = None):
-    """Respuesta de error JSON uniforme de la API de entregas."""
-    payload = {"error": {"code": code, "message": message}}
-    if fields:
-        payload["error"]["fields"] = fields
-    return jsonify(payload), status
 
 
 @deliveries_api_bp.route("", methods=["GET"])
@@ -45,7 +38,7 @@ def list_deliveries():
         meal_type_id = parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
         page, per_page = parse_page_args()
     except ValueError:
-        return _api_error(
+        return api_error(
             "bad_request",
             "Parámetros de filtro o fecha inválidos (use YYYY-MM-DD).",
             400,
@@ -74,7 +67,7 @@ def get_deliveries_summary():
         sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
         meal_type_id = parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
     except ValueError:
-        return _api_error(
+        return api_error(
             "bad_request",
             "Parámetros de filtro o fecha inválidos (use YYYY-MM-DD).",
             400,
@@ -97,7 +90,7 @@ def get_delivery(delivery_id: int):
         detail = DeliveryService.get_delivery_detail(delivery_id)
         return jsonify(detail), 200
     except DeliveryNotFoundError as e:
-        return _api_error("not_found", str(e), 404)
+        return api_error("not_found", str(e), 404)
 
 
 @deliveries_api_bp.route("", methods=["POST"])
@@ -107,9 +100,9 @@ def create_delivery():
     """POST /api/deliveries — registrar la entrega de una o varias comidas autorizadas."""
     body = request.get_json(silent=True)
     if body is None:
-        return _api_error("invalid_json", "Cuerpo JSON requerido.", 400)
+        return api_error("invalid_json", "Cuerpo JSON requerido.", 400)
     if not isinstance(body, dict):
-        return _api_error("bad_request", "Datos de entrega inválidos.", 400)
+        return api_error("bad_request", "Datos de entrega inválidos.", 400)
 
     try:
         dto = DeliveryCreateDTO.model_validate(body)
@@ -137,19 +130,15 @@ def create_delivery():
             response_payload["delivery"] = results[0]
         return jsonify(response_payload), 201, headers
     except ValidationError as e:
-        fields = {}
-        for err in e.errors(include_context=False, include_input=False):
-            loc = str(err["loc"][0]) if err.get("loc") else "body"
-            fields.setdefault(loc, []).append(err.get("type", "validation_error"))
-        return _api_error("bad_request", "Datos de entrega inválidos.", 400, fields=fields)
+        return body_validation_error(e, "Datos de entrega inválidos.")
     except DeliveryValidationError as e:
-        return _api_error(
+        return api_error(
             "bad_request" if e.status_code == 400 else "validation_error",
             str(e),
             e.status_code,
             fields=e.errors if isinstance(e.errors, dict) else None,
         )
     except DeliveryConflictError as e:
-        return _api_error("conflict", str(e), 409)
+        return api_error("conflict", str(e), 409)
     except DeliveryForbiddenError as e:
-        return _api_error("forbidden", str(e), 403)
+        return api_error("forbidden", str(e), 403)

@@ -33,18 +33,11 @@ from core.validators.authorization_validator import (
 from core.constants.roles import ROLE_SERVICIO_ALIMENTACION
 from core.utils.csv import generate_csv_bytes
 from core.utils.dates import parse_optional_date, format_api_date
+from web.helpers.api_errors import api_error, body_validation_error
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 authorizations_api_bp = Blueprint("api_authorizations", __name__, url_prefix="/api")
-
-
-def _api_error(code: str, message: str, status: int, fields: dict | None = None):
-    """Respuesta de error JSON uniforme de la API de autorizaciones."""
-    payload = {"error": {"code": code, "message": message}}
-    if fields:
-        payload["error"]["fields"] = fields
-    return jsonify(payload), status
 
 
 @authorizations_api_bp.route("/authorizations", methods=["GET"])
@@ -64,7 +57,7 @@ def list_authorizations():
         menu_type_id = parse_int(request.args.get("menu_type_id") or request.args.get("menu_type"))
         page, per_page = parse_page_args()
     except ValueError:
-        return _api_error("bad_request", "Parámetros de filtro o paginación inválidos.", 400)
+        return api_error("bad_request", "Parámetros de filtro o paginación inválidos.", 400)
 
     try:
         data, total = AuthorizationService.list_authorizations(
@@ -79,8 +72,8 @@ def list_authorizations():
             per_page=per_page,
         )
     except AuthorizationValidationError as e:
-        return _api_error(
-            "bad_request",
+        return api_error(
+            "bad_request" if e.status_code == 400 else "validation_error",
             str(e),
             e.status_code,
             fields=e.errors if isinstance(e.errors, dict) else None,
@@ -98,7 +91,7 @@ def get_authorization_detail(request_id: int):
         detail = AuthorizationService.get_order_authorization_detail(request_id)
         return jsonify(detail), 200
     except AuthorizationNotFoundError as e:
-        return _api_error("not_found", str(e), 404)
+        return api_error("not_found", str(e), 404)
 
 
 @authorizations_api_bp.route("/authorizations/<int:request_id>", methods=["PUT"])
@@ -107,7 +100,7 @@ def authorize_order(request_id: int):
     """PUT /api/authorizations/{request_id} — autorizar o corregir un pedido de forma nominada."""
     body = request.get_json(silent=True)
     if body is None:
-        return _api_error("invalid_json", "Cuerpo JSON requerido.", 400)
+        return api_error("invalid_json", "Cuerpo JSON requerido.", 400)
 
     raw_updated_at = None
     if isinstance(body, list):
@@ -116,10 +109,10 @@ def authorize_order(request_id: int):
         raw_list = body.get("authorizations")
         raw_updated_at = body.get("updated_at")
     else:
-        return _api_error("bad_request", "Datos de autorización inválidos.", 400)
+        return api_error("bad_request", "Datos de autorización inválidos.", 400)
 
     if not isinstance(raw_list, list) or not raw_list:
-        return _api_error(
+        return api_error(
             "bad_request",
             "Debe proporcionar una lista de solicitudes a autorizar.",
             400,
@@ -135,25 +128,20 @@ def authorize_order(request_id: int):
         )
         return jsonify(result), 200
     except ValidationError as e:
-        return _api_error(
-            "bad_request",
-            "Datos de autorización inválidos.",
-            400,
-            fields={"authorizations": e.errors(include_context=False, include_input=False)},
-        )
+        return body_validation_error(e, "Datos de autorización inválidos.")
     except AuthorizationNotFoundError as e:
-        return _api_error("not_found", str(e), 404)
+        return api_error("not_found", str(e), 404)
     except AuthorizationConflictError as e:
-        return _api_error("conflict", str(e), 409)
+        return api_error("conflict", str(e), 409)
     except AuthorizationValidationError as e:
-        return _api_error(
+        return api_error(
             "bad_request" if e.status_code == 400 else "validation_error",
             str(e),
             e.status_code,
             fields=e.errors if isinstance(e.errors, dict) else None,
         )
     except AuthorizationForbiddenError as e:
-        return _api_error("forbidden", str(e), 403)
+        return api_error("forbidden", str(e), 403)
 
 
 @authorizations_api_bp.route("/authorizations/<int:request_id>/reject", methods=["POST"])
@@ -162,7 +150,7 @@ def reject_order(request_id: int):
     """POST /api/authorizations/{request_id}/reject — rechazar un pedido completo con motivo
     obligatorio."""
     if not request.get_data(cache=True).strip():
-        return _api_error(
+        return api_error(
             "bad_request",
             "El motivo del rechazo es obligatorio.",
             400,
@@ -171,9 +159,9 @@ def reject_order(request_id: int):
 
     body = request.get_json(silent=True)
     if body is None:
-        return _api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
+        return api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
     if not isinstance(body, dict):
-        return _api_error("bad_request", "Datos inválidos.", 400)
+        return api_error("bad_request", "Datos inválidos.", 400)
 
     try:
         dto = OrderRejectDTO(**body)
@@ -184,25 +172,20 @@ def reject_order(request_id: int):
         )
         return jsonify(result), 200
     except ValidationError as e:
-        return _api_error(
-            "bad_request",
-            "El motivo del rechazo es obligatorio.",
-            400,
-            fields={"reason": e.errors(include_context=False, include_input=False)},
-        )
+        return body_validation_error(e, "El motivo del rechazo es obligatorio.")
     except AuthorizationValidationError as e:
-        return _api_error(
-            "bad_request",
+        return api_error(
+            "bad_request" if e.status_code == 400 else "validation_error",
             str(e),
             e.status_code,
             fields=e.errors if isinstance(e.errors, dict) else None,
         )
     except AuthorizationNotFoundError as e:
-        return _api_error("not_found", str(e), 404)
+        return api_error("not_found", str(e), 404)
     except AuthorizationConflictError as e:
-        return _api_error("conflict", str(e), 409)
+        return api_error("conflict", str(e), 409)
     except AuthorizationForbiddenError as e:
-        return _api_error("forbidden", str(e), 403)
+        return api_error("forbidden", str(e), 403)
 
 
 @authorizations_api_bp.route("/authorized-meals", methods=["GET"])
@@ -213,7 +196,7 @@ def list_authorized_meals():
 
     formato = (request.args.get("formato") or "").strip().lower()
     if formato and formato != "csv":
-        return _api_error("bad_request", "Formato inválido. Usá csv.", 400)
+        return api_error("bad_request", "Formato inválido. Usá csv.", 400)
 
     fecha_str = request.args.get("fecha") or request.args.get("date")
     dni = request.args.get("dni")
@@ -226,7 +209,7 @@ def list_authorized_meals():
 
     if formato == "csv":
         if role_name_of(g.api_user) != ROLE_SERVICIO_ALIMENTACION:
-            return _api_error(
+            return api_error(
                 "forbidden",
                 "Solo el Servicio de Alimentación puede exportar las comidas autorizadas.",
                 403,
@@ -242,15 +225,15 @@ def list_authorized_meals():
             meal_type_id = parse_int(meal_type_id_str)
             menu_type_id = parse_int(menu_type_id_str)
         except ValueError:
-            return _api_error(
+            return api_error(
                 "bad_request",
                 "Formato de filtro o fecha inválido (use YYYY-MM-DD).",
                 400,
             )
         if start_date is None or end_date is None:
-            return _api_error("bad_request", "El rango de fechas es obligatorio.", 400)
+            return api_error("bad_request", "El rango de fechas es obligatorio.", 400)
         if end_date < start_date:
-            return _api_error("bad_request", "El rango de fechas es inválido.", 400)
+            return api_error("bad_request", "El rango de fechas es inválido.", 400)
 
         try:
             rows = AuthorizationService.export_authorized_meals_rows(
@@ -265,8 +248,8 @@ def list_authorized_meals():
                 status=status_str,
             )
         except AuthorizationValidationError as e:
-            return _api_error(
-                "bad_request",
+            return api_error(
+                "bad_request" if e.status_code == 400 else "validation_error",
                 str(e),
                 e.status_code,
                 fields=e.errors if isinstance(e.errors, dict) else None,
@@ -292,7 +275,7 @@ def list_authorized_meals():
 
     # "400 si no se envía ningún filtro, para evitar traer todo el sistema de una."
     if not any([fecha_str, dni, name, sector_id_str, meal_type_id_str]):
-        return _api_error(
+        return api_error(
             "filter_required",
             "Debe especificar al menos un parámetro de filtro (fecha, dni, nombre, sector o tipo "
             "de comida).",
@@ -305,7 +288,7 @@ def list_authorized_meals():
         meal_type_id = parse_int(meal_type_id_str)
         page, per_page = parse_page_args()
     except ValueError:
-        return _api_error("bad_request", "Formato de filtro, fecha o paginación inválido.", 400)
+        return api_error("bad_request", "Formato de filtro, fecha o paginación inválido.", 400)
 
     results, total = AuthorizationService.get_authorized_meals(
         specific_date=specific_date,
@@ -331,7 +314,7 @@ def get_authorized_meals_for_person(person_id: int):
             default=date.today(),
         )
     except ValueError:
-        return _api_error("bad_request", "Formato de fecha inválido (use YYYY-MM-DD).", 400)
+        return api_error("bad_request", "Formato de fecha inválido (use YYYY-MM-DD).", 400)
 
     try:
         results = AuthorizationService.get_authorized_meals_for_person(
@@ -349,7 +332,7 @@ def get_authorized_meals_for_person(person_id: int):
             200,
         )
     except AuthorizationNotFoundError as e:
-        return _api_error("not_found", str(e), 404)
+        return api_error("not_found", str(e), 404)
 
 
 @authorizations_api_bp.route("/authorization-dates", methods=["GET"])
@@ -358,7 +341,7 @@ def get_authorized_meals_for_person(person_id: int):
 def list_authorization_dates():
     """GET /api/authorization-dates — fechas del rango que tienen pedidos registrados."""
     if role_name_of(g.api_user) != ROLE_SERVICIO_ALIMENTACION:
-        return _api_error(
+        return api_error(
             "forbidden",
             "Solo el Servicio de Alimentación puede consultar las fechas con pedidos.",
             403,
@@ -373,21 +356,21 @@ def list_authorization_dates():
         )
         sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
     except ValueError:
-        return _api_error(
+        return api_error(
             "bad_request",
             "Formato de filtro o rango de fechas inválido (use YYYY-MM-DD).",
             400,
         )
 
     if start_date is None or end_date is None:
-        return _api_error(
+        return api_error(
             "bad_request",
             "El rango de fechas (start_date y end_date) es obligatorio.",
             400,
         )
 
     if end_date < start_date:
-        return _api_error(
+        return api_error(
             "bad_request",
             "El rango de fechas es inválido: la fecha de fin no puede ser anterior a la fecha de "
             "inicio.",
@@ -403,8 +386,8 @@ def list_authorization_dates():
         )
         return jsonify({"data": dates_data}), 200
     except AuthorizationValidationError as e:
-        return _api_error(
-            "bad_request",
+        return api_error(
+            "bad_request" if e.status_code == 400 else "validation_error",
             str(e),
             e.status_code,
             fields=e.errors if isinstance(e.errors, dict) else None,
@@ -418,7 +401,7 @@ def generate_resident_lunches():
     """POST /api/resident-lunches — generar los almuerzos ya autorizados de los residentes
     activos."""
     if role_name_of(g.api_user) != ROLE_SERVICIO_ALIMENTACION:
-        return _api_error(
+        return api_error(
             "forbidden",
             "Solo el Servicio de Alimentación puede generar los almuerzos de residentes.",
             403,
@@ -426,7 +409,7 @@ def generate_resident_lunches():
 
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
-        return _api_error(
+        return api_error(
             "bad_request",
             "Se esperaba un cuerpo JSON con la fecha o rango de fechas.",
             400,
@@ -442,18 +425,16 @@ def generate_resident_lunches():
         )
         return jsonify(result), 200
     except ValidationError as e:
-        return _api_error(
-            "bad_request",
+        return body_validation_error(
+            e,
             "El rango de fechas o los parámetros enviados son inválidos.",
-            400,
-            fields={"details": e.errors(include_context=False, include_input=False)},
         )
     except AuthorizationValidationError as e:
-        return _api_error(
-            "bad_request",
+        return api_error(
+            "bad_request" if e.status_code == 400 else "validation_error",
             str(e),
             e.status_code,
             fields=e.errors if isinstance(e.errors, dict) else None,
         )
     except AuthorizationForbiddenError as e:
-        return _api_error("forbidden", str(e), 403)
+        return api_error("forbidden", str(e), 403)
