@@ -9,14 +9,26 @@ from core.exceptions.base import (
 
 
 class DeliveryValidationError(ValidationError):
-    """Errores de validación de negocio / datos inválidos (HTTP 400)."""
+    """Errores de validación de negocio / datos inválidos (HTTP 422)."""
 
-    status_code: int = 400
+    status_code: int = 422
 
-    def __init__(self, errors: dict[str, str] | str, status_code: int = 400) -> None:
-        """Inicializa con mapa de errores y status HTTP."""
+    def __init__(self, errors: dict[str, str] | str, status_code: int = 422) -> None:
+        """Inicializa con mapa de errores y status HTTP (422 por defecto)."""
         super().__init__(errors)
         self.status_code = status_code
+
+
+class DeliveryBadRequestError(DeliveryValidationError):
+    """Casos de negocio que el enunciado marca como HTTP 400.
+
+    Ej.: persona sin autorización vigente para esa comida y fecha
+    (``POST /api/deliveries``).
+    """
+
+    def __init__(self, errors: dict[str, str] | str) -> None:
+        """Delega en DeliveryValidationError con status_code=400."""
+        super().__init__(errors, status_code=400)
 
 
 class DeliveryNotFoundError(NotFoundError):

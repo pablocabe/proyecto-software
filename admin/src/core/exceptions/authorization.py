@@ -9,12 +9,12 @@ from core.exceptions.base import (
 
 
 class AuthorizationValidationError(ValidationError):
-    """Errores de validación de negocio / datos inválidos (HTTP 400 / 422)."""
+    """Errores de validación de negocio / datos inválidos (HTTP 422)."""
 
-    status_code: int = 400
+    status_code: int = 422
 
-    def __init__(self, errors: dict[str, str] | str, status_code: int = 400) -> None:
-        """Inicializa con mapa de errores y status HTTP."""
+    def __init__(self, errors: dict[str, str] | str, status_code: int = 422) -> None:
+        """Inicializa con mapa de errores y status HTTP (422 por defecto)."""
         super().__init__(errors)
         self.status_code = status_code
 
