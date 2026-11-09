@@ -11,6 +11,7 @@ import {
   downloadAuthorizedMealsCsv,
   downloadAuthorizationsSummaryCsv,
 } from '../../services/authorizations.js';
+import { readPaginated } from '../../services/pagination.js';
 import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 
@@ -75,23 +76,23 @@ async function loadOrders(page = 1) {
   if (startDate.value && endDate.value && startDate.value > endDate.value) return;
   isLoading.value = true;
   try {
-    const res = await listAuthorizations({
-      ...filters.value,
-      startDate: startDate.value,
-      endDate: endDate.value,
-      page,
-      perPage: pagination.value.perPage,
-    });
+    const parsed = readPaginated(
+      await listAuthorizations({
+        ...filters.value,
+        startDate: startDate.value,
+        endDate: endDate.value,
+        page,
+        perPage: pagination.value.perPage,
+      }),
+    );
 
-    orders.value = res.data || [];
-    if (res.pagination) {
-      pagination.value = {
-        page: res.pagination.page || page,
-        perPage: res.pagination.per_page || 25,
-        total: res.pagination.total || 0,
-        totalPages: res.pagination.total_pages || 1,
-      };
-    }
+    orders.value = parsed.items;
+    pagination.value = {
+      page: parsed.page || page,
+      perPage: parsed.perPage || 25,
+      total: parsed.total || 0,
+      totalPages: parsed.totalPages || 1,
+    };
   } catch (err) {
     feedback.error(err.message || 'Error al cargar el listado de pedidos.');
   } finally {
