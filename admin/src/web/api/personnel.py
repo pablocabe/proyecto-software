@@ -22,6 +22,7 @@ from core.services.personnel_service import (
 )
 from core.services.sector_service import SectorNotFoundError
 from core.validators.personnel_validator import PersonnelFormDTO
+from web.helpers.api_errors import body_validation_error
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required
 
@@ -38,15 +39,6 @@ def _error(code: str, message: str, status: int = 400, fields: dict | None = Non
     if fields is not None:
         payload["error"]["fields"] = fields
     return jsonify(payload), status
-
-
-def _validation_error(error: ValidationError):
-    """Traduce ValidationError de Pydantic a 422 con fields."""
-    fields = {}
-    for item in error.errors(include_context=False, include_input=False):
-        campo = str(item["loc"][0]) if item["loc"] else "body"
-        fields.setdefault(campo, []).append(item.get("type") or item.get("msg", "Campo inválido"))
-    return _error("validation_error", "Datos de entrada inválidos.", 422, fields)
 
 
 def _business_error(error: PersonnelValidationError):
@@ -176,7 +168,7 @@ def create_personnel():
             },
         )
     except ValidationError as error:
-        return _validation_error(error)
+        return body_validation_error(error)
     except PersonnelForbiddenError:
         return _error("forbidden", "No tenés permisos para crear esta persona.", 403)
     except PersonnelValidationError as error:
@@ -207,7 +199,7 @@ def update_personnel(person_id: int):
         person = PersonnelService.update_for_actor(g.api_user, person_id, dto)
         return jsonify(_person_dict(person)), 200
     except ValidationError as error:
-        return _validation_error(error)
+        return body_validation_error(error)
     except PersonnelForbiddenError:
         return _error("forbidden", "No tenés permisos para modificar esta persona.", 403)
     except PersonnelValidationError as error:

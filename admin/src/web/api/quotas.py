@@ -24,6 +24,7 @@ from core.services.quota_service import QuotaService
 
 from core.validators.quota_validator import QuotaFormDTO
 
+from web.helpers.api_errors import body_validation_error
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
@@ -54,28 +55,6 @@ def _quota_dict(quota) -> dict:
         "meal_type_id": quota.meal_type_id,
         "amount": quota.amount,
     }
-
-
-def _dto_validation_error(error: ValidationError):
-    """Convierte los errores del DTO en una respuesta JSON."""
-    fields = {}
-
-    for item in error.errors(include_context=False, include_input=False):
-        field = str(item["loc"][0])
-        fields.setdefault(field, []).append(item["type"])
-
-    return (
-        jsonify(
-            {
-                "error": {
-                    "code": "validation_error",
-                    "message": "Los datos enviados no son válidos.",
-                    "fields": fields,
-                }
-            }
-        ),
-        422,
-    )
 
 
 def _business_validation_error(error: QuotaValidationError):
@@ -263,7 +242,7 @@ def create_quota():
     try:
         dto = QuotaFormDTO(**payload)
     except ValidationError as error:
-        return _dto_validation_error(error)
+        return body_validation_error(error)
 
     # Validación de negocio (capa 2)
     try:
@@ -320,7 +299,7 @@ def update_quota(quota_id: int):
     try:
         dto = QuotaFormDTO(**payload)
     except ValidationError as error:
-        return _dto_validation_error(error)
+        return body_validation_error(error)
 
     # Validación de negocio (capa 2)
     try:
