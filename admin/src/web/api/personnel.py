@@ -22,13 +22,14 @@ from core.services.personnel_service import (
 )
 from core.services.sector_service import SectorNotFoundError
 from core.validators.personnel_validator import PersonnelFormDTO
-from web.helpers.api_pagination import paginated_json, parse_page_args
+from web.helpers.api_pagination import clip_per_page, paginated_json, parse_page_args
 from web.helpers.jwt_auth import api_permission_required
 
 personnel_api_bp = Blueprint("api_personnel", __name__, url_prefix="/api/personnel")
 sector_personnel_api_bp = Blueprint("api_sector_personnel", __name__, url_prefix="/api/sectors")
 
 _SORT_FIELDS = frozenset({"name", "dni", "created_at"})
+_ESTADOS = frozenset({"activo", "inactivo", "todos"})
 
 
 def _error(code: str, message: str, status: int = 400, fields: dict | None = None):
@@ -37,6 +38,13 @@ def _error(code: str, message: str, status: int = 400, fields: dict | None = Non
     if fields is not None:
         payload["error"]["fields"] = fields
     return jsonify(payload), status
+
+
+def _parse_int(value: str | None) -> int | None:
+    """Parsea un entero de query; vacío → None; inválido → ValueError."""
+    if not value or not value.strip():
+        return None
+    return int(value.strip())
 
 
 def _validation_error(error: ValidationError):
@@ -101,8 +109,17 @@ def _person_dict(person: Personnel) -> dict:
 @api_permission_required("personnel_show")
 def list_personnel():
     """Buscar y listar personal con scoping automático por rol."""
-    page, per_page = parse_page_args()
+    try:
+        sector_id = _parse_int(request.args.get("sector_id"))
+        personnel_type_id = _parse_int(request.args.get("personnel_type_id"))
+        page = max(1, _parse_int(request.args.get("page")) or 1)
+        per_page = clip_per_page(_parse_int(request.args.get("per_page")))
+    except ValueError:
+        return _error("bad_request", "Parámetros de filtro o paginación inválidos.", 400)
+
     estado = (request.args.get("estado") or "activo").strip().lower()
+    if estado not in _ESTADOS:
+        return _error("bad_request", "Parámetro 'estado' inválido.", 400)
     is_active = True if estado == "activo" else (False if estado == "inactivo" else None)
 
     sort_by = (request.args.get("sort_by") or "name").strip().lower()
@@ -116,8 +133,8 @@ def list_personnel():
             g.api_user,
             dni=(request.args.get("dni") or "").strip() or None,
             name=(request.args.get("name") or "").strip() or None,
-            sector_id=request.args.get("sector_id", type=int),
-            personnel_type_id=request.args.get("personnel_type_id", type=int),
+            sector_id=sector_id,
+            personnel_type_id=personnel_type_id,
             is_active=is_active,
             sort_by=sort_by,
             sort_dir=sort_dir,
