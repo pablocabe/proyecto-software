@@ -41,11 +41,14 @@ def index():
     name = optional_str("name")
     dni = optional_str("dni")
     is_active = optional_bool("is_active")
-    role_id = optional_int("role_id")
-    sector_id = optional_int("sector_id")
     sort_by = request.args.get("sort_by", "created_at").strip() or "created_at"
     sort_dir = request.args.get("sort_dir", "desc").strip() or "desc"
-    page = optional_int("page") or 1
+    try:
+        role_id = optional_int("role_id")
+        sector_id = optional_int("sector_id")
+        page = optional_int("page") or 1
+    except ValueError:
+        abort(400, description="Parámetros de filtro o paginación inválidos.")
 
     per_page = SystemSettingService.get_items_per_page()
 

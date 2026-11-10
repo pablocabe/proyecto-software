@@ -42,10 +42,13 @@ def index():
     """Listado de sectores con paginación y filtros."""
     name = optional_str("name")
     is_active = optional_bool("is_active")
-    chief_id = optional_int("chief_id")
     sort_by = request.args.get("sort_by", "name")
     sort_dir = request.args.get("sort_dir", "asc")
-    page = optional_int("page") or 1
+    try:
+        chief_id = optional_int("chief_id")
+        page = optional_int("page") or 1
+    except ValueError:
+        abort(400, description="Parámetros de filtro o paginación inválidos.")
 
     per_page = SystemSettingService.get_items_per_page()
 
