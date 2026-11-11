@@ -1,7 +1,6 @@
-// Cliente HTTP. La URL base sale de VITE_API_URL (origen de Flask).
-// El access token se guarda en este archivo, en sessionStorage, porque cada
-// llamada lo lee para mandar Authorization: Bearer. El store de sesión solo
-// dice cuándo guardarlo y cuándo borrarlo.
+// Cliente HTTP con fetch (reemplaza axios): baseURL = VITE_API_URL, Bearer desde
+// sessionStorage y ApiError + handler 401 en lugar de interceptors.
+// El store de sesión solo dice cuándo guardar/borrar el token.
 // Un 401 de una ruta ya autenticada cierra esa sesión. El login no: ahí el 401
 // es email o contraseña incorrectos.
 
