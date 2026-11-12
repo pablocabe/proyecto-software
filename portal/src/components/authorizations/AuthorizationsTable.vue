@@ -1,5 +1,5 @@
 <script setup>
-import { formatYMD, formatDMY } from '../../composables/useDatePeriod.js';
+import { getTodayApiDate, toDisplayDate } from '../../utils/dates.js';
 
 defineProps({
   orders: {
@@ -10,10 +10,8 @@ defineProps({
 
 const emit = defineEmits(['inspect', 'reject']);
 
-const todayStr = formatYMD(new Date());
-
 function isPastOrder(order) {
-  return Boolean(order?.load_date && order.load_date < todayStr);
+  return Boolean(order?.load_date && order.load_date < getTodayApiDate());
 }
 
 function canRejectOrder(order) {
@@ -52,7 +50,7 @@ function hasKeys(obj) {
         <tbody>
           <tr v-for="order in orders" :key="order.id">
             <td class="fw-semibold font-monospace small text-muted">#{{ order.id }}</td>
-            <td class="fw-medium">{{ formatDMY(order.load_date) }}</td>
+            <td class="fw-medium">{{ toDisplayDate(order.load_date) }}</td>
             <td>
               <span class="fw-bold">{{ order.sector_name || 'Sector Desconocido' }}</span>
             </td>

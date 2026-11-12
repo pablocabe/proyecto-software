@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { listActiveResidents } from '../../services/personnel.js';
-import { formatYMD } from '../../composables/useDatePeriod.js';
+import { getTodayApiDate } from '../../utils/dates.js';
 
 const props = defineProps({
   show: {
@@ -16,7 +16,7 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'confirm']);
 
-const todayStr = formatYMD(new Date());
+const todayStr = getTodayApiDate();
 const startDate = ref(todayStr);
 const endDate = ref(todayStr);
 
