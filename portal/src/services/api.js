@@ -76,20 +76,34 @@ function errorFromPayload(status, payload) {
   return new ApiError(status, body.code || 'http_error', message, body.fields || null);
 }
 
-export async function apiRequest(path, { method = 'GET', body } = {}) {
-  const headers = { Accept: 'application/json', ...authorizationHeaders() };
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
+export function buildQueryString(params = {}) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== null && value !== undefined && value !== '') {
+      query.set(key, String(value));
+    }
   }
+  const serialized = query.toString();
+  return serialized ? `?${serialized}` : '';
+}
 
+async function parseJsonSafe(response) {
+  const text = await response.text();
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+async function executeFetch(path, options) {
   const url = `${baseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
   let response;
   try {
-    response = await fetch(url, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    response = await fetch(url, options);
   } catch {
     throw new ApiError(
       0,
@@ -98,20 +112,45 @@ export async function apiRequest(path, { method = 'GET', body } = {}) {
     );
   }
 
-  const text = await response.text();
-  let payload = null;
-  if (text) {
-    try {
-      payload = JSON.parse(text);
-    } catch {
-      payload = null;
-    }
-  }
   if (!response.ok) {
     if (response.status === 401 && !isLoginRequest(path) && onUnauthorized) {
       onUnauthorized();
     }
+    const payload = await parseJsonSafe(response);
     throw errorFromPayload(response.status, payload);
   }
-  return payload;
+
+  return response;
+}
+
+export async function apiRequest(path, { method = 'GET', body } = {}) {
+  const headers = { Accept: 'application/json', ...authorizationHeaders() };
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const response = await executeFetch(path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  return await parseJsonSafe(response);
+}
+
+export async function apiDownload(path, defaultFilename = 'descarga.csv') {
+  const response = await executeFetch(path, {
+    method: 'GET',
+    headers: authorizationHeaders(),
+  });
+
+  const blob = await response.blob();
+  const downloadUrl = window.URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = downloadUrl;
+  anchor.download = defaultFilename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  window.URL.revokeObjectURL(downloadUrl);
 }

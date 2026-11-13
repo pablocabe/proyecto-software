@@ -1,5 +1,5 @@
 // Servicios para consultar el personal del sector, buscar residentes y tipos de personal.
-import { apiRequest } from './api.js';
+import { apiRequest, buildQueryString } from './api.js';
 
 /**
  * Lista el personal activo perteneciente al sector del Jefe.
@@ -9,11 +9,9 @@ import { apiRequest } from './api.js';
  * @param {number} [options.perPage=100]
  */
 export async function getSectorPersonnel(sectorId, { page = 1, perPage = 100 } = {}) {
-  const query = new URLSearchParams({
-    page: String(page),
-    per_page: String(perPage),
-  });
-  return await apiRequest(`/api/sectors/${sectorId}/personnel?${query.toString()}`);
+  return await apiRequest(
+    `/api/sectors/${sectorId}/personnel${buildQueryString({ page, per_page: perPage })}`,
+  );
 }
 
 /**
@@ -26,23 +24,17 @@ export async function searchPersonnel({
   page = 1,
   perPage = 25,
 } = {}) {
-  const params = new URLSearchParams({
-    estado: 'activo',
-    page: String(page),
-    per_page: String(perPage),
-  });
   const trimmed = query.trim();
-  if (trimmed) {
-    if (/^\d+$/.test(trimmed)) {
-      params.set('dni', trimmed);
-    } else {
-      params.set('name', trimmed);
-    }
-  }
-  if (personnelTypeId) {
-    params.set('personnel_type_id', String(personnelTypeId));
-  }
-  return await apiRequest(`/api/personnel?${params.toString()}`);
+  const isDni = trimmed && /^\d+$/.test(trimmed);
+  const queryString = buildQueryString({
+    estado: 'activo',
+    page,
+    per_page: perPage,
+    dni: isDni ? trimmed : null,
+    name: trimmed && !isDni ? trimmed : null,
+    personnel_type_id: personnelTypeId,
+  });
+  return await apiRequest(`/api/personnel${queryString}`);
 }
 
 /**
@@ -57,13 +49,8 @@ export async function getPersonnelTypes() {
  * @return {Promise<Array<{id: number, name: string}>>}
  */
 export async function listPersonnelTypes() {
-  try {
-    const response = await getPersonnelTypes();
-    return Array.isArray(response) ? response : response?.data || [];
-  } catch (error) {
-    console.error('Error al listar tipos de personal:', error);
-    return [];
-  }
+  const response = await getPersonnelTypes();
+  return Array.isArray(response) ? response : response?.data || [];
 }
 
 /**
@@ -72,37 +59,35 @@ export async function listPersonnelTypes() {
  * @return {Promise<Array<{id: number, dni: string, first_name: string, last_name: string, personnel_type: Object, menu_type: Object}>>}
  */
 export async function listActiveResidents() {
-  try {
-    const types = await listPersonnelTypes();
-    const residentType = types.find((t) => (t.name || '').toLowerCase() === 'residente');
+  const types = await listPersonnelTypes();
+  const residentType = types.find((t) => (t.name || '').toLowerCase() === 'residente');
 
-    const query = residentType
-      ? `?personnel_type_id=${residentType.id}&estado=activo`
-      : '?estado=activo';
+  const baseParams = {
+    personnel_type_id: residentType?.id,
+    estado: 'activo',
+  };
 
-    const firstPage = await apiRequest(`/api/personnel${query}`);
-    let items = Array.isArray(firstPage) ? firstPage : firstPage?.data || [];
-    const totalPages = firstPage?.pagination?.total_pages || 1;
+  const firstPage = await apiRequest(`/api/personnel${buildQueryString(baseParams)}`);
+  let items = Array.isArray(firstPage) ? firstPage : firstPage?.data || [];
+  const totalPages = firstPage?.pagination?.total_pages || 1;
 
-    if (totalPages > 1) {
-      for (let p = 2; p <= totalPages; p++) {
-        const nextPage = await apiRequest(`/api/personnel${query}&page=${p}`);
-        const nextItems = Array.isArray(nextPage) ? nextPage : nextPage?.data || [];
-        items = items.concat(nextItems);
-      }
-    }
-
-    if (residentType) {
-      return items.filter(
-        (p) =>
-          p.personnel_type?.id === residentType.id ||
-          (p.personnel_type?.name || '').toLowerCase() === 'residente',
+  if (totalPages > 1) {
+    for (let page = 2; page <= totalPages; page++) {
+      const nextPage = await apiRequest(
+        `/api/personnel${buildQueryString({ ...baseParams, page })}`,
       );
+      const nextItems = Array.isArray(nextPage) ? nextPage : nextPage?.data || [];
+      items = items.concat(nextItems);
     }
-
-    return items.filter((p) => (p.personnel_type?.name || '').toLowerCase() === 'residente');
-  } catch (error) {
-    console.error('Error al listar residentes activos:', error);
-    return [];
   }
+
+  if (residentType) {
+    return items.filter(
+      (p) =>
+        p.personnel_type?.id === residentType.id ||
+        (p.personnel_type?.name || '').toLowerCase() === 'residente',
+    );
+  }
+
+  return items.filter((p) => (p.personnel_type?.name || '').toLowerCase() === 'residente');
 }

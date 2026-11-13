@@ -1,7 +1,7 @@
 // Servicio para interactuar con los endpoints de Pedidos (/api/requests).
 // Utiliza apiRequest de core para incluir automáticamente el token Bearer.
 
-import { apiRequest } from './api.js';
+import { apiRequest, buildQueryString } from './api.js';
 
 /**
  * Crea uno o varios pedidos (diario, semanal, mensual).
@@ -45,13 +45,5 @@ export async function deleteOrder(orderId) {
  * Lista pedidos con filtros para el historial (rango, estado, paginación).
  */
 export async function listOrders(params = {}) {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== null && value !== undefined && value !== '') {
-      query.set(key, String(value));
-    }
-  }
-  const queryString = query.toString();
-  const path = queryString ? `/api/requests?${queryString}` : '/api/requests';
-  return await apiRequest(path);
+  return await apiRequest(`/api/requests${buildQueryString(params)}`);
 }

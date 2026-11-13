@@ -1,21 +1,5 @@
 // Servicio para interactuar con los endpoints de Cupos (/api/quotas) y menús (/api/menu-types).
-import { apiRequest } from './api.js';
-
-/**
- * Serializa de forma segura un objeto a query string descartando valores vacíos o nulos.
- * @param {Record<string, any>} params
- * @return {string}
- */
-function buildQueryString(params = {}) {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== null && value !== undefined && value !== '') {
-      query.set(key, String(value));
-    }
-  }
-  const serialized = query.toString();
-  return serialized ? `?${serialized}` : '';
-}
+import { apiRequest, buildQueryString } from './api.js';
 
 /**
  * Lista cupos con filtros opcionales (sector, tipo de comida) y paginación.
