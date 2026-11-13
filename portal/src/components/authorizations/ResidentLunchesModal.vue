@@ -16,12 +16,13 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'confirm']);
 
-const todayStr = getTodayApiDate();
-const startDate = ref(todayStr);
-const endDate = ref(todayStr);
+const todayStr = ref(getTodayApiDate());
+const startDate = ref(todayStr.value);
+const endDate = ref(todayStr.value);
 
 const residents = ref([]);
 const loadingResidents = ref(false);
+const residentsError = ref('');
 const searchQuery = ref('');
 const excludedIds = ref(new Set());
 
@@ -29,8 +30,9 @@ watch(
   () => props.show,
   async (isOpen) => {
     if (isOpen) {
-      startDate.value = todayStr;
-      endDate.value = todayStr;
+      todayStr.value = getTodayApiDate();
+      startDate.value = todayStr.value;
+      endDate.value = todayStr.value;
       searchQuery.value = '';
       excludedIds.value = new Set();
       await fetchResidents();
@@ -39,8 +41,8 @@ watch(
 );
 
 watch(startDate, (newStart) => {
-  if (newStart < todayStr) {
-    startDate.value = todayStr;
+  if (newStart < todayStr.value) {
+    startDate.value = todayStr.value;
   }
   if (endDate.value < startDate.value) {
     endDate.value = startDate.value;
@@ -55,11 +57,12 @@ watch(endDate, (newEnd) => {
 
 async function fetchResidents() {
   loadingResidents.value = true;
+  residentsError.value = '';
   try {
     residents.value = await listActiveResidents();
   } catch (error) {
-    console.error('Error al cargar residentes:', error);
     residents.value = [];
+    residentsError.value = error?.message || 'No se pudo cargar el listado de residentes.';
   } finally {
     loadingResidents.value = false;
   }
@@ -237,6 +240,24 @@ function handleConfirm() {
                   role="status"
                 ></span>
                 Cargando residentes activos...
+              </div>
+
+              <div
+                v-else-if="residentsError"
+                class="text-center py-4 px-3 small"
+                role="alert"
+              >
+                <div class="text-danger fw-semibold mb-2">
+                  {{ residentsError }}
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-primary"
+                  :disabled="loading"
+                  @click="fetchResidents"
+                >
+                  Reintentar
+                </button>
               </div>
 
               <div v-else-if="residents.length === 0" class="text-center py-4 text-muted small">
