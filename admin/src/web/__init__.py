@@ -20,7 +20,10 @@ def create_app(env="development", static_folder="../../static"):
     """Crea y configura la aplicación Flask."""
     app = Flask(__name__, static_folder=static_folder)
 
-    app.config.from_object(config[env])
+    config_class = config[env]
+    if hasattr(config_class, "validate"):
+        config_class.validate()
+    app.config.from_object(config_class)
     # Solo la API. La app privada vive en el mismo origen y no pasa por CORS.
     # PUT está porque pedidos, personal, cupos y autorizaciones lo usan.
     CORS(
