@@ -1,48 +1,22 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
-import { apiRequest } from '@/services/api';
+import { onMounted, ref } from 'vue';
+import { getDeliveriesSummary } from '@/services/deliveries.js';
+import { getTodayApiDate } from '@/utils/dates.js';
 
 const emit = defineEmits(['close']);
-const deliveries = ref([]);
+const summary = ref(null);
 const loading = ref(true);
+const errorMessage = ref('');
 
 onMounted(async () => {
   try {
-    const today = new Date().toISOString().split('T')[0];
-    // Traemos las entregas de hoy
-    const response = await apiRequest(`/api/deliveries?date=${today}&per_page=500`);
-    deliveries.value = response.data || response || [];
+    summary.value = await getDeliveriesSummary(getTodayApiDate());
   } catch (error) {
     console.error('Error al cargar totales del día:', error);
+    errorMessage.value = 'No se pudieron cargar los totales del día.';
   } finally {
     loading.value = false;
   }
-});
-
-// Calculamos los totales leyendo las viandas reales
-const totals = computed(() => {
-  const counts = {
-    general: 0,
-    hiposodico: 0,
-    celiaco: 0,
-    total: 0,
-  };
-
-  deliveries.value.forEach((item) => {
-    // Normalizamos el texto por si viene con mayúsculas o acentos desde la base de datos
-    const menuType = (item.meal?.menu_type || 'General').toLowerCase();
-
-    if (menuType.includes('hipos')) {
-      counts.hiposodico++;
-    } else if (menuType.includes('celia') || menuType.includes('tacc')) {
-      counts.celiaco++;
-    } else {
-      counts.general++;
-    }
-    counts.total++;
-  });
-
-  return counts;
 });
 </script>
 
@@ -61,36 +35,36 @@ const totals = computed(() => {
       <h4 class="mb-0 fw-bold">Totales del Día</h4>
       <button
         class="btn btn-close btn-close-white"
-        @click="emit('close')"
+        type="button"
         aria-label="Cerrar"
+        @click="emit('close')"
       ></button>
     </div>
 
-    <div class="p-4 flex-grow-1">
+    <div class="p-4 flex-grow-1 overflow-auto">
       <p v-if="loading" class="text-muted mb-4">Calculando totales...</p>
-      <div v-else>
-        <p class="text-muted mb-4">Resumen de viandas entregadas hoy:</p>
+      <p v-else-if="errorMessage" class="text-danger mb-4">{{ errorMessage }}</p>
+      <div v-else-if="summary">
+        <p class="text-muted mb-4">Resumen de viandas de hoy:</p>
 
         <ul class="list-group mb-4 fs-5">
-          <li class="list-group-item d-flex justify-content-between align-items-center p-3">
-            Menú General
-            <span class="badge bg-primary rounded-pill fs-6">{{ totals.general }}</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between align-items-center p-3">
-            Menú Hiposódico
-            <span class="badge bg-primary rounded-pill fs-6">{{ totals.hiposodico }}</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between align-items-center p-3">
-            Menú Celíaco
-            <span class="badge bg-primary rounded-pill fs-6">{{ totals.celiaco }}</span>
+          <li
+            v-for="(counts, menuName) in summary.by_menu"
+            :key="menuName"
+            class="list-group-item d-flex justify-content-between align-items-center p-3"
+          >
+            {{ menuName }}
+            <span class="badge bg-primary rounded-pill fs-6">
+              {{ counts.delivered }} / {{ counts.authorized }}
+            </span>
           </li>
         </ul>
 
         <div
-          class="alert alert-success d-flex justify-content-between align-items-center fs-4 fw-bold p-3"
+          class="alert alert-success d-flex justify-content-between align-items-center fs-5 fw-bold p-3 mb-0"
         >
-          <span>TOTAL ENTREGADO:</span>
-          <span>{{ totals.total }} viandas</span>
+          <span>TOTAL ENTREGADO</span>
+          <span>{{ summary.total_delivered }} / {{ summary.total_authorized }}</span>
         </div>
       </div>
     </div>

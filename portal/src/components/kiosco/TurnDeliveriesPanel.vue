@@ -1,33 +1,39 @@
 <script setup>
-import { ref, onMounted } from 'vue';
-import { apiRequest } from '@/services/api';
+import { onMounted, ref } from 'vue';
+import { useKioskStore } from '@/stores/kiosk';
+import { getTurnDeliveries } from '@/services/deliveries.js';
+import { getTodayApiDate } from '@/utils/dates.js';
 
 const emit = defineEmits(['close']);
+const kioskStore = useKioskStore();
+
 const recentDeliveries = ref([]);
 const loading = ref(true);
+const errorMessage = ref('');
 
 onMounted(async () => {
+  const mealTypeId = kioskStore.mealInProgressId;
+  if (!mealTypeId) {
+    errorMessage.value = 'No hay comida en curso. Elegila desde el banner.';
+    loading.value = false;
+    return;
+  }
+
   try {
-    // Calculamos la fecha de hoy en formato YYYY-MM-DD
-    const today = new Date().toISOString().split('T')[0];
-
-    // Le pedimos a Flask solo las entregas de hoy
-    const response = await apiRequest(`/api/deliveries?date=${today}&per_page=500`);
-
-    // Asumiendo que Flask devuelve { data: [...] } si está paginado, o la lista directa
-    recentDeliveries.value = response.data || response || [];
+    const response = await getTurnDeliveries(getTodayApiDate(), mealTypeId);
+    recentDeliveries.value = response.data || [];
   } catch (error) {
-    console.error('Error al cargar entregas recientes:', error);
+    console.error('Error al cargar entregas del turno:', error);
+    errorMessage.value = 'No se pudieron cargar las entregas del turno.';
   } finally {
     loading.value = false;
   }
 });
 
-const formatTime = (dateString) => {
+function formatTime(dateString) {
   if (!dateString) return '';
-  const date = new Date(dateString);
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-};
+  return new Date(dateString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
 </script>
 
 <template>
@@ -45,36 +51,39 @@ const formatTime = (dateString) => {
       <h4 class="mb-0 fw-bold">Entregas del Turno</h4>
       <button
         class="btn btn-close btn-close-white"
-        @click="emit('close')"
+        type="button"
         aria-label="Cerrar"
+        @click="emit('close')"
       ></button>
     </div>
 
     <div class="p-4 flex-grow-1 overflow-auto">
-      <p v-if="loading" class="text-muted mb-4">Cargando historial de Flask...</p>
+      <p v-if="loading" class="text-muted mb-4">Cargando entregas...</p>
+      <p v-else-if="errorMessage" class="text-danger mb-4">{{ errorMessage }}</p>
       <p v-else-if="recentDeliveries.length === 0" class="text-muted mb-4">
         Aún no hay viandas retiradas en este turno.
       </p>
-      <p v-else class="text-muted mb-4">Últimas viandas retiradas en este turno:</p>
-
-      <div class="list-group">
-        <div v-for="item in recentDeliveries" :key="item.id" class="list-group-item p-3">
-          <template v-if="item.meal">
+      <template v-else>
+        <p class="text-muted mb-4">Últimas viandas retiradas en este turno:</p>
+        <div class="list-group">
+          <div
+            v-for="item in recentDeliveries"
+            :key="item.id"
+            class="list-group-item p-3"
+          >
             <div class="d-flex w-100 justify-content-between align-items-center mb-1">
-              <!-- Ajustá item.name o item.first_name según cómo lo devuelva tu backend -->
-              <h6 class="mb-0 fw-bold">{{ item.meal.personnel?.name || 'Persona sin nombre' }}</h6>
-              <!-- Usamos processed_at, delivered_at o la fecha que maneje la BD -->
-              <small class="text-muted fw-semibold">{{
-                formatTime(item.delivered_at || item.created_at)
-              }}</small>
+              <h6 class="mb-0 fw-bold">
+                {{ item.meal?.personnel?.name || 'Persona sin nombre' }}
+              </h6>
+              <small class="text-muted fw-semibold">{{ formatTime(item.delivered_at) }}</small>
             </div>
             <p class="mb-0 fs-6 text-dark">
-              ✅ {{ item.meal.meal_type || 'Comida' }} ({{ item.meal.menu_type || 'General' }})
+              {{ item.meal?.meal_type || 'Comida' }} ({{ item.meal?.menu_type || 'General' }})
             </p>
-            <small class="text-muted">Sector: {{ item.meal.sector?.name || 'Sin sector' }}</small>
-          </template>
+            <small class="text-muted">Sector: {{ item.meal?.sector?.name || 'Sin sector' }}</small>
+          </div>
         </div>
-      </div>
+      </template>
     </div>
   </div>
 </template>
