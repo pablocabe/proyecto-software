@@ -1,4 +1,4 @@
-import { apiRequest } from './api';
+import { apiRequest, buildQueryString } from './api.js';
 
 export async function createDelivery(payload) {
   return apiRequest('/api/deliveries', {
@@ -8,9 +8,14 @@ export async function createDelivery(payload) {
 }
 
 export async function getTurnDeliveries(date, mealTypeId, page = 1) {
-  return apiRequest(`/api/deliveries?date=${date}&meal_type_id=${mealTypeId}&page=${page}`);
+  return apiRequest(
+    `/api/deliveries${buildQueryString({
+      date,
+      meal_type_id: mealTypeId,
+      page,
+    })}`,
+  );
 }
 
 export async function getDeliveriesSummary(date) {
-  return apiRequest(`/api/deliveries/summary?date=${date}`);
-}
+  return apiRequest(`/api/deliveries/summary${buildQueryString({ date })}`);
