@@ -78,3 +78,21 @@ def test_production_succeeds_with_valid_config(monkeypatch):
     assert app.config["SECRET_KEY"] == valid_secret
     assert app.config["SQLALCHEMY_ENGINES"]["default"] == valid_db
 
+
+def test_production_succeeds_with_vault_config_system_secret_key(monkeypatch):
+    """En producción acepta CONFIG_SYSTEM_SECRET_KEY inyectada por Vault."""
+    valid_secret = "clave-inyectada-desde-vault-config-system-secret-key-32b"
+    valid_db = "postgresql+psycopg://user:pass@remote:5432/ludovica_prod"
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    monkeypatch.setenv("CONFIG_SYSTEM_SECRET_KEY", valid_secret)
+    monkeypatch.setenv("DATABASE_URL", valid_db)
+    monkeypatch.setattr(ProductionConfig, "SECRET_KEY", valid_secret)
+    monkeypatch.setattr(ProductionConfig, "SQLALCHEMY_ENGINES", {"default": valid_db})
+
+    from core import database
+    monkeypatch.setattr(database, "create_tables", lambda: None)
+
+    app = create_app("production")
+    assert app.config["SECRET_KEY"] == valid_secret
+
+

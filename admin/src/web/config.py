@@ -10,10 +10,13 @@ class Config:
     """Configuración base compartida por todos los entornos."""
 
     # Si no existe SECRET_KEY se usa un default local (≥32 bytes para HS256/JWT).
-    # En producción siempre definir SECRET_KEY (y opcionalmente JWT_SECRET_KEY).
+    # En producción siempre definir SECRET_KEY (o CONFIG_SYSTEM_SECRET_KEY desde Vault).
     SECRET_KEY = os.environ.get(
-        "SECRET_KEY",
-        "dev-only-change-me-hospital-ludovica-32b",
+        "CONFIG_SYSTEM_SECRET_KEY",
+        os.environ.get(
+            "SECRET_KEY",
+            "dev-only-change-me-hospital-ludovica-32b",
+        ),
     )
     TESTING = False
 
@@ -70,8 +73,9 @@ class ProductionConfig(Config):
     """Configuración del entorno de producción."""
 
     SESSION_COOKIE_SECURE = True
-    # En producción SECRET_KEY no debe heredar el default de desarrollo
-    SECRET_KEY = os.environ.get("SECRET_KEY")
+    # En producción SECRET_KEY no debe heredar el default de desarrollo.
+    # Lee SECRET_KEY directa o CONFIG_SYSTEM_SECRET_KEY inyectada desde Vault.
+    SECRET_KEY = os.environ.get("CONFIG_SYSTEM_SECRET_KEY") or os.environ.get("SECRET_KEY")
     SQLALCHEMY_ENGINES = {"default": os.environ.get("DATABASE_URL")}
     # Origen del portal Vue (browser), no el de admin/API.
     # API:  https://admin-grupo11.proyecto2026.linti.unlp.edu.ar
