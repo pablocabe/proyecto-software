@@ -1,10 +1,8 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useKioskStore } from '@/stores/kiosk';
-
-//import { useConfigurationStore } from '@/stores/configuration';
-//import { getCurrentMeal } from '@/utils/mealHours';
+import { useConfigurationStore } from '@/stores/configuration';
 
 // Componentes modulares
 import OfflineBanner from '@/components/kiosco/OfflineBanner.vue';
@@ -19,6 +17,7 @@ import DeliverySummary from '@/components/kiosco/DeliverySummary.vue';
 import SuccessSplash from '@/components/kiosco/SuccessSplash.vue';
 
 const kioskStore = useKioskStore();
+const configStore = useConfigurationStore();
 const { step, pickup, isSubmitting, cart, currentPerson, searchResults, errorMessage } = storeToRefs(kioskStore);
 
 const searchMode = ref('dni');
@@ -28,26 +27,59 @@ const nextStep = (newStep) => {
   kioskStore.setStep(newStep);
 };
 
-const isInCart = (mealName) => cart.value.some(item => item.mealName === mealName);
+function mealStatus(vianda) {
+  if (!vianda) return 'unauthorized';
+  if (vianda.is_delivered) return 'delivered';
+  return 'pending';
+}
+
+// Una card por comida de config (así aparecen también las no autorizadas).
+const reviewCards = computed(() => {
+  const hours = configStore.mealHours || [];
+  const viandas = currentPerson.value?.lista_viandas || [];
+
+  if (hours.length === 0) {
+    return viandas.map((vianda) => ({
+      key: vianda.request_detail_id || vianda.id,
+      mealName: vianda.meal_type || 'Comida',
+      status: mealStatus(vianda),
+      menuType: vianda.menu_type || '',
+      vianda,
+    }));
+  }
+
+  return hours.map((meal) => {
+    const vianda = viandas.find((v) => v.meal_type_id === meal.id) || null;
+    return {
+      key: meal.id,
+      mealName: meal.name,
+      status: mealStatus(vianda),
+      menuType: vianda?.menu_type || '',
+      vianda,
+    };
+  });
+});
+
+const isInCart = (mealName) => cart.value.some((item) => item.mealName === mealName);
 
 const toggleCartItem = (vianda) => {
+  if (!vianda) return;
+
   const mealName = vianda.meal_type || 'Comida';
-  const index = cart.value.findIndex(item => item.mealName === mealName);
+  const index = cart.value.findIndex((item) => item.mealName === mealName);
 
   if (index >= 0) {
     cart.value.splice(index, 1);
-  } else {
-    const person = currentPerson.value?.personnel;
-    const personName = person ? `${person.first_name} ${person.last_name}` : 'Desconocido';
-
-    // Ahora inyectamos el ID real de la vianda en el carrito para que Flask no rechace el pedido
-    cart.value.push({
-      mealName: mealName,
-      menuType: vianda.menu_type || 'General',
-      personName: personName,
-      request_detail_id: vianda.request_detail_id || vianda.authorization_id || vianda.id
-    });
+    return;
   }
+
+  const person = currentPerson.value?.personnel;
+  cart.value.push({
+    mealName,
+    menuType: vianda.menu_type || 'General',
+    personName: person ? `${person.first_name} ${person.last_name}` : 'Desconocido',
+    request_detail_id: vianda.request_detail_id || vianda.authorization_id || vianda.id,
+  });
 };
 
 const resetIdleTimer = () => {
@@ -131,15 +163,14 @@ onUnmounted(() => {
         </div>
 
         <div class="w-100 text-start" style="max-width: 600px; margin: 0 auto;">
-          <!-- Dibujamos una tarjeta POR CADA comida en la lista -->
           <MealStatusCard
-            v-for="vianda in currentPerson?.lista_viandas"
-            :key="vianda.request_detail_id || vianda.authorization_id || vianda.id"
-            :mealName="vianda.meal_type || 'Comida'"
-            status="pending"
-            :menuType="vianda.menu_type || 'General'"
-            :modelValue="isInCart(vianda.meal_type || 'Comida')"
-            @update:modelValue="toggleCartItem(vianda)"
+            v-for="card in reviewCards"
+            :key="card.key"
+            :mealName="card.mealName"
+            :status="card.status"
+            :menuType="card.menuType"
+            :modelValue="isInCart(card.mealName)"
+            @update:modelValue="toggleCartItem(card.vianda)"
           />
         </div>
 

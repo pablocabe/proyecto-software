@@ -62,16 +62,21 @@ export const useKioskStore = defineStore('kiosk', () => {
     return [...map.values()];
   }
 
+  // Trae el día completo (pendientes + entregadas). Filtramos en cliente
+  // quién aún tiene algo pendiente; lista_viandas queda completa para el review.
+  function peopleWithPending(viandas) {
+    return groupByPerson(viandas || []).filter((p) =>
+      (p.lista_viandas || []).some((v) => v.is_delivered === false),
+    );
+  }
+
   async function searchByDni(dni) {
     try {
       const response = await searchAuthorizedMeals({
         dni,
         date: getTodayApiDate(),
-        pending_only: true,
       });
-      const viandas = response.data || [];
-      const viandasPendientes = viandas.filter((v) => v.is_delivered === false);
-      const people = groupByPerson(viandasPendientes);
+      const people = peopleWithPending(response.data);
 
       if (people.length === 0) {
         setErrorMessage('El DNI no tiene viandas pendientes para hoy (o ya retiró todo).');
@@ -98,10 +103,7 @@ export const useKioskStore = defineStore('kiosk', () => {
 
   async function searchByQuery(queryType, queryValue) {
     try {
-      const params = {
-        date: getTodayApiDate(),
-        pending_only: true,
-      };
+      const params = { date: getTodayApiDate() };
       if (queryType === 'nombre' || queryType === 'name') {
         params.nombre = queryValue;
       } else if (queryType === 'sector') {
@@ -109,11 +111,7 @@ export const useKioskStore = defineStore('kiosk', () => {
       }
 
       const response = await searchAuthorizedMeals(params);
-      const viandas = response.data || [];
-
-      // Red de seguridad: la API ya filtra con pending_only=1
-      const viandasPendientes = viandas.filter((v) => v.is_delivered === false);
-      const people = groupByPerson(viandasPendientes);
+      const people = peopleWithPending(response.data);
 
       if (people.length === 0) {
         setErrorMessage(`No se encontraron viandas pendientes para este ${queryType}.`);
@@ -129,16 +127,11 @@ export const useKioskStore = defineStore('kiosk', () => {
   }
 
   function selectPersonFromResult(person) {
-    const lista = Array.isArray(person?.lista_viandas)
-      ? person.lista_viandas
-      : person
-        ? [person]
-        : [];
-    if (lista.length === 0) {
+    if (!(person?.lista_viandas || []).some((v) => v.is_delivered === false)) {
       setErrorMessage('No hay viandas pendientes para esa persona.');
       return;
     }
-    currentPerson.value = { ...person, lista_viandas: lista };
+    currentPerson.value = person;
     step.value = 'review';
   }
 

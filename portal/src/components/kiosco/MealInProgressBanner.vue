@@ -1,50 +1,39 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useConfigurationStore } from '@/stores/configuration';
 import { useKioskStore } from '@/stores/kiosk';
+import { getCurrentMeal } from '@/utils/mealHours.js';
 
 const configuration = useConfigurationStore();
 const kioskStore = useKioskStore();
 const isOpen = ref(false);
 
-const fallbackMeals = [
-  { id: 1, name: 'Desayuno', start: '06:00', end: '10:00' },
-  { id: 2, name: 'Almuerzo', start: '11:00', end: '14:00' },
-  { id: 3, name: 'Merienda', start: '15:00', end: '18:00' },
-  { id: 4, name: 'Cena', start: '19:00', end: '23:59' },
-];
+const meals = computed(() => configuration.mealHours || []);
 
-const meals = computed(() => configuration.configuration?.meal_hours || fallbackMeals);
-
-function currentMeal() {
-  const now = new Date();
-  const current = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(
-    2,
-    '0',
-  )}`;
-  return meals.value.find(
-    (meal) => current >= meal.start.slice(0, 5) && current <= meal.end.slice(0, 5),
-  );
-}
+const automaticMeal = computed(() => getCurrentMeal(meals.value));
 
 const selectedMeal = computed(() => {
   if (kioskStore.manualMealOverride) {
-    return meals.value.find((meal) => meal.id === kioskStore.mealInProgressId);
+    return meals.value.find((meal) => meal.id === kioskStore.mealInProgressId) || null;
   }
-  return currentMeal() || meals.value[0];
+  return automaticMeal.value;
 });
 
 function selectMeal(meal) {
-  kioskStore.setMeal(meal.id);
+  kioskStore.setMeal(meal.id, true);
   isOpen.value = false;
 }
 
-onMounted(() => {
-  if (!kioskStore.manualMealOverride) {
-    const automatic = currentMeal();
-    if (automatic) kioskStore.setMeal(automatic.id, false);
+function syncAutomaticMeal() {
+  if (kioskStore.manualMealOverride) return;
+  const automatic = automaticMeal.value;
+  if (automatic) {
+    kioskStore.setMeal(automatic.id, false);
   }
-});
+}
+
+onMounted(syncAutomaticMeal);
+watch(automaticMeal, syncAutomaticMeal);
 </script>
 
 <template>
@@ -56,13 +45,14 @@ onMounted(() => {
       class="btn btn-sm btn-light fw-bold"
       type="button"
       style="min-width: 48px; min-height: 48px"
+      :disabled="meals.length === 0"
       @click="isOpen = !isOpen"
     >
       Cambiar
     </button>
 
     <div
-      v-if="isOpen"
+      v-if="isOpen && meals.length > 0"
       class="position-absolute top-100 bg-white rounded shadow p-2"
       style="z-index: 20"
     >
@@ -71,6 +61,7 @@ onMounted(() => {
         :key="meal.id"
         class="btn btn-outline-primary d-block w-100 mb-1 text-start"
         type="button"
+        style="min-height: 48px"
         @click="selectMeal(meal)"
       >
         {{ meal.name }}
