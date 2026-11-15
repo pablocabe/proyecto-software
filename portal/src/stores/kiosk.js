@@ -75,7 +75,20 @@ export const useKioskStore = defineStore('kiosk', () => {
     }
   }
 
-  // --- BÚSQUEDA REAL POR NOMBRE O SECTOR ---
+  // La API devuelve una fila por vianda; la UI necesita una fila por persona.
+  function groupByPerson(viandas) {
+    const map = new Map();
+    for (const v of viandas) {
+      const pid = v.personnel?.id ?? v.personnel_id;
+      if (pid == null) continue;
+      if (!map.has(pid)) {
+        map.set(pid, { ...v, lista_viandas: [] });
+      }
+      map.get(pid).lista_viandas.push(v);
+    }
+    return [...map.values()];
+  }
+
   async function searchByQuery(queryType, queryValue) {
     try {
       const params = {};
@@ -91,24 +104,32 @@ export const useKioskStore = defineStore('kiosk', () => {
 
       // Red de seguridad: la API ya filtra con pending_only=1
       const viandasPendientes = viandas.filter((v) => v.is_delivered === false);
+      const people = groupByPerson(viandasPendientes);
 
-      console.log('DATOS DE LA VIANDA PENDIENTES:', viandasPendientes);
-
-      if (!viandasPendientes || viandasPendientes.length === 0) {
+      if (people.length === 0) {
         setErrorMessage(`No se encontraron viandas pendientes para este ${queryType}.`);
         return;
       }
 
-      searchResults.value = viandasPendientes;
+      searchResults.value = people;
       step.value = 'results';
     } catch (error) {
       console.error(`Error al buscar por ${queryType}:`, error);
       setErrorMessage('Error al buscar en el servidor.');
     }
   }
-  // --- SELECCIONAR PERSONA DE LA LISTA ---
+
   function selectPersonFromResult(person) {
-    currentPerson.value = person;
+    const lista = Array.isArray(person?.lista_viandas)
+      ? person.lista_viandas
+      : person
+        ? [person]
+        : [];
+    if (lista.length === 0) {
+      setErrorMessage('No hay viandas pendientes para esa persona.');
+      return;
+    }
+    currentPerson.value = { ...person, lista_viandas: lista };
     step.value = 'review';
   }
 

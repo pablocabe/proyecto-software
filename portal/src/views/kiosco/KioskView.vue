@@ -111,8 +111,8 @@ onUnmounted(() => {
         <h1 class="display-6 mb-4">Seleccionar Persona</h1>
         <div class="list-group text-start shadow-sm mb-4">
           <PersonResultRow
-            v-for="(person, index) in searchResults"
-            :key="index"
+            v-for="person in searchResults"
+            :key="person.personnel?.id ?? person.personnel_id"
             :person="person"
             @select="kioskStore.selectPersonFromResult"
           />
