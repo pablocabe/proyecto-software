@@ -26,7 +26,7 @@ const loading = ref(true);
 const orders = ref([]);
 const pagination = ref({
   page: 1,
-  perPage: 10,
+  perPage: configStore.itemsPerPage,
   total: 0,
   totalPages: 1,
 });
@@ -51,9 +51,10 @@ const showDeleteDialog = ref(false);
 async function fetchOrders(page = 1) {
   loading.value = true;
   try {
+    const perPage = configStore.itemsPerPage;
     const params = {
       page,
-      per_page: pagination.value.perPage,
+      per_page: perPage,
     };
     if (filterStatus.value) params.status = filterStatus.value;
     if (filterStartDate.value) params.start_date = filterStartDate.value;
@@ -63,7 +64,7 @@ async function fetchOrders(page = 1) {
     orders.value = parsed.items;
     pagination.value = {
       page: parsed.page || page,
-      perPage: parsed.perPage || pagination.value.perPage,
+      perPage: parsed.perPage || perPage,
       total: parsed.total || 0,
       totalPages: parsed.totalPages || 1,
     };

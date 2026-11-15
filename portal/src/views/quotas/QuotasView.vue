@@ -4,6 +4,7 @@ import { listQuotas, createQuota, updateQuota, deleteQuota } from '../../service
 import { readPaginated } from '../../services/pagination.js';
 import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
+import { useConfigurationStore } from '../../stores/configuration.js';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
 import AppPagination from '../../components/ui/AppPagination.vue';
@@ -12,6 +13,7 @@ import QuotasTable from '../../components/quotas/QuotasTable.vue';
 import QuotaFormModal from '../../components/quotas/QuotaFormModal.vue';
 
 const feedback = useFeedbackStore();
+const configStore = useConfigurationStore();
 
 const isLoading = ref(false);
 const quotas = ref([]);
@@ -59,7 +61,7 @@ async function loadQuotas(targetPage = 1) {
         sectorId: selectedSectorId.value || undefined,
         mealTypeId: selectedMealTypeId.value || undefined,
         page: targetPage,
-        perPage: 25,
+        perPage: configStore.itemsPerPage,
       }),
     );
 
@@ -117,7 +119,7 @@ async function handleSaveQuota(payload) {
               const res = await listQuotas({
                 sectorId: payload.sectorId,
                 mealTypeId: mId,
-                perPage: 10,
+                perPage: configStore.itemsPerPage,
               });
               const items = Array.isArray(res) ? res : res?.data || [];
               existing = items.find(

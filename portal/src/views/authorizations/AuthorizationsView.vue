@@ -14,6 +14,7 @@ import {
 import { readPaginated } from '../../services/pagination.js';
 import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
+import { useConfigurationStore } from '../../stores/configuration.js';
 
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
@@ -25,6 +26,7 @@ import RejectOrderModal from '../../components/authorizations/RejectOrderModal.v
 import ResidentLunchesModal from '../../components/authorizations/ResidentLunchesModal.vue';
 
 const feedback = useFeedbackStore();
+const configStore = useConfigurationStore();
 
 // Períodos y fechas con Composable
 const {
@@ -41,7 +43,12 @@ const {
 // Filtros y estado del listado
 const isLoading = ref(false);
 const orders = ref([]);
-const pagination = ref({ page: 1, perPage: 25, total: 0, totalPages: 1 });
+const pagination = ref({
+  page: 1,
+  perPage: configStore.itemsPerPage,
+  total: 0,
+  totalPages: 1,
+});
 const sectors = ref([]);
 const activeDates = ref([]);
 
@@ -76,20 +83,21 @@ async function loadOrders(page = 1) {
   if (startDate.value && endDate.value && startDate.value > endDate.value) return;
   isLoading.value = true;
   try {
+    const perPage = configStore.itemsPerPage;
     const parsed = readPaginated(
       await listAuthorizations({
         ...filters.value,
         startDate: startDate.value,
         endDate: endDate.value,
         page,
-        perPage: pagination.value.perPage,
+        perPage,
       }),
     );
 
     orders.value = parsed.items;
     pagination.value = {
       page: parsed.page || page,
-      perPage: parsed.perPage || 25,
+      perPage: parsed.perPage || perPage,
       total: parsed.total || 0,
       totalPages: parsed.totalPages || 1,
     };

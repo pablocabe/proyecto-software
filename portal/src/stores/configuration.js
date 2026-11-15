@@ -1,11 +1,13 @@
 // Parámetros de GET /api/configuration. No pide token.
-// La carga y el historial leen orderCutoff y mealHours. Si todavía no hay
-// respuesta, quedan vacíos y esas pantallas usan su propio valor de respaldo.
+// orderCutoff, mealHours e itemsPerPage se publican para las pantallas.
+// Si todavía no hay respuesta, hay respaldos locales.
 
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
 import { apiRequest } from '../services/api.js';
+
+const DEFAULT_ITEMS_PER_PAGE = 25;
 
 function clockOrEmpty(value) {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : '';
@@ -24,10 +26,15 @@ export const useConfigurationStore = defineStore('configuration', () => {
     return hours;
   });
 
+  const itemsPerPage = computed(() => {
+    const n = Number(configuration.value?.items_per_page);
+    return Number.isFinite(n) && n > 0 ? n : DEFAULT_ITEMS_PER_PAGE;
+  });
+
   async function load() {
     configuration.value = await apiRequest('/api/configuration');
     return configuration.value;
   }
 
-  return { configuration, orderCutoff, mealHours, load };
+  return { configuration, orderCutoff, mealHours, itemsPerPage, load };
 });
