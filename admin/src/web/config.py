@@ -86,6 +86,19 @@ class ProductionConfig(Config):
     @classmethod
     def validate(cls):
         """Valida que las variables críticas de producción existan y sean seguras (Fail-Fast al boot)."""
+        cls.SECRET_KEY = (
+            os.environ.get("CONFIG_SYSTEM_SECRET_KEY")
+            or os.environ.get("SECRET_KEY")
+            or os.environ.get("VAULT_SECRET_KEY")
+            or cls.SECRET_KEY
+        )
+        cls.SQLALCHEMY_ENGINES = {
+            "default": (
+                os.environ.get("DATABASE_URL")
+                or os.environ.get("DATABASE_DATABASE_URL")
+                or (cls.SQLALCHEMY_ENGINES or {}).get("default")
+            )
+        }
         if not cls.SECRET_KEY or cls.SECRET_KEY == "dev-only-change-me-hospital-ludovica-32b":
             raise RuntimeError(
                 "En producción es obligatorio definir la variable de entorno SECRET_KEY "
