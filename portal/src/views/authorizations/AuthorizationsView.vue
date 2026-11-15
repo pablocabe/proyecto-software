@@ -15,6 +15,7 @@ import { readPaginated } from '../../services/pagination.js';
 import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
+import { messageForApiError } from '../../utils/httpErrors.js';
 
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
@@ -102,7 +103,7 @@ async function loadOrders(page = 1) {
       totalPages: parsed.totalPages || 1,
     };
   } catch (err) {
-    feedback.error(err.message || 'Error al cargar el listado de pedidos.');
+    feedback.error(messageForApiError(err, 'Error al cargar el listado de pedidos.'));
   } finally {
     isLoading.value = false;
   }
@@ -177,7 +178,7 @@ async function openOrderDetail(orderId) {
     detail.id = detail.order_id ?? detail.id ?? orderId;
     selectedOrderDetail.value = detail;
   } catch (err) {
-    feedback.error(err.message || 'No se pudo cargar el detalle del pedido.');
+    feedback.error(messageForApiError(err, 'No se pudo cargar el detalle del pedido.'));
     showDetailModal.value = false;
   } finally {
     isDetailLoading.value = false;
@@ -202,15 +203,13 @@ async function handleConfirmAuthorizations(payload) {
     loadOrders(pagination.value.page);
     loadDates();
   } catch (err) {
-    const errorText =
-      err.status === 409
-        ? 'Conflicto (409): El pedido fue modificado previamente por otro usuario. Se recargará el detalle.'
-        : err.message || 'Error al autorizar el pedido.';
-    detailErrorMessage.value = errorText;
-    feedback.error(errorText);
+    let errorText = messageForApiError(err, 'Error al autorizar el pedido.');
     if (err.status === 409) {
+      errorText = `${errorText} Se recargará el detalle.`;
       openOrderDetail(targetId);
     }
+    detailErrorMessage.value = errorText;
+    feedback.error(errorText);
   } finally {
     isDetailSubmitting.value = false;
   }
@@ -237,7 +236,7 @@ async function handleConfirmReject(reason) {
     loadOrders(pagination.value.page);
     loadDates();
   } catch (err) {
-    feedback.error(err.message || 'Error al rechazar el pedido.');
+    feedback.error(messageForApiError(err, 'Error al rechazar el pedido.'));
   } finally {
     isRejectSubmitting.value = false;
   }
@@ -261,7 +260,7 @@ async function handleGenerateResidentLunches({
     loadOrders(pagination.value.page);
     loadDates();
   } catch (err) {
-    feedback.error(err.message || 'Error al generar almuerzos de residentes.');
+    feedback.error(messageForApiError(err, 'Error al generar almuerzos de residentes.'));
   } finally {
     isResidentSubmitting.value = false;
   }
@@ -282,7 +281,7 @@ async function handleDownloadCsv() {
     });
     feedback.success('Detalle de comensales CSV descargado con éxito.');
   } catch (err) {
-    feedback.error(err.message || 'Error al descargar el archivo CSV.');
+    feedback.error(messageForApiError(err, 'Error al descargar el archivo CSV.'));
   } finally {
     isDownloadingCsv.value = false;
   }
@@ -302,7 +301,7 @@ async function handleDownloadSummaryCsv() {
     });
     feedback.success('Resumen de totales CSV descargado con éxito.');
   } catch (err) {
-    feedback.error(err.message || 'Error al descargar el resumen CSV.');
+    feedback.error(messageForApiError(err, 'Error al descargar el resumen CSV.'));
   } finally {
     isDownloadingCsv.value = false;
   }

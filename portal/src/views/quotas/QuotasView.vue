@@ -5,6 +5,7 @@ import { readPaginated } from '../../services/pagination.js';
 import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
+import { messageForApiError } from '../../utils/httpErrors.js';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
 import AppPagination from '../../components/ui/AppPagination.vue';
@@ -70,7 +71,7 @@ async function loadQuotas(targetPage = 1) {
     totalPages.value = parsed.totalPages || 1;
     totalRecords.value = parsed.total || 0;
   } catch (err) {
-    feedback.error(err.message || 'Error al cargar los cupos.');
+    feedback.error(messageForApiError(err, 'Error al cargar los cupos.'));
   } finally {
     isLoading.value = false;
   }
@@ -152,7 +153,7 @@ async function handleSaveQuota(payload) {
     showModal.value = false;
     loadQuotas(page.value);
   } catch (err) {
-    const errorText = err.message || 'Error al guardar el cupo.';
+    const errorText = messageForApiError(err, 'Error al guardar el cupo.');
     modalErrorMessage.value = errorText;
     feedback.error(errorText);
   } finally {
@@ -175,7 +176,7 @@ async function handleConfirmDelete() {
     quotaToDelete.value = null;
     loadQuotas(page.value);
   } catch (err) {
-    feedback.error(err.message || 'Error al eliminar el cupo.');
+    feedback.error(messageForApiError(err, 'Error al eliminar el cupo.'));
   } finally {
     deletePending.value = false;
   }

@@ -9,6 +9,7 @@ import { listOrders, deleteOrder } from '../../services/requests.js';
 import { readPaginated } from '../../services/pagination.js';
 import { toDisplayDate, toDisplayDateTime, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen } from '../../utils/cutoff.js';
+import { messageForApiError } from '../../utils/httpErrors.js';
 
 import PedidoStatusBadge from '../../components/pedidos/PedidoStatusBadge.vue';
 import PedidoDetailModal from '../../components/pedidos/PedidoDetailModal.vue';
@@ -69,7 +70,7 @@ async function fetchOrders(page = 1) {
       totalPages: parsed.totalPages || 1,
     };
   } catch (err) {
-    feedback.error(err.message || 'No se pudieron cargar los pedidos.');
+    feedback.error(messageForApiError(err, 'No se pudieron cargar los pedidos.'));
   } finally {
     loading.value = false;
   }
@@ -129,7 +130,7 @@ async function confirmDelete() {
     orderToDelete.value = null;
     fetchOrders(pagination.value.page);
   } catch (err) {
-    feedback.error(err.message || 'No se pudo eliminar el pedido.');
+    feedback.error(messageForApiError(err, 'No se pudo eliminar el pedido.'));
   } finally {
     deleting.value = false;
   }

@@ -3,6 +3,7 @@
 import { ref, watch } from 'vue';
 import { getOrder } from '../../services/requests.js';
 import { toDisplayDate, getDayName } from '../../utils/dates.js';
+import { messageForApiError } from '../../utils/httpErrors.js';
 import PedidoStatusBadge from './PedidoStatusBadge.vue';
 import LoadingBlock from '../layout/LoadingBlock.vue';
 
@@ -32,7 +33,7 @@ async function loadDetail(id) {
     const data = await getOrder(id);
     order.value = data;
   } catch (err) {
-    error.value = err.message || 'No se pudo cargar el detalle del pedido.';
+    error.value = messageForApiError(err, 'No se pudo cargar el detalle del pedido.');
   } finally {
     loading.value = false;
   }

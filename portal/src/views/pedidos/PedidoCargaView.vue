@@ -11,6 +11,7 @@ import { getSectorQuotas } from '../../services/quotas.js';
 import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
 import { estimateQuotaConditions } from '../../utils/quotaEstimate.js';
+import { messageForApiError } from '../../utils/httpErrors.js';
 
 import CutoffBanner from '../../components/pedidos/CutoffBanner.vue';
 import QuotaSummary from '../../components/pedidos/QuotaSummary.vue';
@@ -124,7 +125,9 @@ onMounted(async () => {
       personnelList.value = Array.isArray(pData) ? pData : [];
     } else {
       console.error('Error cargando personal del sector:', personnelRes.reason);
-      feedback.error('No se pudo cargar el personal del sector.');
+      feedback.error(
+        messageForApiError(personnelRes.reason, 'No se pudo cargar el personal del sector.'),
+      );
     }
 
     if (quotasRes.status === 'fulfilled') {
@@ -171,11 +174,11 @@ onMounted(async () => {
           selectedMeals.value = loadedMeals;
         }
       } catch (err) {
-        feedback.error('No se pudo cargar el pedido para edición: ' + (err.message || ''));
+        feedback.error(messageForApiError(err, 'No se pudo cargar el pedido para edición.'));
       }
     }
   } catch (error) {
-    feedback.error(error.message || 'Error al cargar datos del sector.');
+    feedback.error(messageForApiError(error, 'Error al cargar datos del sector.'));
   } finally {
     loading.value = false;
   }
@@ -329,7 +332,7 @@ async function handleSubmit() {
     }
     router.push({ name: 'jefe-historial' });
   } catch (error) {
-    // Manejo de conflictos 409
+    // 409 / 400 con fields: UI propia (conflictDates, residentConflict, corte)
     if (error.status === 409) {
       if (error.fields?.dates && Array.isArray(error.fields.dates)) {
         conflictDates.value = error.fields.dates;
@@ -337,14 +340,14 @@ async function handleSubmit() {
         residentConflict.value =
           error.message || 'Conflicto con un residente ya asignado en otro sector.';
       } else {
-        feedback.error(error.message || 'Conflicto al crear pedido.');
+        feedback.error(messageForApiError(error, 'Conflicto al crear pedido.'));
       }
     } else if (error.status === 400 && error.fields?.dates) {
       feedback.error(
         `Fechas con horario de corte superado: ${error.fields.dates.map(toDisplayDate).join(', ')}`,
       );
     } else {
-      feedback.error(error.message || 'No se pudo guardar el pedido.');
+      feedback.error(messageForApiError(error, 'No se pudo guardar el pedido.'));
     }
   } finally {
     submitting.value = false;
