@@ -28,8 +28,8 @@ onMounted(async () => {
   ></div>
 
   <div
-    class="position-fixed top-0 end-0 h-100 bg-white shadow-lg d-flex flex-column"
-    style="width: 400px; z-index: 1050; animation: slideIn 0.3s ease-out"
+    class="kiosk-side-panel position-fixed top-0 end-0 h-100 bg-body shadow-lg d-flex flex-column"
+    style="z-index: 1050; animation: slideIn 0.3s ease-out"
   >
     <div class="p-4 bg-success text-white d-flex justify-content-between align-items-center">
       <h4 class="mb-0 fw-bold">Totales del Día</h4>

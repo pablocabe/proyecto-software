@@ -44,8 +44,8 @@ function formatTime(dateString) {
   ></div>
 
   <div
-    class="position-fixed top-0 end-0 h-100 bg-white shadow-lg d-flex flex-column"
-    style="width: 400px; z-index: 1050; animation: slideIn 0.3s ease-out"
+    class="kiosk-side-panel position-fixed top-0 end-0 h-100 bg-body shadow-lg d-flex flex-column"
+    style="z-index: 1050; animation: slideIn 0.3s ease-out"
   >
     <div class="p-4 bg-primary text-white d-flex justify-content-between align-items-center">
       <h4 class="mb-0 fw-bold">Entregas del Turno</h4>
@@ -77,7 +77,7 @@ function formatTime(dateString) {
               </h6>
               <small class="text-muted fw-semibold">{{ formatTime(item.delivered_at) }}</small>
             </div>
-            <p class="mb-0 fs-6 text-dark">
+            <p class="mb-0 fs-6">
               {{ item.meal?.meal_type || 'Comida' }} ({{ item.meal?.menu_type || 'General' }})
             </p>
             <small class="text-muted">Sector: {{ item.meal?.sector?.name || 'Sin sector' }}</small>

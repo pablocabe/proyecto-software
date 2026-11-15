@@ -769,6 +769,28 @@ hr {
 }
 
 /* ==========================================================================
+   Kiosco (tablet): paneles laterales y toques ≥ 48×48
+   ========================================================================== */
+
+.kiosk-side-panel {
+  width: min(400px, 100vw);
+}
+
+.kiosk-side-panel .btn-close {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  background-size: 1.2em;
+  opacity: 1;
+}
+
+@media (orientation: portrait) and (max-width: 520px) {
+  .kiosk-side-panel {
+    width: 100vw;
+  }
+}
+
+/* ==========================================================================
    Adaptación Responsive:
    - < 767px (Móviles)
    - 768px – 1024px (Tablets)

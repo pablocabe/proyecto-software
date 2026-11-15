@@ -20,9 +20,9 @@ const cardStyles = computed(() => {
   if (props.status === 'pending') {
     return props.modelValue
       ? 'border-primary bg-primary text-white shadow'
-      : 'border-secondary bg-white text-dark shadow-sm';
+      : 'border-secondary shadow-sm';
   }
-  return 'border-light bg-light text-muted opacity-75';
+  return 'border-secondary text-muted opacity-75';
 });
 
 const statusText = computed(() => {
@@ -60,7 +60,7 @@ const statusText = computed(() => {
       <div v-if="status === 'pending'" class="ms-3">
         <div
           class="rounded-circle border border-3 d-flex align-items-center justify-content-center"
-          :class="modelValue ? 'border-white bg-white text-primary' : 'border-secondary bg-light'"
+          :class="modelValue ? 'border-white bg-light text-primary' : 'border-secondary'"
           style="width: 48px; height: 48px;"
         >
           <span v-if="modelValue" class="fs-3 fw-bold">✓</span>

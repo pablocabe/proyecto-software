@@ -53,7 +53,7 @@ watch(automaticMeal, syncAutomaticMeal);
 
     <div
       v-if="isOpen && meals.length > 0"
-      class="position-absolute top-100 bg-white rounded shadow p-2"
+      class="position-absolute top-100 bg-body rounded shadow p-2"
       style="z-index: 20"
     >
       <button
