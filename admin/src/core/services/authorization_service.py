@@ -648,7 +648,9 @@ class AuthorizationService:
                         "first_name": req.personnel.first_name,
                         "last_name": req.personnel.last_name,
                         "sector_id": req.personnel.sector_id,
-                        "sector_name": req.personnel.sector.name if req.personnel.sector else "Sin sector",
+                        "sector_name": (
+                            req.personnel.sector.name if req.personnel.sector else "Sin sector"
+                        ),
                     },
                     "authorization_id": auth.id if auth else None,
                     "is_delivered": is_delivered,

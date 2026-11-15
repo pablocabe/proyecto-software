@@ -48,24 +48,19 @@ export const useKioskStore = defineStore('kiosk', () => {
 
   async function searchByDni(dni) {
     try {
-      const response = await searchAuthorizedMeals({ dni: dni });
-      const viandas = response.data;
+      const response = await searchAuthorizedMeals({ dni: dni, pending_only: true });
+      const viandas = response.data || [];
 
-      // 1. FILTRO MAGICO: Nos quedamos SOLO con las que NO están entregadas
       const viandasPendientes = viandas.filter((v) => v.is_delivered === false);
 
-      // Validamos contra las pendientes
       if (!viandasPendientes || viandasPendientes.length === 0) {
         setErrorMessage('El DNI no tiene viandas pendientes para hoy (o ya retiró todo).');
         return;
       }
 
-      // 2. ARREGLO DE LAS 4 COMIDAS:
-      // Copiamos la primera vianda para mantener los datos de la persona intactos,
-      // pero le inyectamos TODAS las viandas juntas en una propiedad nueva llamada "lista_viandas".
       currentPerson.value = {
         ...viandasPendientes[0],
-        lista_viandas: viandasPendientes, // <- ¡Acá viajan el desayuno, almuerzo, merienda y cena juntos!
+        lista_viandas: viandasPendientes,
       };
 
       step.value = 'review';
@@ -89,10 +84,11 @@ export const useKioskStore = defineStore('kiosk', () => {
         params.sector_id = queryValue;
       }
 
+      params.pending_only = true;
       const response = await searchAuthorizedMeals(params);
-      const viandas = response.data;
+      const viandas = response.data || [];
 
-      // Aplicamos el mismo filtro mágico acá
+      // Red de seguridad: la API ya filtra con pending_only=1
       const viandasPendientes = viandas.filter((v) => v.is_delivered === false);
 
       console.log('DATOS DE LA VIANDA PENDIENTES:', viandasPendientes);
@@ -171,9 +167,6 @@ export const useKioskStore = defineStore('kiosk', () => {
       return;
     }
 
-    // ==========================================
-    // 🎉 SOLO LLEGA ACÁ SI FLASK DIJO "TODO OK" (200 o 201)
-    // ==========================================
     isSubmitting.value = false;
     step.value = 'success';
 
@@ -181,17 +174,11 @@ export const useKioskStore = defineStore('kiosk', () => {
       if (step.value === 'success') reset();
     }, 3000);
   }
-  // ==========================================
-  // --- NUEVO: HEALTH POLLING (Paso 8) ---
-  // ==========================================
+
   let healthInterval = null;
 
   async function checkApiHealth() {
     try {
-      // ACÁ IRÍA TU LLAMADA REAL:
-      // await checkHealth(); // de src/services/health.js
-      // Mantenemos simulado que responde bien:
-      // apiOnline.value = true;
     } catch (error) {
       console.error('El servidor no responde:', error);
       // apiOnline.value = false;
@@ -220,7 +207,7 @@ export const useKioskStore = defineStore('kiosk', () => {
     currentPersonMeals,
     isSubmitting,
     searchResults,
-    errorMessage, // <-- AGREGADO ACÁ
+    errorMessage,
     setStep,
     setMeal,
     reset,
@@ -230,6 +217,6 @@ export const useKioskStore = defineStore('kiosk', () => {
     confirmDelivery,
     startHealthPolling,
     toggleApiStatusMock,
-    setErrorMessage, // <-- Y ACÁ
+    setErrorMessage,
   };
 });

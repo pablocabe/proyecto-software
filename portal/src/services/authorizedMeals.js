@@ -8,6 +8,7 @@ export async function searchAuthorizedMeals(filters = {}) {
   if (filters.name) params.set('nombre', filters.name);
   if (filters.sector_id) params.set('sector_id', filters.sector_id);
   if (filters.date) params.set('fecha', filters.date);
+  if (filters.pending_only) params.set('pending_only', '1');
 
   const query = params.toString();
   return await apiRequest(`/api/authorized-meals${query ? `?${query}` : ''}`);

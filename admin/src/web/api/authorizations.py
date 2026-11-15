@@ -36,6 +36,7 @@ from core.utils.dates import parse_optional_date, format_api_date
 from web.helpers.api_errors import api_error, body_validation_error
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required, role_name_of
+from web.helpers.query_args import optional_bool
 
 authorizations_api_bp = Blueprint("api_authorizations", __name__, url_prefix="/api")
 
@@ -243,7 +244,6 @@ def list_authorized_meals():
                 name=name,
                 sector_id=sector_id,
                 meal_type_id=meal_type_id,
-                pending_only=True,
                 menu_type_id=menu_type_id,
                 condition=condition_str,
                 status=status_str,
@@ -291,12 +291,16 @@ def list_authorized_meals():
     except ValueError:
         return api_error("bad_request", "Formato de filtro, fecha o paginación inválido.", 400)
 
+    # El kiosco pide pending_only=1 para no traer viandas ya entregadas.
+    pending_only = optional_bool("pending_only") is True
+
     results, total = AuthorizationService.get_authorized_meals(
         specific_date=specific_date,
         dni=dni,
         name=name,
         sector_id=sector_id,
         meal_type_id=meal_type_id,
+        pending_only=pending_only,
         page=page,
         per_page=per_page,
     )
