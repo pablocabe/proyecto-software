@@ -26,6 +26,7 @@ const {
   currentPerson,
   searchResults,
   errorMessage,
+  apiOnline,
 } = storeToRefs(kioskStore);
 
 const searchMode = ref('dni');
@@ -101,7 +102,7 @@ const toggleCartItem = (vianda) => {
 };
 
 const canConfirm = computed(() => {
-  if (isSubmitting.value || cart.value.length === 0) return false;
+  if (!apiOnline.value || isSubmitting.value || cart.value.length === 0) return false;
   if (pickup.value.mode === 'third') {
     const dni = String(pickup.value.dni || '').trim();
     const name = String(pickup.value.name || '').trim();

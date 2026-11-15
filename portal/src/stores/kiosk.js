@@ -161,6 +161,11 @@ export const useKioskStore = defineStore('kiosk', () => {
   }
 
   async function confirmDelivery() {
+    if (!apiOnline.value) {
+      setErrorMessage('Sin conexión con el servidor. No se puede registrar la entrega.');
+      return;
+    }
+
     isSubmitting.value = true;
 
     try {
