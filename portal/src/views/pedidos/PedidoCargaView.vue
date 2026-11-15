@@ -98,6 +98,19 @@ const estimates = computed(() => {
   return estimateQuotaConditions(selectedMeals.value, quotas.value);
 });
 
+// Carga todo el personal del sector paginando según itemsPerPage de configuración
+async function loadAllSectorPersonnel(sectorId) {
+  const perPage = configStore.itemsPerPage || 25;
+  const first = await getSectorPersonnel(sectorId, { page: 1, perPage });
+  let items = Array.isArray(first) ? first : first?.data || [];
+  const totalPages = first?.pagination?.total_pages || 1;
+  for (let page = 2; page <= totalPages; page++) {
+    const next = await getSectorPersonnel(sectorId, { page, perPage });
+    items = items.concat(Array.isArray(next) ? next : next?.data || []);
+  }
+  return items;
+}
+
 // Carga inicial
 onMounted(async () => {
   const sectorId = sessionStore.user?.sector?.id;
@@ -114,7 +127,7 @@ onMounted(async () => {
 
   try {
     const [personnelRes, quotasRes, typesRes] = await Promise.allSettled([
-      getSectorPersonnel(sectorId, { perPage: 150 }),
+      loadAllSectorPersonnel(sectorId),
       getSectorQuotas(),
       getPersonnelTypes(),
     ]);
@@ -166,8 +179,8 @@ onMounted(async () => {
                 last_name: req.personnel_last_name || '',
                 dni: req.personnel_dni || '',
                 menu_type: { id: req.menu_type_id, name: req.menu_type },
-                personnel_type: { name: 'Residente' },
-                is_resident: true,
+                personnel_type: { name: 'Personal Fijo' },
+                is_resident: false,
               });
             }
           }
