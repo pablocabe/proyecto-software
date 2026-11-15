@@ -59,6 +59,7 @@ const residentConflict = ref(null);
 
 // Horario de corte
 const cutoffTime = computed(() => configStore.orderCutoff || '18:00');
+const minOrderDate = computed(() => getFirstAvailableDate(cutoffTime.value));
 const mealHours = computed(
   () =>
     configStore.mealHours || [
@@ -404,7 +405,7 @@ async function handleSubmit() {
           >
           <router-link
             v-if="c.request_id"
-            :to="{ name: 'jefe-historial', query: { id: c.request_id } }"
+            :to="{ name: 'jefe-pedidos', query: { edit: c.request_id } }"
             class="btn btn-sm btn-outline-secondary ms-2 py-0"
           >
             Ver o editar pedido existente
@@ -430,8 +431,13 @@ async function handleSubmit() {
           <div class="row g-3 align-items-start">
             <!-- Selector de tipo de periodicidad -->
             <div class="col-md-3">
-              <label class="form-label fw-semibold">Periodicidad</label>
-              <select v-model="periodicity" class="form-select" :disabled="isEditing">
+              <label for="pedido-periodicidad" class="form-label fw-semibold">Periodicidad</label>
+              <select
+                id="pedido-periodicidad"
+                v-model="periodicity"
+                class="form-select"
+                :disabled="isEditing"
+              >
                 <option value="diaria">Diaria (1 día)</option>
                 <option value="semanal">Semanal (hasta 7 días)</option>
                 <option value="mensual">Mensual (mes completo)</option>
@@ -440,8 +446,14 @@ async function handleSubmit() {
 
             <!-- Input fecha única para carga diaria -->
             <div v-if="periodicity === 'diaria'" class="col-md-4">
-              <label class="form-label fw-semibold">Fecha del pedido</label>
-              <input v-model="singleDate" type="date" class="form-control" />
+              <label for="pedido-fecha" class="form-label fw-semibold">Fecha del pedido</label>
+              <input
+                id="pedido-fecha"
+                v-model="singleDate"
+                type="date"
+                class="form-control"
+                :min="minOrderDate"
+              />
               <div class="form-text small">
                 {{ getDayName(singleDate) }} - {{ toDisplayDate(singleDate) }}
               </div>
@@ -450,12 +462,24 @@ async function handleSubmit() {
             <!-- Inputs rango para semanal o mensual -->
             <template v-else>
               <div class="col-md-3">
-                <label class="form-label fw-semibold">Desde</label>
-                <input v-model="startDate" type="date" class="form-control" />
+                <label for="pedido-desde" class="form-label fw-semibold">Desde</label>
+                <input
+                  id="pedido-desde"
+                  v-model="startDate"
+                  type="date"
+                  class="form-control"
+                  :min="minOrderDate"
+                />
               </div>
               <div class="col-md-3">
-                <label class="form-label fw-semibold">Hasta</label>
-                <input v-model="endDate" type="date" class="form-control" />
+                <label for="pedido-hasta" class="form-label fw-semibold">Hasta</label>
+                <input
+                  id="pedido-hasta"
+                  v-model="endDate"
+                  type="date"
+                  class="form-control"
+                  :min="startDate || minOrderDate"
+                />
               </div>
             </template>
           </div>

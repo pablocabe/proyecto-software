@@ -171,21 +171,37 @@ onMounted(() => {
       <div class="card-body p-3">
         <form class="row g-2 align-items-end" @submit.prevent="handleApplyFilters">
           <div class="col-md-3">
-            <label class="form-label small fw-semibold">Estado</label>
-            <select v-model="filterStatus" class="form-select form-select-sm">
+            <label for="historial-estado" class="form-label small fw-semibold">Estado</label>
+            <select id="historial-estado" v-model="filterStatus" class="form-select form-select-sm">
               <option value="">Todos los estados</option>
               <option value="Confirmado">Confirmado</option>
-              <option value="Pendiente">Pendiente</option>
+              <option value="En Revisión">En Revisión</option>
+              <option value="Autorizado">Autorizado</option>
               <option value="Rechazado">Rechazado</option>
             </select>
           </div>
           <div class="col-md-3">
-            <label class="form-label small fw-semibold">Desde (fecha consumo)</label>
-            <input v-model="filterStartDate" type="date" class="form-control form-control-sm" />
+            <label for="historial-desde" class="form-label small fw-semibold"
+              >Desde (fecha consumo)</label
+            >
+            <input
+              id="historial-desde"
+              v-model="filterStartDate"
+              type="date"
+              class="form-control form-control-sm"
+            />
           </div>
           <div class="col-md-3">
-            <label class="form-label small fw-semibold">Hasta (fecha consumo)</label>
-            <input v-model="filterEndDate" type="date" class="form-control form-control-sm" />
+            <label for="historial-hasta" class="form-label small fw-semibold"
+              >Hasta (fecha consumo)</label
+            >
+            <input
+              id="historial-hasta"
+              v-model="filterEndDate"
+              type="date"
+              class="form-control form-control-sm"
+              :min="filterStartDate || undefined"
+            />
           </div>
           <div class="col-md-3 d-flex gap-2">
             <button type="submit" class="btn btn-outline-primary btn-sm flex-fill">Filtrar</button>
