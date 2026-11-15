@@ -68,6 +68,7 @@ onUnmounted(() => {
   window.removeEventListener('click', resetIdleTimer);
   window.removeEventListener('touchstart', resetIdleTimer);
   clearTimeout(idleTimer);
+  kioskStore.stopHealthPolling();
 });
 </script>
 

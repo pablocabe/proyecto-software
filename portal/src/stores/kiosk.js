@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { searchAuthorizedMeals } from '../services/authorizedMeals';
 import { createDelivery } from '../services/deliveries';
+import { checkHealth } from '../services/health.js';
 
 export const useKioskStore = defineStore('kiosk', () => {
   const step = ref('search');
@@ -175,25 +176,25 @@ export const useKioskStore = defineStore('kiosk', () => {
     }, 3000);
   }
 
+  const HEALTH_POLL_MS = 30000;
   let healthInterval = null;
 
+  // checkHealth usa fetch crudo: no abre mantenimiento ni cierra sesión.
   async function checkApiHealth() {
-    try {
-    } catch (error) {
-      console.error('El servidor no responde:', error);
-      // apiOnline.value = false;
-    }
+    apiOnline.value = await checkHealth();
   }
 
   function startHealthPolling() {
     if (healthInterval) clearInterval(healthInterval);
-    checkApiHealth(); // Chequeo inicial
-    healthInterval = setInterval(checkApiHealth, 30000); // Repite cada 30 segundos
+    checkApiHealth();
+    healthInterval = setInterval(checkApiHealth, HEALTH_POLL_MS);
   }
 
-  // TRUCO PARA PROBAR EL BANNER ROJO SIN APAGAR FLASK
-  function toggleApiStatusMock() {
-    apiOnline.value = !apiOnline.value;
+  function stopHealthPolling() {
+    if (healthInterval) {
+      clearInterval(healthInterval);
+      healthInterval = null;
+    }
   }
 
   return {
@@ -216,7 +217,7 @@ export const useKioskStore = defineStore('kiosk', () => {
     selectPersonFromResult,
     confirmDelivery,
     startHealthPolling,
-    toggleApiStatusMock,
+    stopHealthPolling,
     setErrorMessage,
   };
 });
