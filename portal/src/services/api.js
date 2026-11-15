@@ -1,8 +1,10 @@
 // Cliente HTTP con fetch (reemplaza axios): baseURL = VITE_API_URL, Bearer desde
-// sessionStorage y ApiError + handler 401 en lugar de interceptors.
+// sessionStorage y ApiError + handlers de 401 y 503 en lugar de interceptors.
 // El store de sesión solo dice cuándo guardar/borrar el token.
 // Un 401 de una ruta ya autenticada cierra esa sesión. El login no: ahí el 401
 // es email o contraseña incorrectos.
+// Un 503 es el mantenimiento del resto de /api. No borra el token: la pantalla
+// lo muestra y, al salir, la sesión sigue si el token sigue vigente.
 
 export class ApiError extends Error {
   constructor(status, code, message, fields = null) {
@@ -17,6 +19,7 @@ export class ApiError extends Error {
 const TOKEN_KEY = 'portal_access_token';
 
 let onUnauthorized = null;
+let onMaintenance = null;
 
 export function readAccessToken() {
   try {
@@ -44,6 +47,10 @@ export function clearAccessToken() {
 
 export function setUnauthorizedHandler(handler) {
   onUnauthorized = typeof handler === 'function' ? handler : null;
+}
+
+export function setMaintenanceHandler(handler) {
+  onMaintenance = typeof handler === 'function' ? handler : null;
 }
 
 function authorizationHeaders() {
@@ -113,10 +120,15 @@ async function executeFetch(path, options) {
   }
 
   if (!response.ok) {
+    const payload = await parseJsonSafe(response);
     if (response.status === 401 && !isLoginRequest(path) && onUnauthorized) {
       onUnauthorized();
     }
-    const payload = await parseJsonSafe(response);
+    if (response.status === 503 && onMaintenance) {
+      const body = payload && payload.error ? payload.error : {};
+      const text = typeof body.message === 'string' ? body.message : '';
+      onMaintenance(text);
+    }
     throw errorFromPayload(response.status, payload);
   }
 
