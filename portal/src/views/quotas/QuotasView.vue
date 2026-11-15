@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { listQuotas, createQuota, updateQuota, deleteQuota } from '../../services/quotas.js';
+import { readPaginated } from '../../services/pagination.js';
 import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
@@ -53,19 +54,19 @@ async function loadSectors() {
 async function loadQuotas(targetPage = 1) {
   isLoading.value = true;
   try {
-    const res = await listQuotas({
-      sectorId: selectedSectorId.value || undefined,
-      mealTypeId: selectedMealTypeId.value || undefined,
-      page: targetPage,
-      perPage: 25,
-    });
+    const parsed = readPaginated(
+      await listQuotas({
+        sectorId: selectedSectorId.value || undefined,
+        mealTypeId: selectedMealTypeId.value || undefined,
+        page: targetPage,
+        perPage: 25,
+      }),
+    );
 
-    quotas.value = res.data || [];
-    if (res.pagination) {
-      page.value = res.pagination.page || targetPage;
-      totalPages.value = res.pagination.total_pages || 1;
-      totalRecords.value = res.pagination.total || 0;
-    }
+    quotas.value = parsed.items;
+    page.value = parsed.page || targetPage;
+    totalPages.value = parsed.totalPages || 1;
+    totalRecords.value = parsed.total || 0;
   } catch (err) {
     feedback.error(err.message || 'Error al cargar los cupos.');
   } finally {

@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted, ref, computed } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
 
-import { ApiError } from './services/api.js';
+import { ApiError, setMaintenanceHandler } from './services/api.js';
 import { useConfigurationStore } from './stores/configuration.js';
 import { useSessionStore } from './stores/session.js';
 import MaintenanceView from './views/MaintenanceView.vue';
@@ -43,6 +43,13 @@ function startPolling() {
   }
 }
 
+function showMaintenance(text) {
+  const trimmed = typeof text === 'string' ? text.trim() : '';
+  message.value = trimmed || 'El sitio se encuentra en mantenimiento.';
+  status.value = 'maintenance';
+  startPolling();
+}
+
 async function refresh() {
   if (pending.value) {
     return;
@@ -51,18 +58,22 @@ async function refresh() {
   try {
     const config = await configuration.load();
     if (config.is_maintenance) {
-      const text = (config.maintenance_message || '').trim();
-      message.value = text || 'El sitio se encuentra en mantenimiento.';
-      status.value = 'maintenance';
-      startPolling();
+      showMaintenance(config.maintenance_message);
+      return;
+    }
+    try {
+      await session.restore();
+    } catch (error) {
+      // Un 503 durante /me vuelve a abrir el mantenimiento. El token no se toca.
+      if (status.value === 'maintenance' || (error instanceof ApiError && error.status === 503)) {
+        return;
+      }
+      // Sin /me no hay usuario en pantalla. El token sigue. Un 401 ya cerró la sesión.
+    }
+    if (status.value === 'maintenance') {
       return;
     }
     stopPolling();
-    try {
-      await session.restore();
-    } catch {
-      // Sin /me no hay usuario en pantalla. El token sigue. Un 401 ya cerró la sesión.
-    }
     status.value = 'ready';
     message.value = '';
   } catch (error) {
@@ -75,10 +86,14 @@ async function refresh() {
 }
 
 onMounted(() => {
+  setMaintenanceHandler(showMaintenance);
   refresh();
 });
 
-onUnmounted(stopPolling);
+onUnmounted(() => {
+  stopPolling();
+  setMaintenanceHandler(null);
+});
 </script>
 
 <template>

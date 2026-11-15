@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { formatYMD, formatDMY } from '../../composables/useDatePeriod.js';
+import { getTodayApiDate, toDisplayDate } from '../../utils/dates.js';
 
 const props = defineProps({
   show: {
@@ -40,7 +40,7 @@ const isPastOrder = computed(() => {
   if (!props.orderDetail) return false;
   const loadDateStr = props.orderDetail.load_date;
   if (!loadDateStr) return false;
-  const today = formatYMD(new Date());
+  const today = getTodayApiDate();
   return loadDateStr < today;
 });
 
@@ -182,7 +182,7 @@ function handleConfirm() {
                   v-if="orderDetail?.load_date"
                   class="badge badge-neutral px-2 py-1 font-monospace"
                 >
-                  {{ formatDMY(orderDetail.load_date) }}
+                  {{ toDisplayDate(orderDetail.load_date) }}
                 </span>
                 <span v-if="isReadOnly" class="badge badge-status-pending px-2 py-1">
                   Solo Lectura

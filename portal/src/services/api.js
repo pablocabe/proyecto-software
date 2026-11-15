@@ -1,9 +1,10 @@
-// Cliente HTTP. La URL base sale de VITE_API_URL (origen de Flask).
-// El access token se guarda en este archivo, en sessionStorage, porque cada
-// llamada lo lee para mandar Authorization: Bearer. El store de sesión solo
-// dice cuándo guardarlo y cuándo borrarlo.
+// Cliente HTTP con fetch (reemplaza axios): baseURL = VITE_API_URL, Bearer desde
+// sessionStorage y ApiError + handlers de 401 y 503 en lugar de interceptors.
+// El store de sesión solo dice cuándo guardar/borrar el token.
 // Un 401 de una ruta ya autenticada cierra esa sesión. El login no: ahí el 401
 // es email o contraseña incorrectos.
+// Un 503 es el mantenimiento del resto de /api. No borra el token: la pantalla
+// lo muestra y, al salir, la sesión sigue si el token sigue vigente.
 
 export class ApiError extends Error {
   constructor(status, code, message, fields = null) {
@@ -18,6 +19,7 @@ export class ApiError extends Error {
 const TOKEN_KEY = 'portal_access_token';
 
 let onUnauthorized = null;
+let onMaintenance = null;
 
 export function readAccessToken() {
   try {
@@ -45,6 +47,10 @@ export function clearAccessToken() {
 
 export function setUnauthorizedHandler(handler) {
   onUnauthorized = typeof handler === 'function' ? handler : null;
+}
+
+export function setMaintenanceHandler(handler) {
+  onMaintenance = typeof handler === 'function' ? handler : null;
 }
 
 function authorizationHeaders() {
@@ -77,20 +83,34 @@ function errorFromPayload(status, payload) {
   return new ApiError(status, body.code || 'http_error', message, body.fields || null);
 }
 
-export async function apiRequest(path, { method = 'GET', body } = {}) {
-  const headers = { Accept: 'application/json', ...authorizationHeaders() };
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
+export function buildQueryString(params = {}) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== null && value !== undefined && value !== '') {
+      query.set(key, String(value));
+    }
   }
+  const serialized = query.toString();
+  return serialized ? `?${serialized}` : '';
+}
 
+async function parseJsonSafe(response) {
+  const text = await response.text();
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+async function executeFetch(path, options) {
   const url = `${baseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
   let response;
   try {
-    response = await fetch(url, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    response = await fetch(url, options);
   } catch {
     throw new ApiError(
       0,
@@ -99,20 +119,50 @@ export async function apiRequest(path, { method = 'GET', body } = {}) {
     );
   }
 
-  const text = await response.text();
-  let payload = null;
-  if (text) {
-    try {
-      payload = JSON.parse(text);
-    } catch {
-      payload = null;
-    }
-  }
   if (!response.ok) {
+    const payload = await parseJsonSafe(response);
     if (response.status === 401 && !isLoginRequest(path) && onUnauthorized) {
       onUnauthorized();
     }
+    if (response.status === 503 && onMaintenance) {
+      const body = payload && payload.error ? payload.error : {};
+      const text = typeof body.message === 'string' ? body.message : '';
+      onMaintenance(text);
+    }
     throw errorFromPayload(response.status, payload);
   }
-  return payload;
+
+  return response;
+}
+
+export async function apiRequest(path, { method = 'GET', body } = {}) {
+  const headers = { Accept: 'application/json', ...authorizationHeaders() };
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const response = await executeFetch(path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  return await parseJsonSafe(response);
+}
+
+export async function apiDownload(path, defaultFilename = 'descarga.csv') {
+  const response = await executeFetch(path, {
+    method: 'GET',
+    headers: authorizationHeaders(),
+  });
+
+  const blob = await response.blob();
+  const downloadUrl = window.URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = downloadUrl;
+  anchor.download = defaultFilename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  window.URL.revokeObjectURL(downloadUrl);
 }

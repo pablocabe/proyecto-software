@@ -2,23 +2,7 @@
 // Consume los endpoints expuestos en /api/authorizations, /api/authorization-dates,
 // /api/resident-lunches y /api/authorized-meals.
 
-import { apiRequest, readAccessToken } from './api.js';
-
-/**
- * Serializa de forma segura un objeto a query string descartando valores vacíos o nulos.
- * @param {Record<string, any>} params
- * @return {string}
- */
-function buildQueryString(params = {}) {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== null && value !== undefined && value !== '') {
-      query.set(key, String(value));
-    }
-  }
-  const serialized = query.toString();
-  return serialized ? `?${serialized}` : '';
-}
+import { apiDownload, apiRequest, buildQueryString } from './api.js';
 
 /**
  * Lista pedidos pendientes o autorizados con filtros multicriterio y paginación.
@@ -161,9 +145,33 @@ export async function generateResidentLunches({ startDate, endDate, excludedPers
   });
 }
 
+function buildCsvExportQuery({
+  startDate,
+  endDate,
+  sectorId,
+  mealTypeId,
+  menuTypeId,
+  condition,
+  status,
+} = {}) {
+  if (!startDate || !endDate) {
+    throw new Error('El rango de fechas es obligatorio para exportar.');
+  }
+
+  return buildQueryString({
+    formato: 'csv',
+    start_date: startDate,
+    end_date: endDate,
+    sector_id: sectorId,
+    meal_type_id: mealTypeId,
+    menu_type_id: menuTypeId,
+    condition,
+    status,
+  });
+}
+
 /**
  * Descarga el archivo CSV de comidas autorizadas para el rango seleccionado.
- * Realiza la petición autenticada vía fetch blob para forzar la descarga en el navegador.
  * @param {Object} filters
  * @param {string} filters.startDate - Requerido YYYY-MM-DD.
  * @param {string} filters.endDate - Requerido YYYY-MM-DD.
@@ -173,55 +181,10 @@ export async function generateResidentLunches({ startDate, endDate, excludedPers
  * @return {Promise<void>}
  */
 export async function downloadAuthorizedMealsCsv({
-  startDate,
-  endDate,
-  sectorId,
-  mealTypeId,
-  menuTypeId,
-  condition,
-  status,
   filename = 'comidas-autorizadas.csv',
+  ...filters
 } = {}) {
-  if (!startDate || !endDate) {
-    throw new Error('El rango de fechas es obligatorio para exportar.');
-  }
-
-  const params = {
-    formato: 'csv',
-    start_date: startDate,
-    end_date: endDate,
-    sector_id: sectorId,
-    meal_type_id: mealTypeId,
-    menu_type_id: menuTypeId,
-    condition,
-    status,
-  };
-
-  const token = readAccessToken();
-  const configuredUrl = import.meta.env.VITE_API_URL || '';
-  const baseUrl = configuredUrl.replace(/\/+$/, '');
-  const url = `${baseUrl}/api/authorized-meals${buildQueryString(params)}`;
-
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: {
-      Authorization: token ? `Bearer ${token}` : '',
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error('No se pudo descargar el archivo CSV.');
-  }
-
-  const blob = await response.blob();
-  const downloadUrl = window.URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = downloadUrl;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  window.URL.revokeObjectURL(downloadUrl);
+  await apiDownload(`/api/authorized-meals${buildCsvExportQuery(filters)}`, filename);
 }
 
 /**
@@ -235,53 +198,8 @@ export async function downloadAuthorizedMealsCsv({
  * @return {Promise<void>}
  */
 export async function downloadAuthorizationsSummaryCsv({
-  startDate,
-  endDate,
-  sectorId,
-  mealTypeId,
-  menuTypeId,
-  condition,
-  status,
   filename = 'resumen-totales-autorizaciones.csv',
+  ...filters
 } = {}) {
-  if (!startDate || !endDate) {
-    throw new Error('El rango de fechas es obligatorio para exportar.');
-  }
-
-  const params = {
-    formato: 'csv',
-    fecha_desde: startDate,
-    fecha_hasta: endDate,
-    sector_id: sectorId,
-    meal_type_id: mealTypeId,
-    menu_type_id: menuTypeId,
-    condicion: condition,
-    estado: status,
-  };
-
-  const token = readAccessToken();
-  const configuredUrl = import.meta.env.VITE_API_URL || '';
-  const baseUrl = configuredUrl.replace(/\/+$/, '');
-  const url = `${baseUrl}/api/summaries/authorizations${buildQueryString(params)}`;
-
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: {
-      Authorization: token ? `Bearer ${token}` : '',
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error('No se pudo descargar el resumen CSV.');
-  }
-
-  const blob = await response.blob();
-  const downloadUrl = window.URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = downloadUrl;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  window.URL.revokeObjectURL(downloadUrl);
+  await apiDownload(`/api/summaries/authorizations${buildCsvExportQuery(filters)}`, filename);
 }

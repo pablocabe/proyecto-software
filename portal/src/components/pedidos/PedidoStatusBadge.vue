@@ -1,4 +1,4 @@
-<!-- Badge visual para el estado de un pedido (Confirmado, Pendiente, Rechazado) -->
+<!-- Badge visual para el estado de un pedido (Confirmado, En Revisión, Autorizado, Rechazado) -->
 <script setup>
 import { computed } from 'vue';
 
@@ -11,8 +11,11 @@ const props = defineProps({
 
 const badgeClass = computed(() => {
   const s = (props.status || '').toLowerCase();
-  if (s.includes('confirm') || s.includes('autoriz')) {
+  if (s.includes('autoriz')) {
     return 'badge badge-status-authorized';
+  }
+  if (s.includes('confirm')) {
+    return 'badge badge-status-confirmed';
   }
   if (s.includes('pend') || s.includes('espera') || s.includes('revis')) {
     return 'badge badge-status-review';

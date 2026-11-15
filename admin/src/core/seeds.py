@@ -7,7 +7,6 @@ Credenciales del admin bootstrap (solo al crear, no al re-ejecutar):
   Si no están, se usan defaults locales de desarrollo.
 """
 
-from datetime import date
 import os
 
 from sqlalchemy import select
@@ -24,12 +23,10 @@ from core.constants.roles import (
 )
 from core.database import db
 from core.models.menu_type import MenuType
-from core.models.order import Order
 from core.models.permission import Permission
 from core.models.personnel import Personnel
 from core.models.personnel_type import PersonnelType
 from core.models.meal_type import MealType
-from core.models.request_detail import RequestDetail
 from core.models.role import Role
 from core.models.role_permission import RolePermission
 from core.models.sector import Sector
@@ -837,15 +834,13 @@ def seed_test_data(roles: dict[str, Role]) -> None:
     except Exception as e:
         _log(f"  ! aviso jefes de sector: {e}")
 
-    # 3. Sector base para personal / pedido de prueba
+    # 3. Sector base para el personal de prueba
     sector = db.session.scalar(select(Sector).filter_by(name="Medicos Internos"))
     if not sector:
         sector = db.session.scalar(select(Sector).where(Sector.name.ilike("Medicos Internos")))
     if not sector:
-        _log("  ! Sector Medicos Internos no encontrado para pedidos de prueba.")
+        _log("  ! Sector Medicos Internos no encontrado para el personal de prueba.")
         return
-
-    jefe_email = "jefe@hospital.local"
 
     # 4. Obtener tipos de menú y personal
     menu_type_gen = db.session.scalar(select(MenuType).filter_by(name="General"))
@@ -883,70 +878,6 @@ def seed_test_data(roles: dict[str, Role]) -> None:
                 _log(f"  + personal: {first_name} {last_name}")
         except Exception as e:
             _log(f"  ! aviso al sembrar personal {dni}: {e}")
-
-    # 6. Crear un pedido de prueba pendiente para que esté disponible para autorizar
-    try:
-        jefe_user = db.session.scalar(select(User).filter_by(email=jefe_email))
-        if jefe_user:
-            today = date.today()
-
-            existing_order = db.session.scalar(
-                select(Order).filter_by(sector_id=sector.id, load_date=today)
-            )
-            if existing_order is None:
-                sample_order = Order(
-                    load_date=today,
-                    service_chief_id=jefe_user.id,
-                    sector_id=sector.id,
-                )
-                db.session.add(sample_order)
-                db.session.flush()
-
-                # Viandas de prueba
-                personnel_list = list(
-                    db.session.scalars(
-                        select(Personnel).where(Personnel.sector_id == sector.id)
-                    ).all()
-                )
-                meal_des = db.session.scalar(
-                    select(MealType).where(MealType.type.ilike("Desayuno"))
-                ) or db.session.scalar(select(MealType).filter_by(id=1))
-                meal_alm = db.session.scalar(
-                    select(MealType).where(MealType.type.ilike("Almuerzo"))
-                ) or db.session.scalar(select(MealType).filter_by(id=2))
-                all_meals = list(db.session.scalars(select(MealType)).all())
-                if not meal_des and all_meals:
-                    meal_des = all_meals[0]
-                if not meal_alm and all_meals:
-                    meal_alm = all_meals[min(1, len(all_meals) - 1)]
-
-                for idx, p in enumerate(personnel_list[:4]):
-                    m_type = meal_des if idx % 2 == 0 else meal_alm
-                    if not m_type:
-                        continue
-                    existing_req = db.session.scalar(
-                        select(RequestDetail).filter_by(
-                            personnel_id=p.id,
-                            meal_date=today,
-                            meal_type_id=m_type.id,
-                        )
-                    )
-                    if existing_req:
-                        continue
-                    cond = "Regular" if idx < 2 else "Excepcion"
-                    sample_req = RequestDetail(
-                        order_id=sample_order.id,
-                        personnel_id=p.id,
-                        meal_date=today,
-                        condition=cond,
-                        meal_type_id=m_type.id,
-                        menu_type_id=p.menu_type_id or (menu_type_gen.id if menu_type_gen else 1),
-                    )
-                    db.session.add(sample_req)
-                db.session.flush()
-                _log(f"  + pedido de prueba creado: ID #{sample_order.id} con viandas pendientes")
-    except Exception as e:
-        _log(f"  ! aviso al sembrar pedido de prueba: {e}")
 
 
 def run(

@@ -27,11 +27,11 @@ const googleBtnRef = ref(null);
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 const { isDarkMode, toggleTheme } = useTheme();
-let isGoogleInitialized = false; 
+let isGoogleInitialized = false;
 
 function toggleDarkMode() {
   toggleTheme();
-  initGoogleSignIn(); 
+  initGoogleSignIn();
 }
 
 function redirectByRole() {
@@ -134,15 +134,6 @@ function initGoogleSignIn() {
       }
     }, 250);
   }
-}
-
-function handleCustomGoogleClick() {
-  if (googleClientId && window.google?.accounts?.id) {
-    window.google.accounts.id.prompt();
-    return;
-  }
-  notice.value =
-    'El inicio de sesión con Google requiere configurar VITE_GOOGLE_CLIENT_ID con el Client ID de Google Cloud Console.';
 }
 
 async function handleGoogleCallback(response) {
@@ -260,9 +251,9 @@ onMounted(() => {
           <button
             v-else
             type="button"
-            class="btn btn-outline-secondary w-100 d-flex align-items-center justify-content-center gap-2 py-2"
-            :disabled="pending"
-            @click="handleCustomGoogleClick"
+            class="btn btn-outline-secondary w-100 d-flex align-items-center justify-content-center gap-2 py-2 opacity-50"
+            disabled
+            title="Inicio de sesión con Google no configurado"
           >
             <svg
               class="flex-shrink-0"

@@ -66,12 +66,15 @@ def index():
     """Listado paginado con filtros combinables y ordenamiento."""
     dni = optional_str("dni")
     name = optional_str("name")
-    sector_id = optional_int("sector_id")
-    personnel_type_id = optional_int("personnel_type_id")
     is_active = optional_bool("is_active")
     sort_by = request.args.get("sort_by", "created_at").strip() or "created_at"
     sort_dir = request.args.get("sort_dir", "desc").strip() or "desc"
-    page = optional_int("page") or 1
+    try:
+        sector_id = optional_int("sector_id")
+        personnel_type_id = optional_int("personnel_type_id")
+        page = optional_int("page") or 1
+    except ValueError:
+        abort(400, description="Parámetros de filtro o paginación inválidos.")
 
     per_page = SystemSettingService.get_items_per_page()
 

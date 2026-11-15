@@ -70,12 +70,28 @@ class ProductionConfig(Config):
     """Configuración del entorno de producción."""
 
     SESSION_COOKIE_SECURE = True
+    # En producción SECRET_KEY no debe heredar el default de desarrollo
+    SECRET_KEY = os.environ.get("SECRET_KEY")
     SQLALCHEMY_ENGINES = {"default": os.environ.get("DATABASE_URL")}
     # Origen del portal Vue (browser), no el de admin/API.
     # API:  https://admin-grupo11.proyecto2026.linti.unlp.edu.ar
     # Front: https://grupo11.proyecto2026.linti.unlp.edu.ar
     # Sin barra final. Con "*" cualquier sitio podría usar la API.
     CORS_ORIGINS = ["https://grupo11.proyecto2026.linti.unlp.edu.ar"]
+
+    @classmethod
+    def validate(cls):
+        """Valida que las variables críticas de producción existan y sean seguras (Fail-Fast al boot)."""
+        if not cls.SECRET_KEY or cls.SECRET_KEY == "dev-only-change-me-hospital-ludovica-32b":
+            raise RuntimeError(
+                "En producción es obligatorio definir la variable de entorno SECRET_KEY "
+                "con una clave segura y distinta al valor por defecto de desarrollo."
+            )
+        db_url = (cls.SQLALCHEMY_ENGINES or {}).get("default")
+        if not db_url:
+            raise RuntimeError(
+                "En producción es obligatoria la variable de entorno DATABASE_URL."
+            )
 
 
 class TestingConfig(Config):

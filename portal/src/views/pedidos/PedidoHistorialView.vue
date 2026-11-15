@@ -6,6 +6,7 @@ import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { listOrders, deleteOrder } from '../../services/requests.js';
+import { readPaginated } from '../../services/pagination.js';
 import { toDisplayDate, toDisplayDateTime, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen } from '../../utils/cutoff.js';
 
@@ -25,9 +26,9 @@ const loading = ref(true);
 const orders = ref([]);
 const pagination = ref({
   page: 1,
-  per_page: 10,
+  perPage: 10,
   total: 0,
-  total_pages: 1,
+  totalPages: 1,
 });
 
 // Filtros
@@ -52,22 +53,20 @@ async function fetchOrders(page = 1) {
   try {
     const params = {
       page,
-      per_page: pagination.value.per_page,
+      per_page: pagination.value.perPage,
     };
     if (filterStatus.value) params.status = filterStatus.value;
     if (filterStartDate.value) params.start_date = filterStartDate.value;
     if (filterEndDate.value) params.end_date = filterEndDate.value;
 
-    const res = await listOrders(params);
-    orders.value = Array.isArray(res?.data) ? res.data : [];
-    if (res?.pagination) {
-      pagination.value = {
-        page: res.pagination.page,
-        per_page: res.pagination.per_page,
-        total: res.pagination.total,
-        total_pages: res.pagination.total_pages,
-      };
-    }
+    const parsed = readPaginated(await listOrders(params));
+    orders.value = parsed.items;
+    pagination.value = {
+      page: parsed.page || page,
+      perPage: parsed.perPage || pagination.value.perPage,
+      total: parsed.total || 0,
+      totalPages: parsed.totalPages || 1,
+    };
   } catch (err) {
     feedback.error(err.message || 'No se pudieron cargar los pedidos.');
   } finally {
@@ -302,11 +301,11 @@ onMounted(() => {
 
         <!-- Paginador -->
         <div
-          v-if="pagination.total_pages > 1"
+          v-if="pagination.totalPages > 1"
           class="card-footer d-flex justify-content-between align-items-center py-2"
         >
           <span class="small text-muted">
-            Mostrando página {{ pagination.page }} de {{ pagination.total_pages }} ({{
+            Mostrando página {{ pagination.page }} de {{ pagination.totalPages }} ({{
               pagination.total
             }}
             pedidos en total)
@@ -323,7 +322,7 @@ onMounted(() => {
             <button
               type="button"
               class="btn btn-outline-secondary"
-              :disabled="pagination.page >= pagination.total_pages"
+              :disabled="pagination.page >= pagination.totalPages"
               @click="fetchOrders(pagination.page + 1)"
             >
               Siguiente &raquo;

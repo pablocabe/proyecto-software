@@ -1,5 +1,5 @@
 <script setup>
-import { formatDMY } from '../../composables/useDatePeriod.js';
+import { toDisplayDate } from '../../utils/dates.js';
 
 defineProps({
   startDate: {
@@ -271,7 +271,7 @@ const emit = defineEmits([
             style="font-size: 0.75rem; padding: 2px 8px"
             @click="emit('quick-date', d.date)"
           >
-            {{ formatDMY(d.date) }}
+            {{ toDisplayDate(d.date) }}
             <span
               v-if="(d.pending_count ?? d.pending) > 0"
               class="badge badge-status-review rounded-circle ms-1"
