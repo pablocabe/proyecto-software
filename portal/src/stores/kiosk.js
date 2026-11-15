@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { searchAuthorizedMeals } from '../services/authorizedMeals';
 import { createDelivery } from '../services/deliveries';
 import { checkHealth } from '../services/health.js';
@@ -9,14 +9,23 @@ export const useKioskStore = defineStore('kiosk', () => {
   const step = ref('search');
   const mealInProgressId = ref(null);
   const manualMealOverride = ref(false);
+  // Ítems: { request_detail_id, mealName, menuType, personName, personnelId }
   const cart = ref([]);
   const pickup = ref({ mode: 'included', personId: null, dni: '', name: '' });
   const apiOnline = ref(true);
 
   const currentPerson = ref(null);
-  const currentPersonMeals = ref([]);
   const isSubmitting = ref(false);
   const searchResults = ref([]);
+
+  const cartPeople = computed(() => {
+    const map = new Map();
+    for (const item of cart.value) {
+      if (item.personnelId == null || map.has(item.personnelId)) continue;
+      map.set(item.personnelId, { id: item.personnelId, name: item.personName });
+    }
+    return [...map.values()];
+  });
 
   function setStep(newStep) {
     step.value = newStep;
@@ -32,7 +41,6 @@ export const useKioskStore = defineStore('kiosk', () => {
     cart.value = [];
     pickup.value = { mode: 'included', personId: null, dni: '', name: '' };
     currentPerson.value = null;
-    currentPersonMeals.value = [];
     searchResults.value = [];
     isSubmitting.value = false;
   }
@@ -62,16 +70,21 @@ export const useKioskStore = defineStore('kiosk', () => {
     return [...map.values()];
   }
 
+  // Trae el día completo (pendientes + entregadas). Filtramos en cliente
+  // quién aún tiene algo pendiente; lista_viandas queda completa para el review.
+  function peopleWithPending(viandas) {
+    return groupByPerson(viandas || []).filter((p) =>
+      (p.lista_viandas || []).some((v) => v.is_delivered === false),
+    );
+  }
+
   async function searchByDni(dni) {
     try {
       const response = await searchAuthorizedMeals({
         dni,
         date: getTodayApiDate(),
-        pending_only: true,
       });
-      const viandas = response.data || [];
-      const viandasPendientes = viandas.filter((v) => v.is_delivered === false);
-      const people = groupByPerson(viandasPendientes);
+      const people = peopleWithPending(response.data);
 
       if (people.length === 0) {
         setErrorMessage('El DNI no tiene viandas pendientes para hoy (o ya retiró todo).');
@@ -98,10 +111,7 @@ export const useKioskStore = defineStore('kiosk', () => {
 
   async function searchByQuery(queryType, queryValue) {
     try {
-      const params = {
-        date: getTodayApiDate(),
-        pending_only: true,
-      };
+      const params = { date: getTodayApiDate() };
       if (queryType === 'nombre' || queryType === 'name') {
         params.nombre = queryValue;
       } else if (queryType === 'sector') {
@@ -109,11 +119,7 @@ export const useKioskStore = defineStore('kiosk', () => {
       }
 
       const response = await searchAuthorizedMeals(params);
-      const viandas = response.data || [];
-
-      // Red de seguridad: la API ya filtra con pending_only=1
-      const viandasPendientes = viandas.filter((v) => v.is_delivered === false);
-      const people = groupByPerson(viandasPendientes);
+      const people = peopleWithPending(response.data);
 
       if (people.length === 0) {
         setErrorMessage(`No se encontraron viandas pendientes para este ${queryType}.`);
@@ -129,16 +135,11 @@ export const useKioskStore = defineStore('kiosk', () => {
   }
 
   function selectPersonFromResult(person) {
-    const lista = Array.isArray(person?.lista_viandas)
-      ? person.lista_viandas
-      : person
-        ? [person]
-        : [];
-    if (lista.length === 0) {
+    if (!(person?.lista_viandas || []).some((v) => v.is_delivered === false)) {
       setErrorMessage('No hay viandas pendientes para esa persona.');
       return;
     }
-    currentPerson.value = { ...person, lista_viandas: lista };
+    currentPerson.value = person;
     step.value = 'review';
   }
 
@@ -146,28 +147,10 @@ export const useKioskStore = defineStore('kiosk', () => {
     isSubmitting.value = true;
 
     try {
-      let ids = [];
-      if (cart.value && cart.value.length > 0) {
-        cart.value.forEach((item) => {
-          const id =
-            item.request_detail_id ||
-            item.authorization_id ||
-            item.id ||
-            item.meal?.request_detail_id ||
-            item.meal?.authorization_id;
-          if (id) ids.push(id);
-        });
-      }
-      if (ids.length === 0 && currentPerson.value) {
-        const id =
-          currentPerson.value.request_detail_id ||
-          currentPerson.value.authorization_id ||
-          currentPerson.value.id;
-        if (id) ids.push(id);
-      }
+      const ids = cart.value.map((item) => item.request_detail_id).filter(Boolean);
 
       if (ids.length === 0) {
-        console.error('⛔ Sigue sin encontrar el ID.');
+        setErrorMessage('Seleccioná al menos una vianda para entregar.');
         isSubmitting.value = false;
         return;
       }
@@ -183,8 +166,17 @@ export const useKioskStore = defineStore('kiosk', () => {
         }
         payload.pickup_dni = thirdPartyDni;
         payload.pickup_person = thirdPartyName;
-      } else if (currentPerson.value?.personnel?.id) {
-        payload.pickup_person_id = currentPerson.value.personnel.id;
+      } else {
+        // Una sola persona en el carrito → titular implícito si no eligieron otra.
+        const personId =
+          pickup.value.personId ||
+          (cartPeople.value.length === 1 ? cartPeople.value[0].id : null);
+        if (!personId) {
+          setErrorMessage('Elegí quién retira las viandas.');
+          isSubmitting.value = false;
+          return;
+        }
+        payload.pickup_person_id = personId;
       }
 
       const dataFlask = await createDelivery(payload);
@@ -232,10 +224,10 @@ export const useKioskStore = defineStore('kiosk', () => {
     mealInProgressId,
     manualMealOverride,
     cart,
+    cartPeople,
     pickup,
     apiOnline,
     currentPerson,
-    currentPersonMeals,
     isSubmitting,
     searchResults,
     errorMessage,

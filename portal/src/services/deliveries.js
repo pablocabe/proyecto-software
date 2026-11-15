@@ -19,3 +19,4 @@ export async function getTurnDeliveries(date, mealTypeId, page = 1) {
 
 export async function getDeliveriesSummary(date) {
   return apiRequest(`/api/deliveries/summary${buildQueryString({ date })}`);
+}
