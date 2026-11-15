@@ -14,7 +14,7 @@ import {
 import { getSectorQuotas, getMenuTypes } from '../../services/quotas.js';
 import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
-import { estimateQuotaConditions } from '../../utils/quotaEstimate.js';
+import { estimateQuotaConditions, estimateMenuCounts } from '../../utils/quotaEstimate.js';
 import { messageForApiError } from '../../utils/httpErrors.js';
 
 import CutoffBanner from '../../components/pedidos/CutoffBanner.vue';
@@ -111,6 +111,11 @@ const targetDays = computed(() => {
 // Estimación en vivo de cupos regulares vs excepciones
 const estimates = computed(() => {
   return estimateQuotaConditions(selectedMeals.value, quotas.value);
+});
+
+// Desglose en vivo de viandas seleccionadas por tipo de menú (General, Vegetariano, etc.)
+const menuCounts = computed(() => {
+  return estimateMenuCounts(selectedMeals.value, personnelList.value);
 });
 
 // Carga todo el personal del sector paginando según itemsPerPage de configuración
@@ -620,7 +625,11 @@ async function handleSubmit() {
       </div>
 
       <!-- Resumen de Cupos y Estimaciones en vivo -->
-      <QuotaSummary :meal-hours="mealHours" :estimates="estimates" />
+      <QuotaSummary
+        :meal-hours="mealHours"
+        :estimates="estimates"
+        :menu-counts="menuCounts"
+      />
 
       <!-- Grilla interactiva de comidas -->
       <PersonMealGrid
