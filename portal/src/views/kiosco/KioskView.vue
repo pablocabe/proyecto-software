@@ -29,11 +29,19 @@ const {
 } = storeToRefs(kioskStore);
 
 const searchMode = ref('dni');
+// Remonta los paneles de búsqueda para limpiar DNI/nombre al hacer reset/idle.
+const searchEpoch = ref(0);
 let idleTimer;
 
 const nextStep = (newStep) => {
   kioskStore.setStep(newStep);
 };
+
+function hardReset() {
+  kioskStore.reset();
+  searchMode.value = 'dni';
+  searchEpoch.value += 1;
+}
 
 function mealStatus(vianda) {
   if (!vianda) return 'unauthorized';
@@ -105,20 +113,20 @@ const canConfirm = computed(() => {
 const resetIdleTimer = () => {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-    if (step.value !== 'search') kioskStore.reset();
-  }, 30000);
+    hardReset();
+  }, 60000);
 };
 
 onMounted(() => {
   kioskStore.startHealthPolling();
-  window.addEventListener('click', resetIdleTimer);
-  window.addEventListener('touchstart', resetIdleTimer);
+  window.addEventListener('pointerdown', resetIdleTimer);
+  window.addEventListener('keydown', resetIdleTimer);
   resetIdleTimer();
 });
 
 onUnmounted(() => {
-  window.removeEventListener('click', resetIdleTimer);
-  window.removeEventListener('touchstart', resetIdleTimer);
+  window.removeEventListener('pointerdown', resetIdleTimer);
+  window.removeEventListener('keydown', resetIdleTimer);
   clearTimeout(idleTimer);
   kioskStore.stopHealthPolling();
 });
@@ -202,9 +210,9 @@ onUnmounted(() => {
             >
           </div>
         </div>
-        <SearchDniPanel v-if="searchMode === 'dni'" />
-        <SearchNamePanel v-else-if="searchMode === 'name'" />
-        <SearchSectorPanel v-else-if="searchMode === 'sector'" />
+        <SearchDniPanel v-if="searchMode === 'dni'" :key="'dni-' + searchEpoch" />
+        <SearchNamePanel v-else-if="searchMode === 'name'" :key="'name-' + searchEpoch" />
+        <SearchSectorPanel v-else-if="searchMode === 'sector'" :key="'sector-' + searchEpoch" />
       </div>
 
       <!-- PASO 1.5: RESULTADOS -->
@@ -318,7 +326,7 @@ onUnmounted(() => {
       </div>
 
       <!-- PASO 4: ÉXITO -->
-      <SuccessSplash v-else-if="step === 'success'" @newSearch="kioskStore.reset()" />
+      <SuccessSplash v-else-if="step === 'success'" @newSearch="hardReset" />
     </div>
   </div>
 </template>

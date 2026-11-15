@@ -4,6 +4,7 @@ import { searchAuthorizedMeals } from '../services/authorizedMeals';
 import { createDelivery } from '../services/deliveries';
 import { checkHealth } from '../services/health.js';
 import { getTodayApiDate } from '../utils/dates.js';
+import { messageForApiError } from '../utils/httpErrors.js';
 
 export const useKioskStore = defineStore('kiosk', () => {
   const step = ref('search');
@@ -17,6 +18,8 @@ export const useKioskStore = defineStore('kiosk', () => {
   const currentPerson = ref(null);
   const isSubmitting = ref(false);
   const searchResults = ref([]);
+  const errorMessage = ref(null);
+  let errorTimer = null;
 
   const cartPeople = computed(() => {
     const map = new Map();
@@ -26,6 +29,30 @@ export const useKioskStore = defineStore('kiosk', () => {
     }
     return [...map.values()];
   });
+
+  function setErrorMessage(msg, durationMs = 3500) {
+    errorMessage.value = msg;
+    if (errorTimer) clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => {
+      errorMessage.value = null;
+      errorTimer = null;
+    }, durationMs);
+  }
+
+  // 409: "... (solicitud #123) ...". Saca ese ítem y agrega el nombre de comida si falta.
+  function handleDeliveryConflict(error) {
+    let msg = messageForApiError(error, 'Esa vianda ya fue entregada.');
+    const match = msg.match(/solicitud\s*#(\d+)/i);
+    if (match) {
+      const rid = Number(match[1]);
+      const item = cart.value.find((entry) => entry.request_detail_id === rid);
+      if (item) {
+        cart.value = cart.value.filter((entry) => entry.request_detail_id !== rid);
+        if (!msg.includes(item.mealName)) msg = `${msg} (${item.mealName})`;
+      }
+    }
+    setErrorMessage(msg, 8000);
+  }
 
   function setStep(newStep) {
     step.value = newStep;
@@ -43,17 +70,11 @@ export const useKioskStore = defineStore('kiosk', () => {
     currentPerson.value = null;
     searchResults.value = [];
     isSubmitting.value = false;
-  }
-
-  // --- MANEJO DE ERRORES ---
-  const errorMessage = ref(null);
-
-  function setErrorMessage(msg) {
-    errorMessage.value = msg;
-    // Se borra solo a los 3.5 segundos
-    setTimeout(() => {
-      errorMessage.value = null;
-    }, 3500);
+    errorMessage.value = null;
+    if (errorTimer) {
+      clearTimeout(errorTimer);
+      errorTimer = null;
+    }
   }
 
   // La API devuelve una fila por vianda; la UI necesita una fila por persona.
@@ -101,11 +122,7 @@ export const useKioskStore = defineStore('kiosk', () => {
       step.value = 'results';
     } catch (error) {
       console.error('Error al conectar con Flask:', error);
-      if (error.response && error.response.status === 403) {
-        setErrorMessage('Error 403: No tenés permisos para esta acción.');
-      } else {
-        setErrorMessage('Error de servidor al buscar el DNI.');
-      }
+      setErrorMessage(messageForApiError(error, 'Error de servidor al buscar el DNI.'));
     }
   }
 
@@ -130,7 +147,7 @@ export const useKioskStore = defineStore('kiosk', () => {
       step.value = 'results';
     } catch (error) {
       console.error(`Error al buscar por ${queryType}:`, error);
-      setErrorMessage('Error al buscar en el servidor.');
+      setErrorMessage(messageForApiError(error, 'Error al buscar en el servidor.'));
     }
   }
 
@@ -179,13 +196,11 @@ export const useKioskStore = defineStore('kiosk', () => {
         payload.pickup_person_id = personId;
       }
 
-      const dataFlask = await createDelivery(payload);
-
-      console.log('📥 ¡Éxito real! Respuesta de Flask:', dataFlask);
-      window.dispatchEvent(new CustomEvent('kiosk-delivery-created'));
+      await createDelivery(payload);
     } catch (e) {
-      console.error('❌ Falló la conexión con Flask:', e);
-      setErrorMessage(e?.message || 'No se pudo registrar la entrega.');
+      console.error('Falló el registro de entrega:', e);
+      if (e?.status === 409) handleDeliveryConflict(e);
+      else setErrorMessage(messageForApiError(e, 'No se pudo registrar la entrega.'));
       isSubmitting.value = false;
       return;
     }
