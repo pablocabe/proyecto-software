@@ -33,6 +33,8 @@ const emit = defineEmits([
   'select-all-meal',
   'select-all-person',
   'remove-resident',
+  'edit-personnel',
+  'delete-personnel',
 ]);
 
 function isChecked(mealId, personId) {
@@ -155,6 +157,26 @@ function toggleAllForPerson(personId) {
             >
               &times;
             </button>
+            <template v-else>
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm me-1"
+                title="Editar ficha de personal fijo"
+                :disabled="disabled"
+                @click="$emit('edit-personnel', p)"
+              >
+                Editar
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline-danger btn-sm"
+                title="Dar de baja o desactivar personal"
+                :disabled="disabled"
+                @click="$emit('delete-personnel', p)"
+              >
+                Eliminar
+              </button>
+            </template>
           </td>
         </tr>
       </tbody>

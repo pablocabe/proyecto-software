@@ -6,8 +6,12 @@ import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { createOrders, updateOrder, getOrder } from '../../services/requests.js';
-import { getSectorPersonnel, getPersonnelTypes } from '../../services/personnel.js';
-import { getSectorQuotas } from '../../services/quotas.js';
+import {
+  getSectorPersonnel,
+  getPersonnelTypes,
+  deletePersonnel,
+} from '../../services/personnel.js';
+import { getSectorQuotas, getMenuTypes } from '../../services/quotas.js';
 import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
 import { estimateQuotaConditions } from '../../utils/quotaEstimate.js';
@@ -17,6 +21,8 @@ import CutoffBanner from '../../components/pedidos/CutoffBanner.vue';
 import QuotaSummary from '../../components/pedidos/QuotaSummary.vue';
 import ResidentSearch from '../../components/pedidos/ResidentSearch.vue';
 import PersonMealGrid from '../../components/pedidos/PersonMealGrid.vue';
+import PersonnelFixedForm from '../../components/pedidos/PersonnelFixedForm.vue';
+import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 
 const router = useRouter();
@@ -37,6 +43,15 @@ const showResidentModal = ref(false);
 const personnelList = ref([]);
 const quotas = ref([]);
 const residenteTypeId = ref(null);
+const fijoTypeId = ref(null);
+const menuTypes = ref([]);
+
+// Modales de Personal Fijo
+const showPersonnelModal = ref(false);
+const personnelToEdit = ref(null);
+const showDeleteConfirm = ref(false);
+const personToDelete = ref(null);
+const deletingPersonnel = ref(false);
 
 // Formulario de fechas y periodicidad
 const periodicity = ref('diaria'); // 'diaria' | 'semanal' | 'mensual'
@@ -126,10 +141,11 @@ onMounted(async () => {
   endDate.value = addDays(firstOpen, 6);
 
   try {
-    const [personnelRes, quotasRes, typesRes] = await Promise.allSettled([
+    const [personnelRes, quotasRes, typesRes, menusRes] = await Promise.allSettled([
       loadAllSectorPersonnel(sectorId),
       getSectorQuotas(),
       getPersonnelTypes(),
+      getMenuTypes(),
     ]);
 
     if (personnelRes.status === 'fulfilled') {
@@ -150,10 +166,16 @@ onMounted(async () => {
 
     if (typesRes.status === 'fulfilled') {
       const tVal = typesRes.value?.data || typesRes.value || [];
-      const resType = (Array.isArray(tVal) ? tVal : []).find(
-        (t) => t.name?.toLowerCase() === 'residente',
-      );
+      const typesList = Array.isArray(tVal) ? tVal : [];
+      const resType = typesList.find((t) => t.name?.toLowerCase() === 'residente');
       if (resType) residenteTypeId.value = resType.id;
+      const fType = typesList.find((t) => t.name?.toLowerCase() === 'personal fijo');
+      if (fType) fijoTypeId.value = fType.id;
+    }
+
+    if (menusRes.status === 'fulfilled') {
+      const mVal = menusRes.value?.data || menusRes.value || [];
+      menuTypes.value = Array.isArray(mVal) ? mVal : [];
     }
 
     // Si viene en modo edición (?edit=ID), precargar los datos del pedido
@@ -286,6 +308,67 @@ function handleRemoveResident(personId) {
   });
 }
 
+// Abrir modal para crear personal fijo
+function openCreatePersonnelModal() {
+  personnelToEdit.value = null;
+  showPersonnelModal.value = true;
+}
+
+// Abrir modal para editar personal fijo
+function handleEditPersonnel(person) {
+  personnelToEdit.value = person;
+  showPersonnelModal.value = true;
+}
+
+// Al guardar personal fijo (alta o edición)
+async function handlePersonnelSaved({ isEditing }) {
+  const sectorId = sessionStore.user?.sector?.id;
+  if (sectorId) {
+    try {
+      personnelList.value = await loadAllSectorPersonnel(sectorId);
+    } catch (e) {
+      console.error('Error al recargar personal:', e);
+    }
+  }
+  feedback.success(
+    isEditing
+      ? 'Ficha de personal actualizada correctamente.'
+      : 'Personal fijo registrado exitosamente en tu sector.',
+  );
+}
+
+// Solicitar confirmación para dar de baja personal fijo
+function handleDeletePersonnel(person) {
+  personToDelete.value = person;
+  showDeleteConfirm.value = true;
+}
+
+// Confirmar baja/eliminación
+async function confirmDeletePersonnel() {
+  if (!personToDelete.value) return;
+  deletingPersonnel.value = true;
+  try {
+    await deletePersonnel(personToDelete.value.id);
+    const pId = personToDelete.value.id;
+    // Quitar de las comidas seleccionadas si estaba tildado
+    mealHours.value.forEach((m) => {
+      selectedMeals.value[m.id] = (selectedMeals.value[m.id] || []).filter((id) => id !== pId);
+    });
+    // Recargar la lista de personal
+    const sectorId = sessionStore.user?.sector?.id;
+    if (sectorId) {
+      personnelList.value = await loadAllSectorPersonnel(sectorId);
+    }
+    feedback.success('Ficha de personal dada de baja exitosamente.');
+    showDeleteConfirm.value = false;
+    personToDelete.value = null;
+  } catch (err) {
+    feedback.error(messageForApiError(err, 'No se pudo dar de baja la ficha de personal.'));
+  } finally {
+    deletingPersonnel.value = false;
+  }
+}
+
 // Toggle de exclusión de día puntual en semanal/mensual
 function toggleExcludeDay(dateStr) {
   const idx = excludedDates.value.indexOf(dateStr);
@@ -383,7 +466,10 @@ async function handleSubmit() {
           </span>
         </div>
       </div>
-      <div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-primary" @click="openCreatePersonnelModal">
+          + Nuevo personal fijo
+        </button>
         <button type="button" class="btn btn-outline-primary" @click="showResidentModal = true">
           + Buscar y sumar residente
         </button>
@@ -547,6 +633,8 @@ async function handleSubmit() {
         @select-all-meal="handleSelectAllMeal"
         @select-all-person="handleSelectAllPerson"
         @remove-resident="handleRemoveResident"
+        @edit-personnel="handleEditPersonnel"
+        @delete-personnel="handleDeletePersonnel"
       />
 
       <!-- Botón de Confirmación -->
@@ -579,6 +667,28 @@ async function handleSubmit() {
       :existing-person-ids="personnelList.map((p) => p.id)"
       @close="showResidentModal = false"
       @add-resident="handleAddResident"
+    />
+
+    <!-- Modal para crear o editar Personal Fijo -->
+    <PersonnelFixedForm
+      :show="showPersonnelModal"
+      :person="personnelToEdit"
+      :sector="sessionStore.user?.sector || { id: 0, name: '' }"
+      :personnel-type-id="fijoTypeId || 1"
+      :menu-types="menuTypes"
+      @close="showPersonnelModal = false"
+      @saved="handlePersonnelSaved"
+    />
+
+    <!-- Diálogo de confirmación para eliminar o dar de baja Personal Fijo -->
+    <ConfirmDialog
+      v-if="showDeleteConfirm"
+      title="Dar de baja Personal Fijo"
+      :message="`¿Estás seguro de que deseás eliminar o dar de baja a ${personToDelete?.last_name}, ${personToDelete?.first_name} (DNI ${personToDelete?.dni}) de tu sector?`"
+      confirm-text="Dar de baja"
+      :pending="deletingPersonnel"
+      @confirm="confirmDeletePersonnel"
+      @cancel="showDeleteConfirm = false"
     />
   </div>
 </template>
