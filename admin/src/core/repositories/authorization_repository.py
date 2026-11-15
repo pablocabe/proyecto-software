@@ -100,7 +100,9 @@ class AuthorizationRepository:
             stmt = stmt.where(RequestDetail.personnel_id == person_id)
 
         if dni:
-            stmt = stmt.where(Personnel.dni.ilike(f"%{dni.strip()}%"))
+            # Match exacto: el kiosco busca un DNI completo (7 u 8 dígitos).
+            # ILIKE %dni% mezclaba personas (p. ej. 1234567 ⊆ 12345678).
+            stmt = stmt.where(Personnel.dni == dni.strip())
 
         if name:
             clean_name = name.strip()

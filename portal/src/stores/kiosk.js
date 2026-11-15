@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { searchAuthorizedMeals } from '../services/authorizedMeals';
 import { createDelivery } from '../services/deliveries';
 import { checkHealth } from '../services/health.js';
+import { getTodayApiDate } from '../utils/dates.js';
 
 export const useKioskStore = defineStore('kiosk', () => {
   const step = ref('search');
@@ -47,34 +48,6 @@ export const useKioskStore = defineStore('kiosk', () => {
     }, 3500);
   }
 
-  async function searchByDni(dni) {
-    try {
-      const response = await searchAuthorizedMeals({ dni: dni, pending_only: true });
-      const viandas = response.data || [];
-
-      const viandasPendientes = viandas.filter((v) => v.is_delivered === false);
-
-      if (!viandasPendientes || viandasPendientes.length === 0) {
-        setErrorMessage('El DNI no tiene viandas pendientes para hoy (o ya retiró todo).');
-        return;
-      }
-
-      currentPerson.value = {
-        ...viandasPendientes[0],
-        lista_viandas: viandasPendientes,
-      };
-
-      step.value = 'review';
-    } catch (error) {
-      console.error('Error al conectar con Flask:', error);
-      if (error.response && error.response.status === 403) {
-        setErrorMessage('Error 403: No tenés permisos para esta acción.');
-      } else {
-        setErrorMessage('Error de servidor al buscar el DNI.');
-      }
-    }
-  }
-
   // La API devuelve una fila por vianda; la UI necesita una fila por persona.
   function groupByPerson(viandas) {
     const map = new Map();
@@ -89,16 +62,52 @@ export const useKioskStore = defineStore('kiosk', () => {
     return [...map.values()];
   }
 
+  async function searchByDni(dni) {
+    try {
+      const response = await searchAuthorizedMeals({
+        dni,
+        date: getTodayApiDate(),
+        pending_only: true,
+      });
+      const viandas = response.data || [];
+      const viandasPendientes = viandas.filter((v) => v.is_delivered === false);
+      const people = groupByPerson(viandasPendientes);
+
+      if (people.length === 0) {
+        setErrorMessage('El DNI no tiene viandas pendientes para hoy (o ya retiró todo).');
+        return;
+      }
+
+      if (people.length === 1) {
+        currentPerson.value = people[0];
+        step.value = 'review';
+        return;
+      }
+
+      searchResults.value = people;
+      step.value = 'results';
+    } catch (error) {
+      console.error('Error al conectar con Flask:', error);
+      if (error.response && error.response.status === 403) {
+        setErrorMessage('Error 403: No tenés permisos para esta acción.');
+      } else {
+        setErrorMessage('Error de servidor al buscar el DNI.');
+      }
+    }
+  }
+
   async function searchByQuery(queryType, queryValue) {
     try {
-      const params = {};
+      const params = {
+        date: getTodayApiDate(),
+        pending_only: true,
+      };
       if (queryType === 'nombre' || queryType === 'name') {
         params.nombre = queryValue;
       } else if (queryType === 'sector') {
         params.sector_id = queryValue;
       }
 
-      params.pending_only = true;
       const response = await searchAuthorizedMeals(params);
       const viandas = response.data || [];
 
