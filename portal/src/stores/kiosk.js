@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { searchAuthorizedMeals } from '../services/authorizedMeals';
 import { createDelivery } from '../services/deliveries';
 import { checkHealth } from '../services/health.js';
@@ -9,14 +9,23 @@ export const useKioskStore = defineStore('kiosk', () => {
   const step = ref('search');
   const mealInProgressId = ref(null);
   const manualMealOverride = ref(false);
+  // Ítems: { request_detail_id, mealName, menuType, personName, personnelId }
   const cart = ref([]);
   const pickup = ref({ mode: 'included', personId: null, dni: '', name: '' });
   const apiOnline = ref(true);
 
   const currentPerson = ref(null);
-  const currentPersonMeals = ref([]);
   const isSubmitting = ref(false);
   const searchResults = ref([]);
+
+  const cartPeople = computed(() => {
+    const map = new Map();
+    for (const item of cart.value) {
+      if (item.personnelId == null || map.has(item.personnelId)) continue;
+      map.set(item.personnelId, { id: item.personnelId, name: item.personName });
+    }
+    return [...map.values()];
+  });
 
   function setStep(newStep) {
     step.value = newStep;
@@ -32,7 +41,6 @@ export const useKioskStore = defineStore('kiosk', () => {
     cart.value = [];
     pickup.value = { mode: 'included', personId: null, dni: '', name: '' };
     currentPerson.value = null;
-    currentPersonMeals.value = [];
     searchResults.value = [];
     isSubmitting.value = false;
   }
@@ -139,28 +147,10 @@ export const useKioskStore = defineStore('kiosk', () => {
     isSubmitting.value = true;
 
     try {
-      let ids = [];
-      if (cart.value && cart.value.length > 0) {
-        cart.value.forEach((item) => {
-          const id =
-            item.request_detail_id ||
-            item.authorization_id ||
-            item.id ||
-            item.meal?.request_detail_id ||
-            item.meal?.authorization_id;
-          if (id) ids.push(id);
-        });
-      }
-      if (ids.length === 0 && currentPerson.value) {
-        const id =
-          currentPerson.value.request_detail_id ||
-          currentPerson.value.authorization_id ||
-          currentPerson.value.id;
-        if (id) ids.push(id);
-      }
+      const ids = cart.value.map((item) => item.request_detail_id).filter(Boolean);
 
       if (ids.length === 0) {
-        console.error('⛔ Sigue sin encontrar el ID.');
+        setErrorMessage('Seleccioná al menos una vianda para entregar.');
         isSubmitting.value = false;
         return;
       }
@@ -176,8 +166,17 @@ export const useKioskStore = defineStore('kiosk', () => {
         }
         payload.pickup_dni = thirdPartyDni;
         payload.pickup_person = thirdPartyName;
-      } else if (currentPerson.value?.personnel?.id) {
-        payload.pickup_person_id = currentPerson.value.personnel.id;
+      } else {
+        // Una sola persona en el carrito → titular implícito si no eligieron otra.
+        const personId =
+          pickup.value.personId ||
+          (cartPeople.value.length === 1 ? cartPeople.value[0].id : null);
+        if (!personId) {
+          setErrorMessage('Elegí quién retira las viandas.');
+          isSubmitting.value = false;
+          return;
+        }
+        payload.pickup_person_id = personId;
       }
 
       const dataFlask = await createDelivery(payload);
@@ -225,10 +224,10 @@ export const useKioskStore = defineStore('kiosk', () => {
     mealInProgressId,
     manualMealOverride,
     cart,
+    cartPeople,
     pickup,
     apiOnline,
     currentPerson,
-    currentPersonMeals,
     isSubmitting,
     searchResults,
     errorMessage,
