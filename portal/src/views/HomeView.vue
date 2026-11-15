@@ -111,12 +111,14 @@ function initGoogleSignIn() {
     }
 
     googleBtnRef.value.replaceChildren();
+    // size medium: GIS no personaliza con el nombre de la cuenta de Google.
     window.google.accounts.id.renderButton(googleBtnRef.value, {
       theme: isDarkMode.value ? 'filled_black' : 'outline',
-      size: 'large',
+      size: 'medium',
       text: 'signin_with',
       shape: 'rectangular',
       width: 340,
+      locale: 'es',
     });
   };
 
@@ -242,10 +244,11 @@ onMounted(() => {
             <hr class="flex-grow-1 my-0" />
           </div>
 
+          <!-- color-scheme: light evita el marco blanco del iframe de GIS en dark mode -->
           <div
             v-if="googleClientId"
             ref="googleBtnRef"
-            class="d-flex justify-content-center w-100"
+            class="google-btn-host d-flex justify-content-center w-100"
           ></div>
 
           <button

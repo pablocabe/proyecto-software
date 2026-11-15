@@ -841,3 +841,8 @@ hr {
     max-width: 1140px;
   }
 }
+
+/* GIS: el color-scheme: dark del documento hace que el iframe pinte un marco blanco. */
+.google-btn-host {
+  color-scheme: light;
+}
