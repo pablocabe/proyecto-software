@@ -22,6 +22,7 @@ import QuotaSummary from '../../components/pedidos/QuotaSummary.vue';
 import ResidentSearch from '../../components/pedidos/ResidentSearch.vue';
 import PersonMealGrid from '../../components/pedidos/PersonMealGrid.vue';
 import PersonnelFixedForm from '../../components/pedidos/PersonnelFixedForm.vue';
+import OrderPreviewByDay from '../../components/pedidos/OrderPreviewByDay.vue';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 
@@ -644,6 +645,15 @@ async function handleSubmit() {
         @remove-resident="handleRemoveResident"
         @edit-personnel="handleEditPersonnel"
         @delete-personnel="handleDeletePersonnel"
+      />
+
+      <!-- Vista previa detallada por día para pedidos semanales o mensuales -->
+      <OrderPreviewByDay
+        v-if="periodicity !== 'diaria'"
+        :target-days="targetDays"
+        :selected-meals="selectedMeals"
+        :personnel-list="personnelList"
+        :meal-hours="mealHours"
       />
 
       <!-- Botón de Confirmación -->
