@@ -1,4 +1,23 @@
 <script setup>
+const comparisonColumns = [
+  { key: 'concept', label: 'Concepto' },
+  { key: 'quantity', label: 'Cantidad' },
+];
+
+const comparisonRows = computed(() => [
+  {
+    concept: 'Pedidas',
+    quantity: requestsSummary.value?.total_requested ?? 0,
+  },
+  {
+    concept: 'Autorizadas',
+    quantity: authorizationsSummary.value?.total_authorized ?? 0,
+  },
+  {
+    concept: 'Entregadas',
+    quantity: deliveriesSummary.value?.total_delivered ?? 0,
+  },
+]);
 import ReportKpis from '../../components/reportes/ReportKpis.vue';
 import {
   getRequestsSummary,
@@ -13,6 +32,7 @@ import { getMenuTypes } from '../../services/quotas.js';
 import { getMealTypes } from '../../modules/reportes/services/catalogsApi.js';
 import ReportTable from '../../components/reportes/ReportTable.vue';
 import { computed } from 'vue';
+import ComparisonChart from '../../components/reportes/charts/ComparisonChart.vue';
 const loading = ref(false);
 
 const filters = reactive({
@@ -122,7 +142,7 @@ async function applyFilters() {
     return;
   }
 
-   if (!filters.startDate || !filters.endDate) {
+  if (!filters.startDate || !filters.endDate) {
     reportsError.value = 'Tenés que seleccionar una fecha desde y una fecha hasta.';
     return;
   }
@@ -131,7 +151,6 @@ async function applyFilters() {
     reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
     return;
   }
-
 
   loading.value = true;
   reportsError.value = '';
@@ -227,6 +246,21 @@ onMounted(() => {
     :loading="loading"
   />
 
+  <ComparisonChart
+    v-if="requestsSummary && authorizationsSummary && deliveriesSummary"
+    :requests="requestsSummary"
+    :authorizations="authorizationsSummary"
+    :deliveries="deliveriesSummary"
+  />
+
+  <ReportTable
+    v-if="requestsSummary && authorizationsSummary && deliveriesSummary"
+    title="Resumen comparativo"
+    :columns="comparisonColumns"
+    :rows="comparisonRows"
+    :loading="loading"
+  />
+
   <ReportTable
     v-if="requestsSummary"
     title="Pedidos por tipo de comida"
@@ -252,18 +286,18 @@ onMounted(() => {
   />
 
   <ReportTable
-  v-if="sectorSummary"
-  title="Pedidos por sector"
-  :columns="sectorColumns"
-  :rows="sectorRows"
-  :loading="loading"
-/>
+    v-if="sectorSummary"
+    title="Pedidos por sector"
+    :columns="sectorColumns"
+    :rows="sectorRows"
+    :loading="loading"
+  />
 
   <ReportTable
-  v-if="requestsSummary"
-  title="Pedidos por tipo de menú"
-  :columns="menuColumns"
-  :rows="menuRows"
-  :loading="loading"
-/>
+    v-if="requestsSummary"
+    title="Pedidos por tipo de menú"
+    :columns="menuColumns"
+    :rows="menuRows"
+    :loading="loading"
+  />
 </template>
