@@ -12,6 +12,7 @@ import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils
 import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
 import { estimateQuotaConditions } from '../../utils/quotaEstimate.js';
 import { messageForApiError } from '../../utils/httpErrors.js';
+import { resolveMealHours } from '../../utils/mealHours.js';
 
 import CutoffBanner from '../../components/pedidos/CutoffBanner.vue';
 import QuotaSummary from '../../components/pedidos/QuotaSummary.vue';
@@ -61,15 +62,7 @@ const residentConflict = ref(null);
 // Horario de corte
 const cutoffTime = computed(() => configStore.orderCutoff || '18:00');
 const minOrderDate = computed(() => getFirstAvailableDate(cutoffTime.value));
-const mealHours = computed(
-  () =>
-    configStore.mealHours || [
-      { id: 1, name: 'Desayuno' },
-      { id: 2, name: 'Almuerzo' },
-      { id: 3, name: 'Merienda' },
-      { id: 4, name: 'Cena' },
-    ],
-);
+const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 
 // Cálculo de si la fecha seleccionada está abierta
 const isCurrentDateOpen = computed(() => {

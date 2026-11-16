@@ -4,6 +4,22 @@
 
 import { argentinaDateTime } from './dates.js';
 
+/** Respaldo si GET /api/configuration todavía no trajo meal_hours. */
+export const DEFAULT_MEAL_HOURS = [
+  { id: 1, name: 'Desayuno' },
+  { id: 2, name: 'Almuerzo' },
+  { id: 3, name: 'Merienda' },
+  { id: 4, name: 'Cena' },
+];
+
+/**
+ * @param {Array<{id: number, name: string}>|null|undefined} mealHours
+ * @returns {Array<{id: number, name: string}>}
+ */
+export function resolveMealHours(mealHours) {
+  return Array.isArray(mealHours) && mealHours.length > 0 ? mealHours : DEFAULT_MEAL_HOURS;
+}
+
 /**
  * Comida en curso según la hora de Argentina.
  * Ventana [start, end] en HH:MM. Si ninguna aplica, null.

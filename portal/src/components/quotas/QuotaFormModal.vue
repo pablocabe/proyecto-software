@@ -18,6 +18,10 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  mealTypes: {
+    type: Array,
+    default: () => [],
+  },
   existingQuotas: {
     type: Array,
     default: () => [],
@@ -29,13 +33,6 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['close', 'confirm', 'clear-error']);
-
-const allMealTypes = [
-  { id: 1, name: 'Desayuno' },
-  { id: 2, name: 'Almuerzo' },
-  { id: 3, name: 'Merienda' },
-  { id: 4, name: 'Cena' },
-];
 
 const sectorId = ref('');
 const selectedMealTypeIds = ref([]);
@@ -63,7 +60,7 @@ const occupiedMealIdsForSector = computed(() => {
 
 // Comidas verdaderamente disponibles para asignar (filtra las que ya existen en el sector)
 const availableMealTypes = computed(() => {
-  return allMealTypes.filter((m) => !occupiedMealIdsForSector.value.has(m.id));
+  return props.mealTypes.filter((m) => !occupiedMealIdsForSector.value.has(m.id));
 });
 
 // Al cambiar el sector o abrir el modal, pre-seleccionar solo comidas disponibles
