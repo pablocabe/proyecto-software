@@ -10,6 +10,7 @@ import {
   getSectorPersonnel,
   getPersonnelTypes,
   deletePersonnel,
+  getPersonnel,
 } from '../../services/personnel.js';
 import { getSectorQuotas, getMenuTypes } from '../../services/quotas.js';
 import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
@@ -197,14 +198,28 @@ onMounted(async () => {
             }
             const exists = personnelList.value.some((p) => p.id === pId);
             if (!exists) {
+              let personData = null;
+              try {
+                personData = await getPersonnel(pId);
+              } catch {
+                // Fallback si falla la llamada puntual
+              }
+              const pType = personData?.personnel_type?.name;
+              const isRes = pType
+                ? pType.toLowerCase() === 'residente'
+                : personData?.is_resident !== undefined
+                  ? Boolean(personData.is_resident)
+                  : true; // Fallback: quien no esté precargado del sector es comensal externo / residente
               personnelList.value.push({
                 id: pId,
-                first_name: req.personnel_first_name || '',
-                last_name: req.personnel_last_name || '',
-                dni: req.personnel_dni || '',
-                menu_type: { id: req.menu_type_id, name: req.menu_type },
-                personnel_type: { name: 'Personal Fijo' },
-                is_resident: false,
+                first_name: personData?.first_name || req.personnel_first_name || '',
+                last_name: personData?.last_name || req.personnel_last_name || '',
+                dni: personData?.dni || req.personnel_dni || '',
+                menu_type: personData?.menu_type || { id: req.menu_type_id, name: req.menu_type },
+                personnel_type: personData?.personnel_type || {
+                  name: isRes ? 'Residente' : 'Personal Fijo',
+                },
+                is_resident: isRes,
               });
             }
           }
