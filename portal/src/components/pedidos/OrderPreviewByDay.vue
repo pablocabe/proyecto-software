@@ -63,8 +63,10 @@ const totalMealsPerDay = computed(() => {
 
 <template>
   <div v-if="targetDays.length > 0" class="card mb-3 shadow-sm border-0">
-    <div class="card-header bg-light py-2 d-flex flex-wrap justify-content-between align-items-center gap-1">
-      <span class="fw-bold small text-dark">
+    <div
+      class="card-header bg-body-tertiary py-2 d-flex flex-wrap justify-content-between align-items-center gap-1"
+    >
+      <span class="fw-bold small text-body">
         Vista previa detallada por día ({{ targetDays.length }} pedidos a registrar)
       </span>
       <span class="badge badge-neutral small">
@@ -93,7 +95,7 @@ const totalMealsPerDay = computed(() => {
               <li
                 v-for="diner in dinersSummary"
                 :key="diner.id"
-                class="py-1 border-bottom border-light d-flex justify-content-between align-items-baseline"
+                class="py-1 border-bottom d-flex justify-content-between align-items-baseline"
               >
                 <div>
                   <strong>{{ diner.fullName }}</strong>
