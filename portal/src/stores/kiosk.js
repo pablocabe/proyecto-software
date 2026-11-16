@@ -191,8 +191,7 @@ export const useKioskStore = defineStore('kiosk', () => {
       } else {
         // Una sola persona en el carrito → titular implícito si no eligieron otra.
         const personId =
-          pickup.value.personId ||
-          (cartPeople.value.length === 1 ? cartPeople.value[0].id : null);
+          pickup.value.personId || (cartPeople.value.length === 1 ? cartPeople.value[0].id : null);
         if (!personId) {
           setErrorMessage('Elegí quién retira las viandas.');
           isSubmitting.value = false;

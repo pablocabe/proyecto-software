@@ -3,9 +3,9 @@ import { computed } from 'vue';
 
 const props = defineProps({
   mealName: { type: String, required: true }, // Ej: 'Desayuno', 'Almuerzo'
-  status: { type: String, required: true },   // 'pending', 'delivered', 'unauthorized'
-  menuType: { type: String, default: '' },    // Ej: 'General', 'Hiposódico'
-  modelValue: { type: Boolean, default: false } // Para el v-model (checkbox)
+  status: { type: String, required: true }, // 'pending', 'delivered', 'unauthorized'
+  menuType: { type: String, default: '' }, // Ej: 'General', 'Hiposódico'
+  modelValue: { type: Boolean, default: false }, // Para el v-model (checkbox)
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -36,16 +36,14 @@ const statusText = computed(() => {
   <div
     class="card mb-3 rounded-4"
     :class="[cardStyles, status === 'pending' ? 'cursor-pointer' : '']"
-    style="min-height: 80px; transition: all 0.2s; border-width: 2px;"
+    style="min-height: 80px; transition: all 0.2s; border-width: 2px"
     @click="toggle"
   >
     <div class="card-body d-flex align-items-center justify-content-between p-3">
-
       <!-- Info de la comida -->
       <div>
         <h5 class="card-title fw-bold mb-1 fs-4">{{ mealName }}</h5>
-        <div class="d-flex align-items-center gap-2" style="font-size: 1.1rem;">
-
+        <div class="d-flex align-items-center gap-2" style="font-size: 1.1rem">
           <!-- Íconos según estado -->
           <span v-if="status === 'pending'">🕒</span>
           <span v-else-if="status === 'delivered'">✅</span>
@@ -61,12 +59,11 @@ const statusText = computed(() => {
         <div
           class="rounded-circle border border-3 d-flex align-items-center justify-content-center"
           :class="modelValue ? 'border-white bg-light text-primary' : 'border-secondary'"
-          style="width: 48px; height: 48px;"
+          style="width: 48px; height: 48px"
         >
           <span v-if="modelValue" class="fs-3 fw-bold">✓</span>
         </div>
       </div>
-
     </div>
   </div>
 </template>

@@ -32,9 +32,7 @@ onMounted(() => {
       <template #action>
         <button class="btn btn-primary mt-2">Nuevo Pedido</button>
         <!-- Botón falso para probar el ConfirmDialog -->
-        <button class="btn btn-danger mt-2 ms-2" @click="showDialog = true">
-          Cancelar Pedido
-        </button>
+        <button class="btn btn-danger mt-2 ms-2" @click="showDialog = true">Cancelar Pedido</button>
       </template>
     </EmptyState>
 

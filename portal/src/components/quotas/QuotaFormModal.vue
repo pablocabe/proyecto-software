@@ -278,9 +278,7 @@ function handleConfirm() {
                 <div
                   class="card h-100 border transition-all"
                   :class="
-                    selectedMealTypeIds.includes(m.id)
-                      ? 'border-primary shadow-sm'
-                      : 'opacity-75'
+                    selectedMealTypeIds.includes(m.id) ? 'border-primary shadow-sm' : 'opacity-75'
                   "
                   style="cursor: pointer"
                   @click="toggleMeal(m.id)"

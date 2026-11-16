@@ -139,10 +139,7 @@ function hasKeys(obj) {
 
             <!-- Estado -->
             <td>
-              <span
-                v-if="order.status === 'Autorizado'"
-                class="badge badge-status-authorized"
-              >
+              <span v-if="order.status === 'Autorizado'" class="badge badge-status-authorized">
                 Autorizado
               </span>
               <span
@@ -152,9 +149,7 @@ function hasKeys(obj) {
               >
                 Rechazado
               </span>
-              <span v-else class="badge badge-status-review">
-                Pendiente
-              </span>
+              <span v-else class="badge badge-status-review"> Pendiente </span>
             </td>
 
             <!-- Acciones -->

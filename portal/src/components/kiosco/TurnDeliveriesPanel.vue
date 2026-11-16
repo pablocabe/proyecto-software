@@ -66,11 +66,7 @@ function formatTime(dateString) {
       <template v-else>
         <p class="text-muted mb-4">Últimas viandas retiradas en este turno:</p>
         <div class="list-group">
-          <div
-            v-for="item in recentDeliveries"
-            :key="item.id"
-            class="list-group-item p-3"
-          >
+          <div v-for="item in recentDeliveries" :key="item.id" class="list-group-item p-3">
             <div class="d-flex w-100 justify-content-between align-items-center mb-1">
               <h6 class="mb-0 fw-bold">
                 {{ item.meal?.personnel?.name || 'Persona sin nombre' }}

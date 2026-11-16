@@ -20,10 +20,7 @@ function handleSearch(dni) {
     <NumPad v-model="searchDni" @search="handleSearch" />
 
     <div class="mt-3" style="height: 30px">
-      <span
-        v-if="showValidationError"
-        class="text-danger fw-bold fs-5 shadow-sm p-2 rounded"
-      >
+      <span v-if="showValidationError" class="text-danger fw-bold fs-5 shadow-sm p-2 rounded">
         El DNI debe tener 7 u 8 números
       </span>
     </div>

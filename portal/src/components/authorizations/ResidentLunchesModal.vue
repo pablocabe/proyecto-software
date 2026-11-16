@@ -190,13 +190,8 @@ function handleConfirm() {
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
               <div class="d-flex align-items-center gap-2">
                 <span class="small fw-semibold text-secondary"> RESIDENTES A INCLUIR </span>
-                <span class="badge badge-status-authorized">
-                  {{ includedCount }} incluidos
-                </span>
-                <span
-                  v-if="excludedIds.size > 0"
-                  class="badge badge-status-exception"
-                >
+                <span class="badge badge-status-authorized"> {{ includedCount }} incluidos </span>
+                <span v-if="excludedIds.size > 0" class="badge badge-status-exception">
                   {{ excludedIds.size }} excluidos
                 </span>
               </div>
@@ -233,7 +228,10 @@ function handleConfirm() {
             </div>
 
             <!-- Lista scrolleable de residentes -->
-            <div class="border rounded" style="max-height: 220px; overflow-y: auto; background: var(--surface)">
+            <div
+              class="border rounded"
+              style="max-height: 220px; overflow-y: auto; background: var(--surface)"
+            >
               <div v-if="loadingResidents" class="text-center py-4 text-secondary small">
                 <span
                   class="spinner-border spinner-border-sm me-2 text-primary"
@@ -242,11 +240,7 @@ function handleConfirm() {
                 Cargando residentes activos...
               </div>
 
-              <div
-                v-else-if="residentsError"
-                class="text-center py-4 px-3 small"
-                role="alert"
-              >
+              <div v-else-if="residentsError" class="text-center py-4 px-3 small" role="alert">
                 <div class="text-danger fw-semibold mb-2">
                   {{ residentsError }}
                 </div>

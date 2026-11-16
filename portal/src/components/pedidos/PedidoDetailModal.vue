@@ -97,9 +97,7 @@ function close() {
 
           <div v-else-if="order">
             <!-- Estado y Alerta de rechazo -->
-            <div
-              class="d-flex align-items-center justify-content-between mb-3 p-2 rounded border"
-            >
+            <div class="d-flex align-items-center justify-content-between mb-3 p-2 rounded border">
               <span class="small fw-semibold text-muted">Estado del pedido:</span>
               <PedidoStatusBadge :status="order.status" />
             </div>
@@ -164,15 +162,10 @@ function close() {
                       </span>
                     </td>
                     <td class="text-center">
-                      <span
-                        v-if="r.condition === 'Regular'"
-                        class="badge badge-status-regular"
-                      >
+                      <span v-if="r.condition === 'Regular'" class="badge badge-status-regular">
                         Regular
                       </span>
-                      <span v-else class="badge badge-status-exception">
-                        Excepción
-                      </span>
+                      <span v-else class="badge badge-status-exception"> Excepción </span>
                     </td>
                     <td class="text-center">
                       <template v-if="r.authorization">

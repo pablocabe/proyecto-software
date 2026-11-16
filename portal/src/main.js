@@ -14,7 +14,6 @@ import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import './assets/theme.css';
 import { vTooltip } from './directives/tooltip.js';
 
-
 const app = createApp(App);
 const pinia = createPinia();
 

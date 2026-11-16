@@ -172,10 +172,7 @@ function handleConfirm() {
                 <h5 id="detailModalTitle" class="modal-title fw-bold mb-0">
                   Revisión de Pedido #{{ orderId }}
                 </h5>
-                <span
-                  v-if="orderDetail?.sector_name"
-                  class="badge badge-role px-2 py-1"
-                >
+                <span v-if="orderDetail?.sector_name" class="badge badge-role px-2 py-1">
                   {{ orderDetail.sector_name }}
                 </span>
                 <span
@@ -254,9 +251,7 @@ function handleConfirm() {
                         Total a Autorizar
                       </div>
                       <div class="d-flex align-items-baseline gap-2 mt-1">
-                        <span class="fs-4 fw-bold font-monospace">{{
-                          authorizedCount
-                        }}</span>
+                        <span class="fs-4 fw-bold font-monospace">{{ authorizedCount }}</span>
                         <span class="small text-muted">de {{ totalRequests }} viandas</span>
                       </div>
                     </div>
@@ -272,9 +267,7 @@ function handleConfirm() {
                         Regulares
                       </div>
                       <div class="d-flex align-items-baseline gap-2 mt-1">
-                        <span class="fs-4 fw-bold font-monospace">{{
-                          regularAuthorized
-                        }}</span>
+                        <span class="fs-4 fw-bold font-monospace">{{ regularAuthorized }}</span>
                         <span class="small text-muted">autorizadas</span>
                       </div>
                     </div>

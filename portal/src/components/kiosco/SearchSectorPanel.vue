@@ -26,9 +26,8 @@ const handleSearch = (sectorId) => {
 </script>
 
 <template>
-  <div class="text-center" style="max-width: 600px; margin: 0 auto;">
-    <div class="d-grid gap-3" style="grid-template-columns: 1fr 1fr;">
-
+  <div class="text-center" style="max-width: 600px; margin: 0 auto">
+    <div class="d-grid gap-3" style="grid-template-columns: 1fr 1fr">
       <button
         v-for="sector in sectors"
         :key="sector.id"
@@ -38,7 +37,6 @@ const handleSearch = (sectorId) => {
         <!-- Ajustá .name o .nombre dependiendo de cómo lo llames en tu base de datos -->
         {{ sector.name || sector.nombre }}
       </button>
-
     </div>
 
     <!-- Aviso mientras Flask responde -->

@@ -96,15 +96,10 @@ function toggleAllForPerson(personId) {
         <tr v-for="p in personnelList" :key="p.id">
           <td>
             <div class="fw-semibold">{{ p.last_name }}, {{ p.first_name }}</div>
-            <span
-              v-if="p.personnel_type?.name === 'Residente'"
-              class="badge badge-role"
-            >
+            <span v-if="p.personnel_type?.name === 'Residente'" class="badge badge-role">
               Residente rotativo
             </span>
-            <span v-else class="badge badge-neutral small">
-              Personal Fijo
-            </span>
+            <span v-else class="badge badge-neutral small"> Personal Fijo </span>
           </td>
           <td class="text-muted small">{{ p.dni }}</td>
           <td>
@@ -125,9 +120,7 @@ function toggleAllForPerson(personId) {
               />
               <span v-if="isChecked(m.id, p.id)" class="mt-1" style="font-size: 0.7rem">
                 <span v-if="isRegular(m.id, p.id)" class="badge badge-status-regular">Regular</span>
-                <span
-                  v-else-if="isException(m.id, p.id)"
-                  class="badge badge-status-exception"
+                <span v-else-if="isException(m.id, p.id)" class="badge badge-status-exception"
                   >Excepción</span
                 >
               </span>

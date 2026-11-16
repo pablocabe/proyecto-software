@@ -196,7 +196,9 @@ onUnmounted(() => {
               name="searchMode"
               value="name"
             />
-            <label class="btn btn-outline-primary p-3 fw-bold fs-5" for="modeName">Por Nombre</label>
+            <label class="btn btn-outline-primary p-3 fw-bold fs-5" for="modeName"
+              >Por Nombre</label
+            >
 
             <input
               id="modeSector"

@@ -12,15 +12,7 @@ const feedback = useFeedbackStore();
     <div
       v-for="msg in feedback.messages"
       :key="msg.id"
-      :class="[
-        'alert',
-        `alert-${msg.type}`,
-        'alert-dismissible',
-        'border',
-        'fade',
-        'show',
-        'mb-2',
-      ]"
+      :class="['alert', `alert-${msg.type}`, 'alert-dismissible', 'border', 'fade', 'show', 'mb-2']"
       role="alert"
       style="pointer-events: auto"
     >

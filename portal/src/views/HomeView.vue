@@ -50,7 +50,10 @@ function redirectByRole() {
   } else {
     if (session.user.role === 'Jefe de Servicio') {
       router.replace({ name: 'jefe-pedidos' });
-    } else if (session.user.role === 'Servicio de Alimentación' || session.user.role === 'Servicio de Alimentacion') {
+    } else if (
+      session.user.role === 'Servicio de Alimentación' ||
+      session.user.role === 'Servicio de Alimentacion'
+    ) {
       router.replace({ name: 'alimentacion-autorizaciones' });
     } else if (session.user.role === 'Sector Comedor') {
       router.replace({ name: 'comedor-kiosco' });
@@ -162,7 +165,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="min-vh-100 d-flex align-items-center justify-content-center p-3 position-relative app-shell">
+  <main
+    class="min-vh-100 d-flex align-items-center justify-content-center p-3 position-relative app-shell"
+  >
     <div class="position-absolute top-0 end-0 p-3">
       <button
         class="btn btn-outline-secondary btn-sm"
@@ -238,9 +243,7 @@ onMounted(() => {
 
           <div class="d-flex align-items-center my-4">
             <hr class="flex-grow-1 my-0" />
-            <span class="px-3 text-muted text-uppercase small" style="font-size: 0.75rem"
-              >o</span
-            >
+            <span class="px-3 text-muted text-uppercase small" style="font-size: 0.75rem">o</span>
             <hr class="flex-grow-1 my-0" />
           </div>
 
