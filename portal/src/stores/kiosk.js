@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { searchAuthorizedMeals } from '../services/authorizedMeals';
+import { searchAllAuthorizedMeals, searchAuthorizedMeals } from '../services/authorizedMeals';
 import { createDelivery } from '../services/deliveries';
 import { checkHealth } from '../services/health.js';
 import { getTodayApiDate } from '../utils/dates.js';
@@ -135,8 +135,8 @@ export const useKioskStore = defineStore('kiosk', () => {
         params.sector_id = queryValue;
       }
 
-      const response = await searchAuthorizedMeals(params);
-      const people = peopleWithPending(response.data);
+      // Nombre/sector pueden superar una página (~25 viandas); DNI no.
+      const people = peopleWithPending(await searchAllAuthorizedMeals(params));
 
       if (people.length === 0) {
         setErrorMessage(`No se encontraron viandas pendientes para este ${queryType}.`);
