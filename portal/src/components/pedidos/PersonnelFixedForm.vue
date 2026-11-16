@@ -147,18 +147,44 @@ async function handleSubmit() {
     emit('saved', { person: savedPerson, isEditing: isEditing.value });
     emit('close');
   } catch (err) {
-    const status = err?.status || err?.response?.status;
-    const body = err?.data || err?.body || {};
-    const errorCode = body?.error?.code;
+    const status = err?.status;
+    const fields = err?.fields;
+    const code = err?.code;
 
-    if (status === 409 || errorCode === 'dni_taken') {
+    if (
+      status === 409 ||
+      code === 'dni_taken' ||
+      fields?.dni === 'dni_taken' ||
+      (Array.isArray(fields?.dni) && fields.dni.includes('dni_taken'))
+    ) {
       errors.value.dni = 'Ya existe una persona registrada con este DNI.';
-    } else if (body?.error?.fields) {
-      const f = body.error.fields;
-      if (f.dni) errors.value.dni = 'El DNI ingresado no es válido o ya existe.';
-      if (f.first_name) errors.value.firstName = 'El nombre ingresado no es válido.';
-      if (f.last_name) errors.value.lastName = 'El apellido ingresado no es válido.';
-      if (f.menu_type_id) errors.value.menuTypeId = 'El tipo de menú seleccionado es inválido.';
+    } else if (fields && typeof fields === 'object') {
+      if (fields.dni) {
+        errors.value.dni = Array.isArray(fields.dni) ? fields.dni[0] : String(fields.dni);
+      }
+      if (fields.first_name) {
+        errors.value.firstName = Array.isArray(fields.first_name)
+          ? fields.first_name[0]
+          : String(fields.first_name);
+      }
+      if (fields.last_name) {
+        errors.value.lastName = Array.isArray(fields.last_name)
+          ? fields.last_name[0]
+          : String(fields.last_name);
+      }
+      if (fields.menu_type_id) {
+        errors.value.menuTypeId = Array.isArray(fields.menu_type_id)
+          ? fields.menu_type_id[0]
+          : String(fields.menu_type_id);
+      }
+      if (
+        !errors.value.dni &&
+        !errors.value.firstName &&
+        !errors.value.lastName &&
+        !errors.value.menuTypeId
+      ) {
+        globalError.value = messageForApiError(err, 'No se pudo guardar la ficha.');
+      }
     } else {
       globalError.value = messageForApiError(
         err,
