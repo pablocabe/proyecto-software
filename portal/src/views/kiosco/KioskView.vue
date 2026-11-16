@@ -244,7 +244,7 @@ onUnmounted(() => {
 
         <div
           v-if="currentPerson && currentPerson.personnel"
-          class="bg-light p-3 rounded-4 mb-4 text-start w-100 shadow-sm"
+          class="bg-body border p-3 rounded-4 mb-4 text-start w-100 shadow-sm"
           style="max-width: 600px; margin: 0 auto"
         >
           <h2 class="h4 fw-bold mb-1">
