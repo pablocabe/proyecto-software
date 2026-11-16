@@ -784,6 +784,15 @@ hr {
   opacity: 1;
 }
 
+.kiosk-menu .dropdown-item {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  font-size: 1.05rem;
+}
+
 /* Estados de comida: color + ícono + texto (claro y oscuro vía tokens). */
 .kiosk-meal-card {
   background-color: var(--surface);

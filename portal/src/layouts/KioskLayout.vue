@@ -60,7 +60,7 @@ function openPanel(panel) {
             <span class="fs-5" aria-hidden="true">⚙</span>
           </button>
           <ul
-            class="dropdown-menu mb-2"
+            class="dropdown-menu kiosk-menu mb-2"
             :class="{ 'd-block': isMenuOpen }"
             style="bottom: 100%; right: 0; left: auto; position: absolute"
           >
