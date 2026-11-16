@@ -65,6 +65,11 @@ async function loadQuotas(targetPage = 1) {
       }),
     );
 
+    if (parsed.items.length === 0 && targetPage > 1) {
+      const fallbackPage = Math.min(targetPage - 1, Math.max(1, parsed.totalPages || 1));
+      return await loadQuotas(fallbackPage);
+    }
+
     quotas.value = parsed.items;
     page.value = parsed.page || targetPage;
     totalPages.value = parsed.totalPages || 1;
@@ -96,55 +101,24 @@ function openEditModal(quota) {
 async function handleSaveQuota(payload) {
   modalLoading.value = true;
   modalErrorMessage.value = '';
+  let partialCreated = 0;
   try {
     if (payload.id) {
       await updateQuota(payload.id, payload);
       feedback.success('Cupo actualizado con éxito.');
     } else if (Array.isArray(payload.mealTypeIds)) {
-      let successCount = 0;
       for (const mId of payload.mealTypeIds) {
-        try {
-          await createQuota({
-            sectorId: payload.sectorId,
-            mealTypeId: mId,
-            amount: payload.amount,
-          });
-          successCount++;
-        } catch (err) {
-          if (err?.status === 409) {
-            let existing = quotas.value.find(
-              (q) => q.sector_id === payload.sectorId && q.meal_type_id === mId,
-            );
-            if (!existing) {
-              const res = await listQuotas({
-                sectorId: payload.sectorId,
-                mealTypeId: mId,
-                perPage: configStore.itemsPerPage,
-              });
-              const items = Array.isArray(res) ? res : res?.data || [];
-              existing = items.find(
-                (q) => q.sector_id === payload.sectorId && q.meal_type_id === mId,
-              );
-            }
-            if (existing) {
-              await updateQuota(existing.id, {
-                sectorId: payload.sectorId,
-                mealTypeId: mId,
-                amount: payload.amount,
-              });
-              successCount++;
-            } else {
-              throw err;
-            }
-          } else {
-            throw err;
-          }
-        }
+        await createQuota({
+          sectorId: payload.sectorId,
+          mealTypeId: mId,
+          amount: payload.amount,
+        });
+        partialCreated++;
       }
-      if (successCount === 0) {
+      if (partialCreated === 0) {
         throw new Error('No se pudo configurar ningún cupo.');
       }
-      feedback.success(`Se configuraron los cupos para ${successCount} comida(s).`);
+      feedback.success(`Se configuraron los cupos para ${partialCreated} comida(s).`);
     } else {
       await createQuota(payload);
       feedback.success('Cupo creado exitosamente.');
@@ -152,9 +126,16 @@ async function handleSaveQuota(payload) {
     showModal.value = false;
     loadQuotas(page.value);
   } catch (err) {
-    const errorText = messageForApiError(err, 'Error al guardar el cupo.');
+    const baseMsg = messageForApiError(err, 'Error al guardar el cupo.');
+    const errorText =
+      partialCreated > 0
+        ? `Se crearon ${partialCreated} cupo(s), pero ocurrió un error en el resto: ${baseMsg}`
+        : baseMsg;
     modalErrorMessage.value = errorText;
     feedback.error(errorText);
+    if (partialCreated > 0 || err?.status === 409) {
+      loadQuotas(page.value);
+    }
   } finally {
     modalLoading.value = false;
   }
