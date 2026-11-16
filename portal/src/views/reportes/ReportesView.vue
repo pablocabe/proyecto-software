@@ -45,6 +45,21 @@ const mealRows = computed(() => {
     requested,
   }));
 });
+
+const menuColumns = [
+  { key: 'menu', label: 'Tipo de menú' },
+  { key: 'requested', label: 'Pedidas' },
+];
+
+const menuRows = computed(() => {
+  const byMenu = requestsSummary.value?.by_menu || {};
+
+  return Object.entries(byMenu).map(([menu, requested]) => ({
+    menu,
+    requested,
+  }));
+});
+
 const authorizationColumns = [
   { key: 'meal', label: 'Comida' },
   { key: 'requested', label: 'Pedidas' },
@@ -230,6 +245,14 @@ onMounted(() => {
   title="Pedidos por sector"
   :columns="sectorColumns"
   :rows="sectorRows"
+  :loading="loading"
+/>
+
+  <ReportTable
+  v-if="requestsSummary"
+  title="Pedidos por tipo de menú"
+  :columns="menuColumns"
+  :rows="menuRows"
   :loading="loading"
 />
 </template>
