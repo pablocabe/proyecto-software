@@ -11,6 +11,8 @@ import { onMounted } from 'vue';
 import { listSectors } from '../../services/sectors.js';
 import { getMenuTypes } from '../../services/quotas.js';
 import { getMealTypes } from '../../modules/reportes/services/catalogsApi.js';
+import ReportTable from '../../components/reportes/ReportTable.vue';
+import { computed } from 'vue';
 const loading = ref(false);
 
 const filters = reactive({
@@ -29,6 +31,36 @@ const requestsSummary = ref(null);
 const authorizationsSummary = ref(null);
 const deliveriesSummary = ref(null);
 const reportsError = ref('');
+const mealColumns = [
+  { key: 'meal', label: 'Comida' },
+  { key: 'requested', label: 'Pedidas' },
+];
+
+const mealRows = computed(() => {
+  const byMeal = requestsSummary.value?.by_meal || {};
+
+  return Object.entries(byMeal).map(([meal, requested]) => ({
+    meal,
+    requested,
+  }));
+});
+const authorizationColumns = [
+  { key: 'meal', label: 'Comida' },
+  { key: 'requested', label: 'Pedidas' },
+  { key: 'authorized', label: 'Autorizadas' },
+  { key: 'difference', label: 'Diferencia' },
+];
+
+const authorizationRows = computed(() => {
+  const byMeal = authorizationsSummary.value?.by_meal || {};
+
+  return Object.entries(byMeal).map(([meal, data]) => ({
+    meal,
+    requested: data.requested,
+    authorized: data.authorized,
+    difference: data.difference,
+  }));
+});
 
 async function applyFilters() {
   if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
@@ -127,4 +159,20 @@ onMounted(() => {
     :deliveries="deliveriesSummary"
     :loading="loading"
   />
+
+  <ReportTable
+  v-if="requestsSummary"
+  title="Pedidos por tipo de comida"
+  :columns="mealColumns"
+  :rows="mealRows"
+  :loading="loading"
+  />
+
+  <ReportTable
+  v-if="authorizationsSummary"
+  title="Autorizaciones por tipo de comida"
+  :columns="authorizationColumns"
+  :rows="authorizationRows"
+  :loading="loading"
+/>
 </template>
