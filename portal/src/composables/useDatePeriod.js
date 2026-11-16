@@ -46,9 +46,20 @@ export function useDatePeriod(initialMode = 'day') {
   }
 
   function setSingleDate(dateStr) {
+    viewMode.value = 'day';
     currentDate.value = dateStr;
     startDate.value = dateStr;
     endDate.value = dateStr;
+  }
+
+  function setRange(newStart, newEnd) {
+    if (newStart) {
+      currentDate.value = newStart;
+      startDate.value = newStart;
+    }
+    if (newEnd) {
+      endDate.value = newEnd;
+    }
   }
 
   const periodLabel = computed(() => {
@@ -65,5 +76,6 @@ export function useDatePeriod(initialMode = 'day') {
     navigatePeriod,
     goToToday,
     setSingleDate,
+    setRange,
   };
 }

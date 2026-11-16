@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useDatePeriod } from '../../composables/useDatePeriod.js';
 import {
   listAuthorizations,
@@ -12,14 +12,18 @@ import {
   downloadAuthorizationsSummaryCsv,
 } from '../../services/authorizations.js';
 import { readPaginated } from '../../services/pagination.js';
+import { getMenuTypes } from '../../services/quotas.js';
 import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
+import { toDisplayDate } from '../../utils/dates.js';
 import { messageForApiError } from '../../utils/httpErrors.js';
+import { resolveMealHours } from '../../utils/mealHours.js';
 
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
 import AppPagination from '../../components/ui/AppPagination.vue';
+import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 import AuthorizationsFilters from '../../components/authorizations/AuthorizationsFilters.vue';
 import AuthorizationsTable from '../../components/authorizations/AuthorizationsTable.vue';
 import OrderDetailModal from '../../components/authorizations/OrderDetailModal.vue';
@@ -39,6 +43,7 @@ const {
   navigatePeriod,
   goToToday,
   setSingleDate,
+  setRange,
 } = useDatePeriod('day');
 
 // Filtros y estado del listado
@@ -51,6 +56,12 @@ const pagination = ref({
   totalPages: 1,
 });
 const sectors = ref([]);
+const menuTypes = ref([
+  { id: 1, name: 'General' },
+  { id: 2, name: 'Vegetariano' },
+  { id: 3, name: 'Celiaco' },
+]);
+const mealTypes = computed(() => resolveMealHours(configStore.mealHours));
 const activeDates = ref([]);
 
 const filters = ref({
@@ -70,18 +81,36 @@ const isDetailSubmitting = ref(false);
 const selectedOrderDetail = ref(null);
 const detailErrorMessage = ref('');
 
+// Confirmación antes de autorizar
+const showAuthConfirmDialog = ref(false);
+const pendingAuthPayload = ref(null);
+const authConfirmTitle = ref('Confirmar autorización');
+const authConfirmMessage = ref('');
+const authConfirmText = ref('Confirmar');
+
 const showRejectModal = ref(false);
 const isRejectSubmitting = ref(false);
 const rejectingOrderId = ref(null);
 const rejectionReason = ref('');
+const rejectErrorMessage = ref('');
+const rejectFieldError = ref('');
 
 const showResidentModal = ref(false);
 const isResidentSubmitting = ref(false);
+const residentResult = ref(null);
+const showResidentConfirmDialog = ref(false);
+const pendingResidentPayload = ref(null);
+const residentConfirmMessage = ref('');
+
 const isDownloadingCsv = ref(false);
+
+let ordersReqSeq = 0;
+let datesReqSeq = 0;
 
 // Cargar pedidos según filtros
 async function loadOrders(page = 1) {
-  if (startDate.value && endDate.value && startDate.value > endDate.value) return;
+  if (!startDate.value || !endDate.value || startDate.value > endDate.value) return;
+  const seq = ++ordersReqSeq;
   isLoading.value = true;
   try {
     const perPage = configStore.itemsPerPage;
@@ -95,6 +124,13 @@ async function loadOrders(page = 1) {
       }),
     );
 
+    if (seq !== ordersReqSeq) return;
+
+    if (parsed.items.length === 0 && page > 1) {
+      const fallbackPage = Math.min(page - 1, Math.max(1, parsed.totalPages || 1));
+      return await loadOrders(fallbackPage);
+    }
+
     orders.value = parsed.items;
     pagination.value = {
       page: parsed.page || page,
@@ -103,23 +139,29 @@ async function loadOrders(page = 1) {
       totalPages: parsed.totalPages || 1,
     };
   } catch (err) {
+    if (seq !== ordersReqSeq) return;
     feedback.error(messageForApiError(err, 'Error al cargar el listado de pedidos.'));
   } finally {
-    isLoading.value = false;
+    if (seq === ordersReqSeq) {
+      isLoading.value = false;
+    }
   }
 }
 
 // Fechas con pedidos en el período
 async function loadDates() {
   if (!startDate.value || !endDate.value || startDate.value > endDate.value) return;
+  const seq = ++datesReqSeq;
   try {
     const res = await getAuthorizationDates({
       startDate: startDate.value,
       endDate: endDate.value,
       sectorId: filters.value.sectorId || undefined,
     });
+    if (seq !== datesReqSeq) return;
     activeDates.value = res.data || [];
   } catch {
+    if (seq !== datesReqSeq) return;
     activeDates.value = [];
   }
 }
@@ -131,18 +173,16 @@ function handleFilterChange() {
 }
 
 function handleStartDateChange(newVal) {
-  startDate.value = newVal;
-  if (endDate.value && endDate.value < newVal) {
-    endDate.value = newVal;
-  }
+  if (!newVal) return;
+  const nextEnd = endDate.value && endDate.value < newVal ? newVal : endDate.value;
+  setRange(newVal, nextEnd);
   handleFilterChange();
 }
 
 function handleEndDateChange(newVal) {
-  endDate.value = newVal;
-  if (startDate.value && startDate.value > newVal) {
-    startDate.value = newVal;
-  }
+  if (!newVal) return;
+  const nextStart = startDate.value && startDate.value > newVal ? newVal : startDate.value;
+  setRange(nextStart, newVal);
   handleFilterChange();
 }
 
@@ -185,8 +225,8 @@ async function openOrderDetail(orderId) {
   }
 }
 
-// Guardar autorizaciones nominadas
-async function handleConfirmAuthorizations(payload) {
+// Solicitar confirmación antes de guardar autorizaciones nominadas
+function promptConfirmAuthorizations(payload) {
   const targetId =
     payload.orderId || selectedOrderDetail.value?.order_id || selectedOrderDetail.value?.id;
   if (!targetId) {
@@ -194,19 +234,62 @@ async function handleConfirmAuthorizations(payload) {
     return;
   }
 
+  const authCount =
+    payload.authorizedCount ?? payload.authorizations.filter((item) => item.is_authorized).length;
+  const totalCount = payload.totalRequests ?? payload.authorizations.length;
+  const regCount = payload.regularAuthorized ?? 0;
+  const excCount = payload.exceptionAuthorized ?? 0;
+  const currentStatus = payload.orderStatus || selectedOrderDetail.value?.status;
+
+  if (authCount === 0 && currentStatus !== 'Autorizado') {
+    detailErrorMessage.value =
+      'Para desestimar todas las viandas de un pedido pendiente debés rechazar el pedido indicando un motivo obligatorio.';
+    openRejectFromDetail(targetId);
+    feedback.warning(
+      'Para rechazar la totalidad del pedido es obligatorio ingresar el motivo de rechazo.',
+    );
+    return;
+  }
+
+  pendingAuthPayload.value = { ...payload, orderId: targetId };
+
+  if (authCount === 0 && currentStatus === 'Autorizado') {
+    authConfirmTitle.value = 'Confirmar revocación total del pedido';
+    authConfirmMessage.value = `Estás por guardar 0 viandas autorizadas en el Pedido #${targetId}. El pedido pasará a estado Rechazado de forma definitiva y no podrá volver a corregirse. ¿Deseás continuar?`;
+    authConfirmText.value = 'Sí, dejar en 0 autorizadas';
+  } else {
+    authConfirmTitle.value = `Confirmar autorización del Pedido #${targetId}`;
+    authConfirmMessage.value = `¿Confirmás autorizar ${authCount} de ${totalCount} viandas (${regCount} regulares y ${excCount} por excepción) para el Pedido #${targetId}?`;
+    authConfirmText.value = 'Confirmar autorización';
+  }
+
+  showAuthConfirmDialog.value = true;
+}
+
+async function executeConfirmAuthorizations() {
+  if (!pendingAuthPayload.value) return;
+  const payload = pendingAuthPayload.value;
+  const targetId = payload.orderId;
+
   isDetailSubmitting.value = true;
   detailErrorMessage.value = '';
   try {
     await authorizeOrder(targetId, payload);
     feedback.success(`Pedido #${targetId} actualizado exitosamente.`);
+    showAuthConfirmDialog.value = false;
+    pendingAuthPayload.value = null;
     showDetailModal.value = false;
     loadOrders(pagination.value.page);
     loadDates();
   } catch (err) {
+    showAuthConfirmDialog.value = false;
+    pendingAuthPayload.value = null;
     let errorText = messageForApiError(err, 'Error al autorizar el pedido.');
     if (err.status === 409) {
       errorText = `${errorText} Se recargará el detalle.`;
       openOrderDetail(targetId);
+      loadOrders(pagination.value.page);
+      loadDates();
     }
     detailErrorMessage.value = errorText;
     feedback.error(errorText);
@@ -219,6 +302,8 @@ async function handleConfirmAuthorizations(payload) {
 function openRejectModal(orderId) {
   rejectingOrderId.value = orderId;
   rejectionReason.value = '';
+  rejectErrorMessage.value = '';
+  rejectFieldError.value = '';
   showRejectModal.value = true;
 }
 
@@ -229,6 +314,8 @@ function openRejectFromDetail(orderId) {
 
 async function handleConfirmReject(reason) {
   isRejectSubmitting.value = true;
+  rejectErrorMessage.value = '';
+  rejectFieldError.value = '';
   try {
     await rejectOrder(rejectingOrderId.value, reason);
     feedback.success(`Pedido #${rejectingOrderId.value} rechazado correctamente.`);
@@ -236,18 +323,45 @@ async function handleConfirmReject(reason) {
     loadOrders(pagination.value.page);
     loadDates();
   } catch (err) {
-    feedback.error(messageForApiError(err, 'Error al rechazar el pedido.'));
+    const reasonFieldMsg = Array.isArray(err?.fields?.reason)
+      ? err.fields.reason[0]
+      : err?.fields?.reason;
+    if (reasonFieldMsg) {
+      rejectFieldError.value = String(reasonFieldMsg);
+    }
+    const msg = messageForApiError(err, 'Error al rechazar el pedido.');
+    rejectErrorMessage.value = msg;
+    feedback.error(msg);
+    if (err?.status === 409) {
+      showRejectModal.value = false;
+      loadOrders(pagination.value.page);
+      loadDates();
+    }
   } finally {
     isRejectSubmitting.value = false;
   }
 }
 
 // Almuerzos residentes
-async function handleGenerateResidentLunches({
-  startDate: sDate,
-  endDate: eDate,
-  excludedPersonIds = [],
-}) {
+function openResidentLunchesModal() {
+  residentResult.value = null;
+  showResidentModal.value = true;
+}
+
+function promptGenerateResidentLunches(payload) {
+  pendingResidentPayload.value = payload;
+  const rangeText =
+    payload.startDate === payload.endDate
+      ? toDisplayDate(payload.startDate)
+      : `${toDisplayDate(payload.startDate)} al ${toDisplayDate(payload.endDate)}`;
+  residentConfirmMessage.value = `¿Confirmás generar los pedidos de almuerzo ya autorizados en el sector Residentes para ${payload.includedCount ?? 0} residente(s) en el período ${rangeText}?`;
+  showResidentConfirmDialog.value = true;
+}
+
+async function executeGenerateResidentLunches() {
+  if (!pendingResidentPayload.value) return;
+  const { startDate: sDate, endDate: eDate, excludedPersonIds = [] } = pendingResidentPayload.value;
+
   isResidentSubmitting.value = true;
   try {
     const res = await generateResidentLunches({
@@ -255,11 +369,25 @@ async function handleGenerateResidentLunches({
       endDate: eDate,
       excludedPersonIds,
     });
-    feedback.success(res.message || 'Almuerzos de residentes generados y autorizados con éxito.');
-    showResidentModal.value = false;
+    showResidentConfirmDialog.value = false;
+    pendingResidentPayload.value = null;
+    residentResult.value = res;
+    const genCount = res.generated_count ?? 0;
+    const omitCount = res.omitted_count ?? (res.omitted?.length || 0);
+    if (omitCount > 0) {
+      feedback.warning(
+        `Se generaron ${genCount} almuerzo(s) y se omitieron ${omitCount}. Revisá el detalle en el modal.`,
+      );
+    } else {
+      feedback.success(
+        `Se generaron y autorizaron ${genCount} almuerzo(s) de residentes con éxito.`,
+      );
+    }
     loadOrders(pagination.value.page);
     loadDates();
   } catch (err) {
+    showResidentConfirmDialog.value = false;
+    pendingResidentPayload.value = null;
     feedback.error(messageForApiError(err, 'Error al generar almuerzos de residentes.'));
   } finally {
     isResidentSubmitting.value = false;
@@ -270,6 +398,8 @@ async function handleGenerateResidentLunches({
 async function handleDownloadCsv() {
   isDownloadingCsv.value = true;
   try {
+    const currentStatus = filters.value.status;
+    const isNonAuthorizedFilter = currentStatus === 'confirmado' || currentStatus === 'rechazado';
     await downloadAuthorizedMealsCsv({
       startDate: startDate.value,
       endDate: endDate.value,
@@ -277,9 +407,15 @@ async function handleDownloadCsv() {
       mealTypeId: filters.value.mealTypeId || undefined,
       menuTypeId: filters.value.menuTypeId || undefined,
       condition: filters.value.condition || undefined,
-      status: filters.value.status || undefined,
+      status: isNonAuthorizedFilter ? undefined : currentStatus || undefined,
     });
-    feedback.success('Detalle de comensales CSV descargado con éxito.');
+    if (isNonAuthorizedFilter) {
+      feedback.warning(
+        'El estado filtrado no contiene viandas aprobadas; se exportaron todas las comidas autorizadas del período.',
+      );
+    } else {
+      feedback.success('Detalle de comensales CSV descargado con éxito.');
+    }
   } catch (err) {
     feedback.error(messageForApiError(err, 'Error al descargar el archivo CSV.'));
   } finally {
@@ -287,10 +423,15 @@ async function handleDownloadCsv() {
   }
 }
 
-async function handleDownloadSummaryCsv() {
+async function handleDownloadSummaryCsv(agrupamiento = '') {
   isDownloadingCsv.value = true;
   try {
+    const filenameMap = {
+      sector: 'resumen-sectores-autorizaciones.csv',
+      dia: 'resumen-diario-autorizaciones.csv',
+    };
     await downloadAuthorizationsSummaryCsv({
+      filename: filenameMap[agrupamiento] || 'resumen-totales-autorizaciones.csv',
       startDate: startDate.value,
       endDate: endDate.value,
       sectorId: filters.value.sectorId || undefined,
@@ -298,6 +439,7 @@ async function handleDownloadSummaryCsv() {
       menuTypeId: filters.value.menuTypeId || undefined,
       condition: filters.value.condition || undefined,
       status: filters.value.status || undefined,
+      agrupamiento: agrupamiento || undefined,
     });
     feedback.success('Resumen de totales CSV descargado con éxito.');
   } catch (err) {
@@ -312,6 +454,15 @@ onMounted(async () => {
     sectors.value = await listSectors();
   } catch {
     sectors.value = [];
+  }
+  try {
+    const resMenus = await getMenuTypes();
+    const list = Array.isArray(resMenus) ? resMenus : resMenus?.data || [];
+    if (list.length > 0) {
+      menuTypes.value = list;
+    }
+  } catch {
+    // Mantiene los tipos de menú por defecto si falla la consulta
   }
   loadOrders(1);
   loadDates();
@@ -365,16 +516,48 @@ onMounted(async () => {
           </button>
           <ul class="dropdown-menu dropdown-menu-end shadow border-0">
             <li>
-              <button class="dropdown-item py-2" type="button" @click="handleDownloadCsv">
+              <button
+                class="dropdown-item py-2"
+                type="button"
+                :disabled="isDownloadingCsv"
+                @click="handleDownloadCsv"
+              >
                 <div class="fw-semibold">Detalle de Comensales</div>
-                <div class="small text-muted">Personas, DNI, comidas y menú</div>
+                <div class="small text-muted">Personas autorizadas, DNI, comidas y menú</div>
               </button>
             </li>
             <li><hr class="dropdown-divider" /></li>
             <li>
-              <button class="dropdown-item py-2" type="button" @click="handleDownloadSummaryCsv">
-                <div class="fw-semibold">Resumen de Totales</div>
-                <div class="small text-muted">Totales por sector, comida y menú</div>
+              <button
+                class="dropdown-item py-2"
+                type="button"
+                :disabled="isDownloadingCsv"
+                @click="handleDownloadSummaryCsv('')"
+              >
+                <div class="fw-semibold">Resumen por Comida y Menú</div>
+                <div class="small text-muted">Totales desglosados por comida y tipo de menú</div>
+              </button>
+            </li>
+            <li>
+              <button
+                class="dropdown-item py-2"
+                type="button"
+                :disabled="isDownloadingCsv"
+                @click="handleDownloadSummaryCsv('sector')"
+              >
+                <div class="fw-semibold">Resumen por Sector</div>
+                <div class="small text-muted">Totales consolidados por sector hospitalario</div>
+              </button>
+            </li>
+            <li>
+              <button
+                class="dropdown-item py-2"
+                type="button"
+                :disabled="isDownloadingCsv"
+                @click="handleDownloadSummaryCsv('dia')"
+              >
+                <div class="fw-semibold">Resumen por Día</div>
+                <div class="small text-muted">Totales consolidados por fecha del período</div>
               </button>
             </li>
           </ul>
@@ -383,7 +566,7 @@ onMounted(async () => {
         <button
           type="button"
           class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2"
-          @click="showResidentModal = true"
+          @click="openResidentLunchesModal"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -413,6 +596,8 @@ onMounted(async () => {
       :view-mode="viewMode"
       :period-label="periodLabel"
       :sectors="sectors"
+      :meal-types="mealTypes"
+      :menu-types="menuTypes"
       :active-dates="activeDates"
       @update:start-date="handleStartDateChange"
       @update:end-date="handleEndDateChange"
@@ -478,7 +663,7 @@ onMounted(async () => {
         showDetailModal = false;
         detailErrorMessage = '';
       "
-      @confirm="handleConfirmAuthorizations"
+      @confirm="promptConfirmAuthorizations"
       @reject="openRejectFromDetail"
       @clear-error="detailErrorMessage = ''"
     />
@@ -488,15 +673,54 @@ onMounted(async () => {
       :show="showRejectModal"
       :order-id="rejectingOrderId"
       :loading="isRejectSubmitting"
+      :error-message="rejectErrorMessage"
+      :field-error="rejectFieldError"
       @close="showRejectModal = false"
       @confirm="handleConfirmReject"
+      @clear-error="
+        rejectErrorMessage = '';
+        rejectFieldError = '';
+      "
     />
 
     <ResidentLunchesModal
       :show="showResidentModal"
       :loading="isResidentSubmitting"
-      @close="showResidentModal = false"
-      @confirm="handleGenerateResidentLunches"
+      :result="residentResult"
+      @close="
+        showResidentModal = false;
+        residentResult = null;
+      "
+      @reset-result="residentResult = null"
+      @confirm="promptGenerateResidentLunches"
+    />
+
+    <ConfirmDialog
+      v-if="showAuthConfirmDialog"
+      :title="authConfirmTitle"
+      :message="authConfirmMessage"
+      :confirm-text="authConfirmText"
+      cancel-text="Volver a revisar"
+      :pending="isDetailSubmitting"
+      @confirm="executeConfirmAuthorizations"
+      @cancel="
+        showAuthConfirmDialog = false;
+        pendingAuthPayload = null;
+      "
+    />
+
+    <ConfirmDialog
+      v-if="showResidentConfirmDialog"
+      title="Confirmar generación de almuerzos"
+      :message="residentConfirmMessage"
+      confirm-text="Sí, generar almuerzos"
+      cancel-text="Cancelar"
+      :pending="isResidentSubmitting"
+      @confirm="executeGenerateResidentLunches"
+      @cancel="
+        showResidentConfirmDialog = false;
+        pendingResidentPayload = null;
+      "
     />
   </div>
 </template>
