@@ -10,6 +10,7 @@ import {
   getSectorPersonnel,
   getPersonnelTypes,
   deletePersonnel,
+  getPersonnel,
 } from '../../services/personnel.js';
 import { getSectorQuotas, getMenuTypes } from '../../services/quotas.js';
 import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
@@ -197,14 +198,28 @@ onMounted(async () => {
             }
             const exists = personnelList.value.some((p) => p.id === pId);
             if (!exists) {
+              let personData = null;
+              try {
+                personData = await getPersonnel(pId);
+              } catch {
+                // Fallback si falla la llamada puntual
+              }
+              const pType = personData?.personnel_type?.name;
+              const isRes = pType
+                ? pType.toLowerCase() === 'residente'
+                : personData?.is_resident !== undefined
+                  ? Boolean(personData.is_resident)
+                  : true; // Fallback: quien no esté precargado del sector es comensal externo / residente
               personnelList.value.push({
                 id: pId,
-                first_name: req.personnel_first_name || '',
-                last_name: req.personnel_last_name || '',
-                dni: req.personnel_dni || '',
-                menu_type: { id: req.menu_type_id, name: req.menu_type },
-                personnel_type: { name: 'Personal Fijo' },
-                is_resident: false,
+                first_name: personData?.first_name || req.personnel_first_name || '',
+                last_name: personData?.last_name || req.personnel_last_name || '',
+                dni: personData?.dni || req.personnel_dni || '',
+                menu_type: personData?.menu_type || { id: req.menu_type_id, name: req.menu_type },
+                personnel_type: personData?.personnel_type || {
+                  name: isRes ? 'Residente' : 'Personal Fijo',
+                },
+                is_resident: isRes,
               });
             }
           }
@@ -313,6 +328,26 @@ function handleRemoveResident(personId) {
   });
 }
 
+// Recarga el personal del sector preservando los residentes agregados a la grilla
+async function reloadSectorPersonnelPreservingResidents() {
+  const sectorId = sessionStore.user?.sector?.id;
+  if (!sectorId) return;
+
+  const keptResidents = personnelList.value.filter(
+    (p) => p.personnel_type?.name === 'Residente' || p.is_resident === true,
+  );
+
+  const sectorPeople = await loadAllSectorPersonnel(sectorId);
+  const byId = new Map(sectorPeople.map((p) => [p.id, p]));
+
+  // Los residentes sumados manualmente no son del sector: se reincorporan a la grilla
+  for (const r of keptResidents) {
+    if (!byId.has(r.id)) byId.set(r.id, r);
+  }
+
+  personnelList.value = Array.from(byId.values());
+}
+
 // Abrir modal para crear personal fijo
 function openCreatePersonnelModal() {
   personnelToEdit.value = null;
@@ -327,13 +362,10 @@ function handleEditPersonnel(person) {
 
 // Al guardar personal fijo (alta o edición)
 async function handlePersonnelSaved({ isEditing }) {
-  const sectorId = sessionStore.user?.sector?.id;
-  if (sectorId) {
-    try {
-      personnelList.value = await loadAllSectorPersonnel(sectorId);
-    } catch (e) {
-      console.error('Error al recargar personal:', e);
-    }
+  try {
+    await reloadSectorPersonnelPreservingResidents();
+  } catch (e) {
+    console.error('Error al recargar personal:', e);
   }
   feedback.success(
     isEditing
@@ -359,11 +391,8 @@ async function confirmDeletePersonnel() {
     mealHours.value.forEach((m) => {
       selectedMeals.value[m.id] = (selectedMeals.value[m.id] || []).filter((id) => id !== pId);
     });
-    // Recargar la lista de personal
-    const sectorId = sessionStore.user?.sector?.id;
-    if (sectorId) {
-      personnelList.value = await loadAllSectorPersonnel(sectorId);
-    }
+    // Recargar la lista de personal preservando residentes
+    await reloadSectorPersonnelPreservingResidents();
     feedback.success('Ficha de personal dada de baja exitosamente.');
     showDeleteConfirm.value = false;
     personToDelete.value = null;
@@ -640,11 +669,7 @@ async function handleSubmit() {
       </div>
 
       <!-- Resumen de Cupos y Estimaciones en vivo -->
-      <QuotaSummary
-        :meal-hours="mealHours"
-        :estimates="estimates"
-        :menu-counts="menuCounts"
-      />
+      <QuotaSummary :meal-hours="mealHours" :estimates="estimates" :menu-counts="menuCounts" />
 
       <!-- Grilla interactiva de comidas -->
       <PersonMealGrid

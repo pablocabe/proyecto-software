@@ -93,6 +93,14 @@ export async function listActiveResidents() {
 }
 
 /**
+ * Obtiene el detalle de una persona por ID.
+ * @param {number} id
+ */
+export async function getPersonnel(id) {
+  return await apiRequest(`/api/personnel/${id}`);
+}
+
+/**
  * Crea una ficha de personal (Personal Fijo).
  * @param {Object} payload { first_name, last_name, dni, personnel_type_id, sector_id, menu_type_id, is_active }
  */
