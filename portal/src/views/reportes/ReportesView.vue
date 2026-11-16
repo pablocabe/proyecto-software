@@ -122,6 +122,17 @@ async function applyFilters() {
     return;
   }
 
+   if (!filters.startDate || !filters.endDate) {
+    reportsError.value = 'Tenés que seleccionar una fecha desde y una fecha hasta.';
+    return;
+  }
+
+  if (filters.startDate > filters.endDate) {
+    reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
+    return;
+  }
+
+
   loading.value = true;
   reportsError.value = '';
 
