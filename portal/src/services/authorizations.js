@@ -13,7 +13,7 @@ import { apiDownload, apiRequest, buildQueryString } from './api.js';
  * @param {number} [filters.mealTypeId] - ID del tipo de comida (1: Desayuno, 2: Almuerzo, etc.).
  * @param {number} [filters.menuTypeId] - ID del tipo de menú (1: General, 2: Veg, etc.).
  * @param {string} [filters.condition] - 'regular' o 'excepcion'.
- * @param {string} [filters.status] - 'confirmado' (pendiente), 'autorizado' o 'rechazado'.
+ * @param {string} [filters.status] - 'confirmado', 'en revisión', 'autorizado' o 'rechazado'.
  * @param {number} [filters.page=1] - Número de página.
  * @param {number} [filters.perPage=25] - Registros por página.
  * @return {Promise<{data: Array, pagination: Object}>}
@@ -126,7 +126,7 @@ export async function rejectOrder(requestId, reason) {
  * @param {string} options.startDate - Fecha inicial YYYY-MM-DD.
  * @param {string} [options.endDate] - Fecha final YYYY-MM-DD (si se omite, usa startDate).
  * @param {number[]} [options.excludedPersonIds=[]] - IDs de residentes a excluir puntualmente.
- * @return {Promise<{message: string, created_orders: number, total_lunches: number}>}
+ * @return {Promise<{message: string, generated_count: number, omitted_count: number, omitted: Array<{person_name: string, date: string, reason: string}>}>}
  */
 export async function generateResidentLunches({ startDate, endDate, excludedPersonIds = [] } = {}) {
   if (!startDate) {
@@ -153,6 +153,7 @@ function buildCsvExportQuery({
   menuTypeId,
   condition,
   status,
+  agrupamiento,
 } = {}) {
   if (!startDate || !endDate) {
     throw new Error('El rango de fechas es obligatorio para exportar.');
@@ -167,6 +168,7 @@ function buildCsvExportQuery({
     menu_type_id: menuTypeId,
     condition,
     status,
+    agrupamiento,
   });
 }
 

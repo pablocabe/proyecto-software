@@ -1,5 +1,6 @@
 <script setup>
 import { toDisplayDate } from '../../utils/dates.js';
+import { DEFAULT_MEAL_HOURS } from '../../utils/mealHours.js';
 
 defineProps({
   startDate: {
@@ -41,6 +42,18 @@ defineProps({
   sectors: {
     type: Array,
     default: () => [],
+  },
+  mealTypes: {
+    type: Array,
+    default: () => DEFAULT_MEAL_HOURS,
+  },
+  menuTypes: {
+    type: Array,
+    default: () => [
+      { id: 1, name: 'General' },
+      { id: 2, name: 'Vegetariano' },
+      { id: 3, name: 'Celiaco' },
+    ],
   },
   activeDates: {
     type: Array,
@@ -133,10 +146,7 @@ const emit = defineEmits([
             :value="startDate"
             type="date"
             class="form-control form-control-sm"
-            @input="
-              emit('update:startDate', $event.target.value);
-              emit('change');
-            "
+            @input="emit('update:startDate', $event.target.value)"
           />
         </div>
 
@@ -150,10 +160,7 @@ const emit = defineEmits([
             type="date"
             class="form-control form-control-sm"
             :min="startDate"
-            @input="
-              emit('update:endDate', $event.target.value);
-              emit('change');
-            "
+            @input="emit('update:endDate', $event.target.value)"
           />
         </div>
 
@@ -191,10 +198,9 @@ const emit = defineEmits([
             "
           >
             <option value="">Todas</option>
-            <option value="1">Desayuno</option>
-            <option value="2">Almuerzo</option>
-            <option value="3">Merienda</option>
-            <option value="4">Cena</option>
+            <option v-for="meal in mealTypes" :key="meal.id" :value="meal.id">
+              {{ meal.name }}
+            </option>
           </select>
         </div>
 
@@ -210,9 +216,9 @@ const emit = defineEmits([
             "
           >
             <option value="">Todos</option>
-            <option value="1">General</option>
-            <option value="2">Vegetariano</option>
-            <option value="3">Celíaco</option>
+            <option v-for="menu in menuTypes" :key="menu.id" :value="menu.id">
+              {{ menu.name }}
+            </option>
           </select>
         </div>
 
@@ -248,7 +254,8 @@ const emit = defineEmits([
               emit('change');
             "
           >
-            <option value="confirmado">Pendientes</option>
+            <option value="confirmado">Confirmados</option>
+            <option value="en revisión">En revisión</option>
             <option value="autorizado">Autorizados</option>
             <option value="rechazado">Rechazados</option>
             <option value="">Todos</option>
@@ -268,6 +275,7 @@ const emit = defineEmits([
             :class="
               startDate === d.date && endDate === d.date ? 'btn-primary' : 'btn-outline-secondary'
             "
+            :aria-pressed="startDate === d.date && endDate === d.date"
             style="font-size: 0.75rem; padding: 2px 8px"
             @click="emit('quick-date', d.date)"
           >
