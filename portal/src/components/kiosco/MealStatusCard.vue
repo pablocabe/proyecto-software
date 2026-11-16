@@ -2,10 +2,10 @@
 import { computed } from 'vue';
 
 const props = defineProps({
-  mealName: { type: String, required: true }, // Ej: 'Desayuno', 'Almuerzo'
-  status: { type: String, required: true }, // 'pending', 'delivered', 'unauthorized'
-  menuType: { type: String, default: '' }, // Ej: 'General', 'Hiposódico'
-  modelValue: { type: Boolean, default: false }, // Para el v-model (checkbox)
+  mealName: { type: String, required: true },
+  status: { type: String, required: true }, // 'pending' | 'delivered' | 'unauthorized'
+  menuType: { type: String, default: '' },
+  modelValue: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -16,13 +16,10 @@ const toggle = () => {
   }
 };
 
-const cardStyles = computed(() => {
-  if (props.status === 'pending') {
-    return props.modelValue
-      ? 'border-primary bg-primary text-white shadow'
-      : 'border-secondary shadow-sm';
-  }
-  return 'border-secondary text-muted opacity-75';
+const cardClass = computed(() => {
+  const base = `kiosk-meal-card kiosk-meal-card--${props.status}`;
+  if (props.status === 'pending' && props.modelValue) return `${base} is-selected`;
+  return base;
 });
 
 const statusText = computed(() => {
@@ -35,30 +32,25 @@ const statusText = computed(() => {
 <template>
   <div
     class="card mb-3 rounded-4"
-    :class="[cardStyles, status === 'pending' ? 'cursor-pointer' : '']"
-    style="min-height: 80px; transition: all 0.2s; border-width: 2px"
+    :class="[cardClass, status === 'pending' ? 'cursor-pointer' : '']"
     @click="toggle"
   >
     <div class="card-body d-flex align-items-center justify-content-between p-3">
-      <!-- Info de la comida -->
       <div>
         <h5 class="card-title fw-bold mb-1 fs-4">{{ mealName }}</h5>
         <div class="d-flex align-items-center gap-2" style="font-size: 1.1rem">
-          <!-- Íconos según estado -->
-          <span v-if="status === 'pending'">🕒</span>
-          <span v-else-if="status === 'delivered'">✅</span>
-          <span v-else>❌</span>
+          <span v-if="status === 'pending'" aria-hidden="true">🕒</span>
+          <span v-else-if="status === 'delivered'" aria-hidden="true">✅</span>
+          <span v-else aria-hidden="true">❌</span>
 
           <span class="fw-semibold">{{ statusText }}</span>
-          <span v-if="menuType" class="badge bg-secondary ms-2">{{ menuType }}</span>
+          <span v-if="menuType" class="badge kiosk-meal-card__badge ms-2">{{ menuType }}</span>
         </div>
       </div>
 
-      <!-- Checkbox grandote solo para las pendientes -->
       <div v-if="status === 'pending'" class="ms-3">
         <div
-          class="rounded-circle border border-3 d-flex align-items-center justify-content-center"
-          :class="modelValue ? 'border-white bg-light text-primary' : 'border-secondary'"
+          class="kiosk-meal-card__check rounded-circle border border-3 d-flex align-items-center justify-content-center"
           style="width: 48px; height: 48px"
         >
           <span v-if="modelValue" class="fs-3 fw-bold">✓</span>

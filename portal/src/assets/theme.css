@@ -784,6 +784,69 @@ hr {
   opacity: 1;
 }
 
+/* Estados de comida: color + ícono + texto (claro y oscuro vía tokens). */
+.kiosk-meal-card {
+  background-color: var(--surface);
+  color: var(--fg);
+  border-width: 2px;
+  border-style: solid;
+  min-height: 80px;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
+}
+
+.kiosk-meal-card--pending {
+  border-color: var(--border);
+}
+
+.kiosk-meal-card--pending.is-selected {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0.5rem 1rem color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.kiosk-meal-card--pending.is-selected .kiosk-meal-card__badge {
+  background-color: color-mix(in srgb, var(--on-accent) 18%, transparent);
+  color: var(--on-accent);
+}
+
+.kiosk-meal-card--pending .kiosk-meal-card__check {
+  border-color: var(--border);
+  color: var(--accent);
+}
+
+.kiosk-meal-card--pending.is-selected .kiosk-meal-card__check {
+  border-color: var(--on-accent);
+  background-color: color-mix(in srgb, var(--on-accent) 92%, var(--accent));
+  color: var(--accent);
+}
+
+.kiosk-meal-card--delivered {
+  background-color: color-mix(in srgb, var(--positive) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--positive) 55%, var(--border));
+  color: color-mix(in srgb, var(--positive) 82%, var(--fg));
+}
+
+.kiosk-meal-card--delivered .kiosk-meal-card__badge {
+  background-color: color-mix(in srgb, var(--positive) 22%, var(--surface));
+  color: color-mix(in srgb, var(--positive) 75%, var(--fg));
+}
+
+.kiosk-meal-card--unauthorized {
+  background-color: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--border));
+  color: color-mix(in srgb, var(--danger) 78%, var(--fg));
+}
+
+.kiosk-meal-card--unauthorized .kiosk-meal-card__badge {
+  background-color: color-mix(in srgb, var(--danger) 18%, var(--surface));
+  color: color-mix(in srgb, var(--danger) 72%, var(--fg));
+}
+
 @media (orientation: portrait) and (max-width: 520px) {
   .kiosk-side-panel {
     width: 100vw;
