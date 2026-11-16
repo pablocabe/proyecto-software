@@ -1,11 +1,12 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import { listQuotas, createQuota, updateQuota, deleteQuota } from '../../services/quotas.js';
 import { readPaginated } from '../../services/pagination.js';
 import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
 import { messageForApiError } from '../../utils/httpErrors.js';
+import { resolveMealHours } from '../../utils/mealHours.js';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
 import AppPagination from '../../components/ui/AppPagination.vue';
@@ -27,13 +28,11 @@ const page = ref(1);
 const totalPages = ref(1);
 const totalRecords = ref(0);
 
-// Nombres de comida
-const mealNames = {
-  1: 'Desayuno',
-  2: 'Almuerzo',
-  3: 'Merienda',
-  4: 'Cena',
-};
+// Misma fuente que pedidos/kiosco: meal_hours de GET /api/configuration.
+const mealHours = computed(() => resolveMealHours(configStore.mealHours));
+const mealNames = computed(() =>
+  Object.fromEntries(mealHours.value.map((meal) => [meal.id, meal.name])),
+);
 
 // Modal de Creación / Edición
 const showModal = ref(false);
@@ -254,10 +253,9 @@ onMounted(async () => {
               @change="handleFilter"
             >
               <option value="">Todas las comidas</option>
-              <option value="1">Desayuno</option>
-              <option value="2">Almuerzo</option>
-              <option value="3">Merienda</option>
-              <option value="4">Cena</option>
+              <option v-for="meal in mealHours" :key="meal.id" :value="meal.id">
+                {{ meal.name }}
+              </option>
             </select>
           </div>
 
@@ -317,6 +315,7 @@ onMounted(async () => {
       :quota="editingQuota"
       :loading="modalLoading"
       :sectors="sectors"
+      :meal-types="mealHours"
       :existing-quotas="quotas"
       :error-message="modalErrorMessage"
       @close="

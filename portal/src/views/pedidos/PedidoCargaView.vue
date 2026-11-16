@@ -6,17 +6,25 @@ import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { createOrders, updateOrder, getOrder } from '../../services/requests.js';
-import { getSectorPersonnel, getPersonnelTypes } from '../../services/personnel.js';
-import { getSectorQuotas } from '../../services/quotas.js';
+import {
+  getSectorPersonnel,
+  getPersonnelTypes,
+  deletePersonnel,
+} from '../../services/personnel.js';
+import { getSectorQuotas, getMenuTypes } from '../../services/quotas.js';
 import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
-import { estimateQuotaConditions } from '../../utils/quotaEstimate.js';
+import { estimateQuotaConditions, estimateMenuCounts } from '../../utils/quotaEstimate.js';
 import { messageForApiError } from '../../utils/httpErrors.js';
+import { resolveMealHours } from '../../utils/mealHours.js';
 
 import CutoffBanner from '../../components/pedidos/CutoffBanner.vue';
 import QuotaSummary from '../../components/pedidos/QuotaSummary.vue';
 import ResidentSearch from '../../components/pedidos/ResidentSearch.vue';
 import PersonMealGrid from '../../components/pedidos/PersonMealGrid.vue';
+import PersonnelFixedForm from '../../components/pedidos/PersonnelFixedForm.vue';
+import OrderPreviewByDay from '../../components/pedidos/OrderPreviewByDay.vue';
+import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 
 const router = useRouter();
@@ -37,6 +45,18 @@ const showResidentModal = ref(false);
 const personnelList = ref([]);
 const quotas = ref([]);
 const residenteTypeId = ref(null);
+const fijoTypeId = ref(null);
+const menuTypes = ref([]);
+
+// Modales de Personal Fijo
+const showPersonnelModal = ref(false);
+const personnelToEdit = ref(null);
+const showDeleteConfirm = ref(false);
+const personToDelete = ref(null);
+const deletingPersonnel = ref(false);
+
+// Errores de validación junto al campo
+const fieldErrors = ref({ meals: '', period: '' });
 
 // Formulario de fechas y periodicidad
 const periodicity = ref('diaria'); // 'diaria' | 'semanal' | 'mensual'
@@ -61,15 +81,7 @@ const residentConflict = ref(null);
 // Horario de corte
 const cutoffTime = computed(() => configStore.orderCutoff || '18:00');
 const minOrderDate = computed(() => getFirstAvailableDate(cutoffTime.value));
-const mealHours = computed(
-  () =>
-    configStore.mealHours || [
-      { id: 1, name: 'Desayuno' },
-      { id: 2, name: 'Almuerzo' },
-      { id: 3, name: 'Merienda' },
-      { id: 4, name: 'Cena' },
-    ],
-);
+const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 
 // Cálculo de si la fecha seleccionada está abierta
 const isCurrentDateOpen = computed(() => {
@@ -98,6 +110,24 @@ const estimates = computed(() => {
   return estimateQuotaConditions(selectedMeals.value, quotas.value);
 });
 
+// Desglose en vivo de viandas seleccionadas por tipo de menú (General, Vegetariano, etc.)
+const menuCounts = computed(() => {
+  return estimateMenuCounts(selectedMeals.value, personnelList.value);
+});
+
+// Carga todo el personal del sector paginando según itemsPerPage de configuración
+async function loadAllSectorPersonnel(sectorId) {
+  const perPage = configStore.itemsPerPage || 25;
+  const first = await getSectorPersonnel(sectorId, { page: 1, perPage });
+  let items = Array.isArray(first) ? first : first?.data || [];
+  const totalPages = first?.pagination?.total_pages || 1;
+  for (let page = 2; page <= totalPages; page++) {
+    const next = await getSectorPersonnel(sectorId, { page, perPage });
+    items = items.concat(Array.isArray(next) ? next : next?.data || []);
+  }
+  return items;
+}
+
 // Carga inicial
 onMounted(async () => {
   const sectorId = sessionStore.user?.sector?.id;
@@ -113,10 +143,11 @@ onMounted(async () => {
   endDate.value = addDays(firstOpen, 6);
 
   try {
-    const [personnelRes, quotasRes, typesRes] = await Promise.allSettled([
-      getSectorPersonnel(sectorId, { perPage: 150 }),
+    const [personnelRes, quotasRes, typesRes, menusRes] = await Promise.allSettled([
+      loadAllSectorPersonnel(sectorId),
       getSectorQuotas(),
       getPersonnelTypes(),
+      getMenuTypes(),
     ]);
 
     if (personnelRes.status === 'fulfilled') {
@@ -137,10 +168,16 @@ onMounted(async () => {
 
     if (typesRes.status === 'fulfilled') {
       const tVal = typesRes.value?.data || typesRes.value || [];
-      const resType = (Array.isArray(tVal) ? tVal : []).find(
-        (t) => t.name?.toLowerCase() === 'residente',
-      );
+      const typesList = Array.isArray(tVal) ? tVal : [];
+      const resType = typesList.find((t) => t.name?.toLowerCase() === 'residente');
       if (resType) residenteTypeId.value = resType.id;
+      const fType = typesList.find((t) => t.name?.toLowerCase() === 'personal fijo');
+      if (fType) fijoTypeId.value = fType.id;
+    }
+
+    if (menusRes.status === 'fulfilled') {
+      const mVal = menusRes.value?.data || menusRes.value || [];
+      menuTypes.value = Array.isArray(mVal) ? mVal : [];
     }
 
     // Si viene en modo edición (?edit=ID), precargar los datos del pedido
@@ -166,8 +203,8 @@ onMounted(async () => {
                 last_name: req.personnel_last_name || '',
                 dni: req.personnel_dni || '',
                 menu_type: { id: req.menu_type_id, name: req.menu_type },
-                personnel_type: { name: 'Residente' },
-                is_resident: true,
+                personnel_type: { name: 'Personal Fijo' },
+                is_resident: false,
               });
             }
           }
@@ -209,6 +246,7 @@ watch(periodicity, (newVal) => {
 
 // Manejo de checkboxes de comida
 function handleToggleMeal({ mealId, personId }) {
+  fieldErrors.value.meals = '';
   const list = [...(selectedMeals.value[mealId] || [])];
   const idx = list.indexOf(personId);
   if (idx >= 0) {
@@ -221,6 +259,7 @@ function handleToggleMeal({ mealId, personId }) {
 
 // Acción masiva: marcar/desmarcar comida para todos
 function handleSelectAllMeal(mealId) {
+  fieldErrors.value.meals = '';
   const currentList = selectedMeals.value[mealId] || [];
   const allIds = personnelList.value.map((p) => p.id);
   const allSelected = allIds.every((id) => currentList.includes(id));
@@ -239,6 +278,7 @@ function handleSelectAllMeal(mealId) {
 
 // Acción masiva: marcar/desmarcar las 4 comidas para una persona
 function handleSelectAllPerson(personId) {
+  fieldErrors.value.meals = '';
   const ids = mealHours.value.map((m) => m.id);
   const hasAll = ids.every((mId) => (selectedMeals.value[mId] || []).includes(personId));
 
@@ -273,8 +313,70 @@ function handleRemoveResident(personId) {
   });
 }
 
+// Abrir modal para crear personal fijo
+function openCreatePersonnelModal() {
+  personnelToEdit.value = null;
+  showPersonnelModal.value = true;
+}
+
+// Abrir modal para editar personal fijo
+function handleEditPersonnel(person) {
+  personnelToEdit.value = person;
+  showPersonnelModal.value = true;
+}
+
+// Al guardar personal fijo (alta o edición)
+async function handlePersonnelSaved({ isEditing }) {
+  const sectorId = sessionStore.user?.sector?.id;
+  if (sectorId) {
+    try {
+      personnelList.value = await loadAllSectorPersonnel(sectorId);
+    } catch (e) {
+      console.error('Error al recargar personal:', e);
+    }
+  }
+  feedback.success(
+    isEditing
+      ? 'Ficha de personal actualizada correctamente.'
+      : 'Personal fijo registrado exitosamente en tu sector.',
+  );
+}
+
+// Solicitar confirmación para dar de baja personal fijo
+function handleDeletePersonnel(person) {
+  personToDelete.value = person;
+  showDeleteConfirm.value = true;
+}
+
+// Confirmar baja/eliminación
+async function confirmDeletePersonnel() {
+  if (!personToDelete.value) return;
+  deletingPersonnel.value = true;
+  try {
+    await deletePersonnel(personToDelete.value.id);
+    const pId = personToDelete.value.id;
+    // Quitar de las comidas seleccionadas si estaba tildado
+    mealHours.value.forEach((m) => {
+      selectedMeals.value[m.id] = (selectedMeals.value[m.id] || []).filter((id) => id !== pId);
+    });
+    // Recargar la lista de personal
+    const sectorId = sessionStore.user?.sector?.id;
+    if (sectorId) {
+      personnelList.value = await loadAllSectorPersonnel(sectorId);
+    }
+    feedback.success('Ficha de personal dada de baja exitosamente.');
+    showDeleteConfirm.value = false;
+    personToDelete.value = null;
+  } catch (err) {
+    feedback.error(messageForApiError(err, 'No se pudo dar de baja la ficha de personal.'));
+  } finally {
+    deletingPersonnel.value = false;
+  }
+}
+
 // Toggle de exclusión de día puntual en semanal/mensual
 function toggleExcludeDay(dateStr) {
+  fieldErrors.value.period = '';
   const idx = excludedDates.value.indexOf(dateStr);
   if (idx >= 0) {
     excludedDates.value.splice(idx, 1);
@@ -283,10 +385,15 @@ function toggleExcludeDay(dateStr) {
   }
 }
 
+watch([singleDate, startDate, endDate, periodicity], () => {
+  fieldErrors.value.period = '';
+});
+
 // Envío del pedido a la API
 async function handleSubmit() {
   conflictDates.value = [];
   residentConflict.value = null;
+  fieldErrors.value = { meals: '', period: '' };
 
   // Validación: al menos una vianda seleccionada
   const totalSelected = Object.values(selectedMeals.value).reduce(
@@ -294,12 +401,16 @@ async function handleSubmit() {
     0,
   );
   if (totalSelected === 0) {
+    fieldErrors.value.meals =
+      'Debés seleccionar al menos una comida en la grilla para registrar el pedido.';
     feedback.error('Debés seleccionar al menos una comida para alguna persona.');
     return;
   }
 
   // Validación de días a cargar
   if (targetDays.value.length === 0) {
+    fieldErrors.value.period =
+      'No hay días válidos para registrar. No podés excluir todos los días del período seleccionado.';
     feedback.error('No hay días válidos para registrar (excluiste todos los días del período).');
     return;
   }
@@ -370,7 +481,10 @@ async function handleSubmit() {
           </span>
         </div>
       </div>
-      <div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-primary" @click="openCreatePersonnelModal">
+          + Nuevo personal fijo
+        </button>
         <button type="button" class="btn btn-outline-primary" @click="showResidentModal = true">
           + Buscar y sumar residente
         </button>
@@ -517,11 +631,20 @@ async function handleSubmit() {
               Total de pedidos que se registrarán: <strong>{{ targetDays.length }} días</strong>.
             </div>
           </div>
+
+          <!-- Mensaje de error si se excluyeron todos los días -->
+          <div v-if="fieldErrors.period" class="alert alert-danger py-2 mt-3 mb-0 small">
+            {{ fieldErrors.period }}
+          </div>
         </div>
       </div>
 
       <!-- Resumen de Cupos y Estimaciones en vivo -->
-      <QuotaSummary :meal-hours="mealHours" :estimates="estimates" />
+      <QuotaSummary
+        :meal-hours="mealHours"
+        :estimates="estimates"
+        :menu-counts="menuCounts"
+      />
 
       <!-- Grilla interactiva de comidas -->
       <PersonMealGrid
@@ -534,6 +657,22 @@ async function handleSubmit() {
         @select-all-meal="handleSelectAllMeal"
         @select-all-person="handleSelectAllPerson"
         @remove-resident="handleRemoveResident"
+        @edit-personnel="handleEditPersonnel"
+        @delete-personnel="handleDeletePersonnel"
+      />
+
+      <!-- Mensaje de error si no se seleccionó ninguna vianda -->
+      <div v-if="fieldErrors.meals" class="alert alert-danger py-2 my-2 small">
+        {{ fieldErrors.meals }}
+      </div>
+
+      <!-- Vista previa detallada por día para pedidos semanales o mensuales -->
+      <OrderPreviewByDay
+        v-if="periodicity !== 'diaria'"
+        :target-days="targetDays"
+        :selected-meals="selectedMeals"
+        :personnel-list="personnelList"
+        :meal-hours="mealHours"
       />
 
       <!-- Botón de Confirmación -->
@@ -566,6 +705,28 @@ async function handleSubmit() {
       :existing-person-ids="personnelList.map((p) => p.id)"
       @close="showResidentModal = false"
       @add-resident="handleAddResident"
+    />
+
+    <!-- Modal para crear o editar Personal Fijo -->
+    <PersonnelFixedForm
+      :show="showPersonnelModal"
+      :person="personnelToEdit"
+      :sector="sessionStore.user?.sector || { id: 0, name: '' }"
+      :personnel-type-id="fijoTypeId || 1"
+      :menu-types="menuTypes"
+      @close="showPersonnelModal = false"
+      @saved="handlePersonnelSaved"
+    />
+
+    <!-- Diálogo de confirmación para eliminar o dar de baja Personal Fijo -->
+    <ConfirmDialog
+      v-if="showDeleteConfirm"
+      title="Dar de baja Personal Fijo"
+      :message="`¿Estás seguro de que deseás eliminar o dar de baja a ${personToDelete?.last_name}, ${personToDelete?.first_name} (DNI ${personToDelete?.dni}) de tu sector?`"
+      confirm-text="Dar de baja"
+      :pending="deletingPersonnel"
+      @confirm="confirmDeletePersonnel"
+      @cancel="showDeleteConfirm = false"
     />
   </div>
 </template>

@@ -91,3 +91,36 @@ export async function listActiveResidents() {
 
   return items.filter((p) => (p.personnel_type?.name || '').toLowerCase() === 'residente');
 }
+
+/**
+ * Crea una ficha de personal (Personal Fijo).
+ * @param {Object} payload { first_name, last_name, dni, personnel_type_id, sector_id, menu_type_id, is_active }
+ */
+export async function createPersonnel(payload) {
+  return await apiRequest('/api/personnel', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+/**
+ * Actualiza los datos de una ficha de personal.
+ * @param {number} id
+ * @param {Object} payload { first_name, last_name, dni, personnel_type_id, sector_id, menu_type_id, is_active }
+ */
+export async function updatePersonnel(id, payload) {
+  return await apiRequest(`/api/personnel/${id}`, {
+    method: 'PUT',
+    body: payload,
+  });
+}
+
+/**
+ * Elimina una ficha de personal (o la desactiva si tiene historial).
+ * @param {number} id
+ */
+export async function deletePersonnel(id) {
+  return await apiRequest(`/api/personnel/${id}`, {
+    method: 'DELETE',
+  });
+}

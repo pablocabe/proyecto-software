@@ -45,3 +45,24 @@ export function estimateQuotaConditions(mealData, quotas = []) {
 
   return result;
 }
+
+/**
+ * Cuenta cuántas viandas seleccionadas hay en total desglosadas por tipo de menú.
+ * Cada vianda seleccionada (checkbox) toma el tipo de menú de la ficha de la persona.
+ *
+ * @param {Object} selectedMeals - { [mealTypeId]: [personId1, ...] }
+ * @param {Array} personnelList - Lista de personas con su menu_type
+ * @returns {Object} Mapa { 'General': count, 'Vegetariano': count, ... }
+ */
+export function estimateMenuCounts(selectedMeals = {}, personnelList = []) {
+  const byId = Object.fromEntries((personnelList || []).map((p) => [p.id, p]));
+  const counts = {};
+  for (const personIds of Object.values(selectedMeals || {})) {
+    for (const id of personIds || []) {
+      const person = byId[id];
+      const menuName = person?.menu_type?.name || 'General';
+      counts[menuName] = (counts[menuName] || 0) + 1;
+    }
+  }
+  return counts;
+}

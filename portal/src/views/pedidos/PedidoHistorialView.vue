@@ -6,6 +6,7 @@ import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { listOrders, deleteOrder } from '../../services/requests.js';
+import { getMenuTypes } from '../../services/quotas.js';
 import { readPaginated } from '../../services/pagination.js';
 import { toDisplayDate, toDisplayDateTime, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen } from '../../utils/cutoff.js';
@@ -36,6 +37,20 @@ const pagination = ref({
 const filterStatus = ref('');
 const filterStartDate = ref('');
 const filterEndDate = ref('');
+const filterMealTypeId = ref('');
+const filterMenuTypeId = ref('');
+
+// Catálogos para filtros
+const menuTypes = ref([]);
+const mealHours = computed(
+  () =>
+    configStore.mealHours || [
+      { id: 1, name: 'Desayuno' },
+      { id: 2, name: 'Almuerzo' },
+      { id: 3, name: 'Merienda' },
+      { id: 4, name: 'Cena' },
+    ],
+);
 
 // Horario de corte
 const cutoffTime = computed(() => configStore.orderCutoff || '18:00');
@@ -60,6 +75,8 @@ async function fetchOrders(page = 1) {
     if (filterStatus.value) params.status = filterStatus.value;
     if (filterStartDate.value) params.start_date = filterStartDate.value;
     if (filterEndDate.value) params.end_date = filterEndDate.value;
+    if (filterMealTypeId.value) params.meal_type_id = filterMealTypeId.value;
+    if (filterMenuTypeId.value) params.menu_type_id = filterMenuTypeId.value;
 
     const parsed = readPaginated(await listOrders(params));
     orders.value = parsed.items;
@@ -85,6 +102,8 @@ function handleResetFilters() {
   filterStatus.value = '';
   filterStartDate.value = '';
   filterEndDate.value = '';
+  filterMealTypeId.value = '';
+  filterMenuTypeId.value = '';
   pagination.value.page = 1;
   fetchOrders(1);
 }
@@ -143,7 +162,13 @@ function formatMealsSummary(totalsByMeal) {
     .join(', ');
 }
 
-onMounted(() => {
+onMounted(async () => {
+  try {
+    const res = await getMenuTypes();
+    menuTypes.value = Array.isArray(res) ? res : res?.data || [];
+  } catch (err) {
+    console.error('Error cargando tipos de menú:', err);
+  }
   fetchOrders(1);
 });
 </script>
@@ -172,7 +197,7 @@ onMounted(() => {
     <div class="card mb-3 shadow-sm border-0">
       <div class="card-body p-3">
         <form class="row g-2 align-items-end" @submit.prevent="handleApplyFilters">
-          <div class="col-md-3">
+          <div class="col-md-2 col-6">
             <label for="historial-estado" class="form-label small fw-semibold">Estado</label>
             <select id="historial-estado" v-model="filterStatus" class="form-select form-select-sm">
               <option value="">Todos los estados</option>
@@ -182,9 +207,31 @@ onMounted(() => {
               <option value="Rechazado">Rechazado</option>
             </select>
           </div>
-          <div class="col-md-3">
+          <div class="col-md-2 col-6">
+            <label for="historial-comida" class="form-label small fw-semibold">Comida</label>
+            <select
+              id="historial-comida"
+              v-model="filterMealTypeId"
+              class="form-select form-select-sm"
+            >
+              <option value="">Todas las comidas</option>
+              <option v-for="m in mealHours" :key="m.id" :value="m.id">
+                {{ m.name }}
+              </option>
+            </select>
+          </div>
+          <div class="col-md-2 col-6">
+            <label for="historial-menu" class="form-label small fw-semibold">Tipo de menú</label>
+            <select id="historial-menu" v-model="filterMenuTypeId" class="form-select form-select-sm">
+              <option value="">Todos los menús</option>
+              <option v-for="menu in menuTypes" :key="menu.id" :value="menu.id">
+                {{ menu.name }}
+              </option>
+            </select>
+          </div>
+          <div class="col-md-2 col-6">
             <label for="historial-desde" class="form-label small fw-semibold"
-              >Desde (fecha consumo)</label
+              >Desde (consumo)</label
             >
             <input
               id="historial-desde"
@@ -193,9 +240,9 @@ onMounted(() => {
               class="form-control form-control-sm"
             />
           </div>
-          <div class="col-md-3">
+          <div class="col-md-2 col-6">
             <label for="historial-hasta" class="form-label small fw-semibold"
-              >Hasta (fecha consumo)</label
+              >Hasta (consumo)</label
             >
             <input
               id="historial-hasta"
@@ -205,7 +252,7 @@ onMounted(() => {
               :min="filterStartDate || undefined"
             />
           </div>
-          <div class="col-md-3 d-flex gap-2">
+          <div class="col-md-2 col-12 d-flex gap-2">
             <button type="submit" class="btn btn-outline-primary btn-sm flex-fill">Filtrar</button>
             <button
               type="button"
