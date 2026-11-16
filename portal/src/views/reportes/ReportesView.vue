@@ -30,6 +30,7 @@ const menuTypes = ref([]);
 const requestsSummary = ref(null);
 const authorizationsSummary = ref(null);
 const deliveriesSummary = ref(null);
+const sectorSummary = ref(null);
 const reportsError = ref('');
 const mealColumns = [
   { key: 'meal', label: 'Comida' },
@@ -80,6 +81,26 @@ const deliveryRows = computed(() => {
   }));
 });
 
+const sectorColumns = [
+  { key: 'sector', label: 'Sector' },
+  { key: 'requested', label: 'Pedidas' },
+  { key: 'regular', label: 'Regulares' },
+  { key: 'exception', label: 'Excepciones' },
+  { key: 'resident_lunches', label: 'Almuerzos residentes' },
+];
+
+const sectorRows = computed(() => {
+  const groups = sectorSummary.value?.groups || [];
+
+  return groups.map((group) => ({
+    sector: group.key,
+    requested: group.requested,
+    regular: group.regular,
+    exception: group.exception,
+    resident_lunches: group.resident_lunches,
+  }));
+});
+
 async function applyFilters() {
   if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
     reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
@@ -99,15 +120,17 @@ async function applyFilters() {
   };
 
   try {
-    const [requests, authorizations, deliveries] = await Promise.all([
+    const [requests, authorizations, deliveries, sectorsReport] = await Promise.all([
       getRequestsSummary(params),
       getAuthorizationsSummary(params),
       getDeliveriesSummary(params),
+      getRequestsSummary({ ...params, agrupamiento: 'sector' }),
     ]);
 
     requestsSummary.value = requests;
     authorizationsSummary.value = authorizations;
     deliveriesSummary.value = deliveries;
+    sectorSummary.value = sectorsReport;
   } catch (error) {
     reportsError.value = error.message || 'No se pudieron cargar los reportes.';
   } finally {
@@ -201,4 +224,12 @@ onMounted(() => {
     :rows="deliveryRows"
     :loading="loading"
   />
+
+  <ReportTable
+  v-if="sectorSummary"
+  title="Pedidos por sector"
+  :columns="sectorColumns"
+  :rows="sectorRows"
+  :loading="loading"
+/>
 </template>
