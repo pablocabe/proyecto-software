@@ -669,11 +669,7 @@ async function handleSubmit() {
       </div>
 
       <!-- Resumen de Cupos y Estimaciones en vivo -->
-      <QuotaSummary
-        :meal-hours="mealHours"
-        :estimates="estimates"
-        :menu-counts="menuCounts"
-      />
+      <QuotaSummary :meal-hours="mealHours" :estimates="estimates" :menu-counts="menuCounts" />
 
       <!-- Grilla interactiva de comidas -->
       <PersonMealGrid

@@ -70,13 +70,15 @@ const totalMealsPerDay = computed(() => {
         Vista previa detallada por día ({{ targetDays.length }} pedidos a registrar)
       </span>
       <span class="badge badge-neutral small">
-        {{ totalMealsPerDay }} viandas/día · Total del lote: {{ totalMealsPerDay * targetDays.length }} viandas
+        {{ totalMealsPerDay }} viandas/día · Total del lote:
+        {{ totalMealsPerDay * targetDays.length }} viandas
       </span>
     </div>
 
     <div class="card-body p-3">
       <div v-if="dinersSummary.length === 0" class="text-muted small fst-italic">
-        Seleccioná viandas en la grilla para previsualizar el detalle diario que se registrará para cada fecha.
+        Seleccioná viandas en la grilla para previsualizar el detalle diario que se registrará para
+        cada fecha.
       </div>
 
       <div v-else class="row g-2" style="max-height: 380px; overflow-y: auto">
@@ -86,9 +88,7 @@ const totalMealsPerDay = computed(() => {
               <span class="fw-bold small text-primary">
                 {{ getDayName(d) }} {{ toDisplayDate(d) }}
               </span>
-              <span class="badge badge-neutral small">
-                {{ dinersSummary.length }} comensales
-              </span>
+              <span class="badge badge-neutral small"> {{ dinersSummary.length }} comensales </span>
             </div>
 
             <ul class="list-unstyled mb-0 small" style="line-height: 1.4">
