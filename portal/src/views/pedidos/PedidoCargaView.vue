@@ -328,6 +328,26 @@ function handleRemoveResident(personId) {
   });
 }
 
+// Recarga el personal del sector preservando los residentes agregados a la grilla
+async function reloadSectorPersonnelPreservingResidents() {
+  const sectorId = sessionStore.user?.sector?.id;
+  if (!sectorId) return;
+
+  const keptResidents = personnelList.value.filter(
+    (p) => p.personnel_type?.name === 'Residente' || p.is_resident === true,
+  );
+
+  const sectorPeople = await loadAllSectorPersonnel(sectorId);
+  const byId = new Map(sectorPeople.map((p) => [p.id, p]));
+
+  // Los residentes sumados manualmente no son del sector: se reincorporan a la grilla
+  for (const r of keptResidents) {
+    if (!byId.has(r.id)) byId.set(r.id, r);
+  }
+
+  personnelList.value = Array.from(byId.values());
+}
+
 // Abrir modal para crear personal fijo
 function openCreatePersonnelModal() {
   personnelToEdit.value = null;
@@ -342,13 +362,10 @@ function handleEditPersonnel(person) {
 
 // Al guardar personal fijo (alta o edición)
 async function handlePersonnelSaved({ isEditing }) {
-  const sectorId = sessionStore.user?.sector?.id;
-  if (sectorId) {
-    try {
-      personnelList.value = await loadAllSectorPersonnel(sectorId);
-    } catch (e) {
-      console.error('Error al recargar personal:', e);
-    }
+  try {
+    await reloadSectorPersonnelPreservingResidents();
+  } catch (e) {
+    console.error('Error al recargar personal:', e);
   }
   feedback.success(
     isEditing
@@ -374,11 +391,8 @@ async function confirmDeletePersonnel() {
     mealHours.value.forEach((m) => {
       selectedMeals.value[m.id] = (selectedMeals.value[m.id] || []).filter((id) => id !== pId);
     });
-    // Recargar la lista de personal
-    const sectorId = sessionStore.user?.sector?.id;
-    if (sectorId) {
-      personnelList.value = await loadAllSectorPersonnel(sectorId);
-    }
+    // Recargar la lista de personal preservando residentes
+    await reloadSectorPersonnelPreservingResidents();
     feedback.success('Ficha de personal dada de baja exitosamente.');
     showDeleteConfirm.value = false;
     personToDelete.value = null;
