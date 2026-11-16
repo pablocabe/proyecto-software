@@ -701,21 +701,6 @@ hr {
 }
 
 /* Badges de estado / catálogo: sin verde/cyan/amarillo de Bootstrap */
-.badge-status-active {
-  background-color: var(--accent-muted);
-  color: var(--accent);
-}
-
-.badge-status-blocked {
-  background-color: color-mix(in srgb, var(--fg-muted) 14%, var(--surface));
-  color: var(--fg-muted);
-}
-
-.badge-status-admin {
-  background-color: var(--accent);
-  color: var(--on-accent);
-}
-
 .badge-status-confirmed,
 .badge-status-pending {
   background-color: color-mix(in srgb, var(--fg-muted) 14%, var(--surface));
