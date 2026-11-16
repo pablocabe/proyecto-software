@@ -62,6 +62,24 @@ const authorizationRows = computed(() => {
   }));
 });
 
+const deliveryColumns = [
+  { key: 'meal', label: 'Comida' },
+  { key: 'authorized', label: 'Autorizadas' },
+  { key: 'delivered', label: 'Entregadas' },
+  { key: 'difference', label: 'Diferencia' },
+];
+
+const deliveryRows = computed(() => {
+  const byMeal = deliveriesSummary.value?.by_meal || {};
+
+  return Object.entries(byMeal).map(([meal, data]) => ({
+    meal,
+    authorized: data.authorized,
+    delivered: data.delivered,
+    difference: data.difference,
+  }));
+});
+
 async function applyFilters() {
   if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
     reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
@@ -161,18 +179,26 @@ onMounted(() => {
   />
 
   <ReportTable
-  v-if="requestsSummary"
-  title="Pedidos por tipo de comida"
-  :columns="mealColumns"
-  :rows="mealRows"
-  :loading="loading"
+    v-if="requestsSummary"
+    title="Pedidos por tipo de comida"
+    :columns="mealColumns"
+    :rows="mealRows"
+    :loading="loading"
   />
 
   <ReportTable
-  v-if="authorizationsSummary"
-  title="Autorizaciones por tipo de comida"
-  :columns="authorizationColumns"
-  :rows="authorizationRows"
-  :loading="loading"
-/>
+    v-if="authorizationsSummary"
+    title="Autorizaciones por tipo de comida"
+    :columns="authorizationColumns"
+    :rows="authorizationRows"
+    :loading="loading"
+  />
+
+  <ReportTable
+    v-if="deliveriesSummary"
+    title="Entregas por tipo de comida"
+    :columns="deliveryColumns"
+    :rows="deliveryRows"
+    :loading="loading"
+  />
 </template>
