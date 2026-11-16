@@ -54,6 +54,9 @@ const showDeleteConfirm = ref(false);
 const personToDelete = ref(null);
 const deletingPersonnel = ref(false);
 
+// Errores de validación junto al campo
+const fieldErrors = ref({ meals: '', period: '' });
+
 // Formulario de fechas y periodicidad
 const periodicity = ref('diaria'); // 'diaria' | 'semanal' | 'mensual'
 const singleDate = ref('');
@@ -250,6 +253,7 @@ watch(periodicity, (newVal) => {
 
 // Manejo de checkboxes de comida
 function handleToggleMeal({ mealId, personId }) {
+  fieldErrors.value.meals = '';
   const list = [...(selectedMeals.value[mealId] || [])];
   const idx = list.indexOf(personId);
   if (idx >= 0) {
@@ -262,6 +266,7 @@ function handleToggleMeal({ mealId, personId }) {
 
 // Acción masiva: marcar/desmarcar comida para todos
 function handleSelectAllMeal(mealId) {
+  fieldErrors.value.meals = '';
   const currentList = selectedMeals.value[mealId] || [];
   const allIds = personnelList.value.map((p) => p.id);
   const allSelected = allIds.every((id) => currentList.includes(id));
@@ -280,6 +285,7 @@ function handleSelectAllMeal(mealId) {
 
 // Acción masiva: marcar/desmarcar las 4 comidas para una persona
 function handleSelectAllPerson(personId) {
+  fieldErrors.value.meals = '';
   const ids = mealHours.value.map((m) => m.id);
   const hasAll = ids.every((mId) => (selectedMeals.value[mId] || []).includes(personId));
 
@@ -377,6 +383,7 @@ async function confirmDeletePersonnel() {
 
 // Toggle de exclusión de día puntual en semanal/mensual
 function toggleExcludeDay(dateStr) {
+  fieldErrors.value.period = '';
   const idx = excludedDates.value.indexOf(dateStr);
   if (idx >= 0) {
     excludedDates.value.splice(idx, 1);
@@ -385,10 +392,15 @@ function toggleExcludeDay(dateStr) {
   }
 }
 
+watch([singleDate, startDate, endDate, periodicity], () => {
+  fieldErrors.value.period = '';
+});
+
 // Envío del pedido a la API
 async function handleSubmit() {
   conflictDates.value = [];
   residentConflict.value = null;
+  fieldErrors.value = { meals: '', period: '' };
 
   // Validación: al menos una vianda seleccionada
   const totalSelected = Object.values(selectedMeals.value).reduce(
@@ -396,12 +408,16 @@ async function handleSubmit() {
     0,
   );
   if (totalSelected === 0) {
+    fieldErrors.value.meals =
+      'Debés seleccionar al menos una comida en la grilla para registrar el pedido.';
     feedback.error('Debés seleccionar al menos una comida para alguna persona.');
     return;
   }
 
   // Validación de días a cargar
   if (targetDays.value.length === 0) {
+    fieldErrors.value.period =
+      'No hay días válidos para registrar. No podés excluir todos los días del período seleccionado.';
     feedback.error('No hay días válidos para registrar (excluiste todos los días del período).');
     return;
   }
@@ -622,6 +638,11 @@ async function handleSubmit() {
               Total de pedidos que se registrarán: <strong>{{ targetDays.length }} días</strong>.
             </div>
           </div>
+
+          <!-- Mensaje de error si se excluyeron todos los días -->
+          <div v-if="fieldErrors.period" class="alert alert-danger py-2 mt-3 mb-0 small">
+            {{ fieldErrors.period }}
+          </div>
         </div>
       </div>
 
@@ -646,6 +667,11 @@ async function handleSubmit() {
         @edit-personnel="handleEditPersonnel"
         @delete-personnel="handleDeletePersonnel"
       />
+
+      <!-- Mensaje de error si no se seleccionó ninguna vianda -->
+      <div v-if="fieldErrors.meals" class="alert alert-danger py-2 my-2 small">
+        {{ fieldErrors.meals }}
+      </div>
 
       <!-- Vista previa detallada por día para pedidos semanales o mensuales -->
       <OrderPreviewByDay
