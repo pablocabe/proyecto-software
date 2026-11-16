@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useConfigurationStore } from '@/stores/configuration';
 import { useKioskStore } from '@/stores/kiosk';
 import { getCurrentMeal } from '@/utils/mealHours.js';
@@ -7,10 +7,13 @@ import { getCurrentMeal } from '@/utils/mealHours.js';
 const configuration = useConfigurationStore();
 const kioskStore = useKioskStore();
 const isOpen = ref(false);
+// Dispara el computed cada minuto para cruzar ventanas horarias sin remount.
+const now = ref(new Date());
+let tickTimer = null;
 
 const meals = computed(() => configuration.mealHours || []);
 
-const automaticMeal = computed(() => getCurrentMeal(meals.value));
+const automaticMeal = computed(() => getCurrentMeal(meals.value, now.value));
 
 const selectedMeal = computed(() => {
   if (kioskStore.manualMealOverride) {
@@ -29,10 +32,22 @@ function syncAutomaticMeal() {
   const automatic = automaticMeal.value;
   if (automatic) {
     kioskStore.setMeal(automatic.id, false);
+  } else {
+    kioskStore.setMeal(null, false);
   }
 }
 
-onMounted(syncAutomaticMeal);
+onMounted(() => {
+  syncAutomaticMeal();
+  tickTimer = setInterval(() => {
+    now.value = new Date();
+  }, 60_000);
+});
+
+onUnmounted(() => {
+  if (tickTimer) clearInterval(tickTimer);
+});
+
 watch(automaticMeal, syncAutomaticMeal);
 </script>
 
