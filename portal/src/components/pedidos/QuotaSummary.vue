@@ -14,6 +14,10 @@ defineProps({
     type: Object,
     default: () => ({}),
   },
+  menuCounts: {
+    type: Object,
+    default: () => ({}),
+  },
 });
 </script>
 
@@ -50,6 +54,23 @@ defineProps({
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- Totales en vivo por tipo de menú -->
+      <div class="mt-3 pt-2 border-top d-flex flex-wrap align-items-center gap-2">
+        <span class="text-muted small fw-semibold">Viandas por tipo de menú:</span>
+        <template v-if="Object.keys(menuCounts).length > 0">
+          <span
+            v-for="(count, menuName) in menuCounts"
+            :key="menuName"
+            class="badge badge-meal py-1 px-2"
+          >
+            {{ menuName }}: <strong>{{ count }}</strong>
+          </span>
+        </template>
+        <span v-else class="text-muted small fst-italic">
+          (Aún no hay viandas seleccionadas)
+        </span>
       </div>
     </div>
   </div>
