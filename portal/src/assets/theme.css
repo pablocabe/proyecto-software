@@ -140,6 +140,12 @@ h3,
   color: var(--fg);
 }
 
+/* Evita que el main (flex) + sidebar provoquen scroll horizontal de página.
+   Las tablas anchas scrollean dentro de .table-responsive. */
+.app-workspace {
+  min-width: 0;
+}
+
 .app-topbar {
   background-color: var(--surface);
   color: var(--fg);

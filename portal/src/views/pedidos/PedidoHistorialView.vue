@@ -254,11 +254,18 @@ onMounted(async () => {
               :min="filterStartDate || undefined"
             />
           </div>
-          <div class="col-md-2 col-12 d-flex gap-2">
-            <button type="submit" class="btn btn-outline-primary btn-sm flex-fill">Filtrar</button>
+          <div class="col-md-2 col-12 d-flex gap-2" style="min-width: 0">
+            <button
+              type="submit"
+              class="btn btn-outline-primary btn-sm flex-fill"
+              style="min-width: 0"
+            >
+              Filtrar
+            </button>
             <button
               type="button"
-              class="btn btn-outline-secondary btn-sm"
+              class="btn btn-outline-secondary btn-sm flex-fill"
+              style="min-width: 0"
               @click="handleResetFilters"
             >
               Limpiar

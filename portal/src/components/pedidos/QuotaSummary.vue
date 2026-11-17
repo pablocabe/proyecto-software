@@ -21,9 +21,9 @@ defineProps({
 <template>
   <div class="card mb-3 shadow-sm">
     <div class="card-body p-3">
-      <div class="d-flex justify-content-between align-items-center mb-2">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
         <h6 class="card-title mb-0 fw-bold">Cupos y Estimación de Viandas</h6>
-        <span class="badge badge-neutral">
+        <span class="badge badge-neutral text-wrap text-start">
           La condición definitiva la confirma el sistema al guardar
         </span>
       </div>

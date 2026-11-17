@@ -7,7 +7,7 @@ const feedback = useFeedbackStore();
 <template>
   <div
     class="position-fixed top-0 end-0 p-3"
-    style="z-index: 2000; min-width: 320px; max-width: 480px; pointer-events: none"
+    style="z-index: 2000; width: min(100vw - 1.5rem, 480px); pointer-events: none"
   >
     <div
       v-for="msg in feedback.messages"
