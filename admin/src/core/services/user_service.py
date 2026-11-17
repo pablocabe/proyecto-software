@@ -99,6 +99,8 @@ class UserService:
         if errors:
             raise UserValidationError(errors)
 
+        was_active = bool(user.is_active)
+
         user.first_name = dto.first_name
         user.last_name = dto.last_name
         user.email = dto.email
@@ -110,6 +112,9 @@ class UserService:
 
         if dto.password is not None:
             user.password_hash = hash_password(dto.password)
+
+        # Cambio de clave o baja: el JWT previo no debe servir (tampoco tras reactivar).
+        if dto.password is not None or (was_active and not dto.is_active):
             user.token_version = (user.token_version or 0) + 1
 
         user = UserRepository.save(user)
@@ -126,7 +131,11 @@ class UserService:
 
     @staticmethod
     def toggle_active(user_id: int) -> bool:
-        """Activa o desactiva a un usuario. Devuelve el nuevo estado is_active."""
+        """Activa o desactiva a un usuario. Devuelve el nuevo estado is_active.
+
+        Al desactivar sube token_version para que un JWT previo no vuelva a
+        servir si más adelante se reactiva al usuario.
+        """
         user = UserRepository.get_by_id(user_id)
         if user is None:
             raise UserNotFoundError()
@@ -134,7 +143,10 @@ class UserService:
         if user.is_active and UserService.is_protected_admin(user):
             raise UserValidationError({"form": "admin_not_destroyable"})
 
+        was_active = bool(user.is_active)
         user.is_active = not user.is_active
+        if was_active and not user.is_active:
+            user.token_version = (user.token_version or 0) + 1
         UserRepository.save(user)
         return user.is_active
 
@@ -161,6 +173,7 @@ class UserService:
         )
         if has_history:
             user.is_active = False
+            user.token_version = (user.token_version or 0) + 1
             UserRepository.save(user)
             return "deactivated"
 
