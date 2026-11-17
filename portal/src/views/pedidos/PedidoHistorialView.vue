@@ -10,11 +10,13 @@ import { getMenuTypes } from '../../services/quotas.js';
 import { readPaginated } from '../../services/pagination.js';
 import { toDisplayDate, toDisplayDateTime, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen } from '../../utils/cutoff.js';
-import { messageForApiError } from '../../utils/httpErrors.js';
+import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
+import { resolveMealHours } from '../../utils/mealHours.js';
 
 import PedidoStatusBadge from '../../components/pedidos/PedidoStatusBadge.vue';
 import PedidoDetailModal from '../../components/pedidos/PedidoDetailModal.vue';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
+import AppPagination from '../../components/ui/AppPagination.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 
@@ -25,6 +27,7 @@ const feedback = useFeedbackStore();
 
 // Estado del listado
 const loading = ref(true);
+const loadError = ref('');
 const orders = ref([]);
 const pagination = ref({
   page: 1,
@@ -42,15 +45,7 @@ const filterMenuTypeId = ref('');
 
 // Catálogos para filtros
 const menuTypes = ref([]);
-const mealHours = computed(
-  () =>
-    configStore.mealHours || [
-      { id: 1, name: 'Desayuno' },
-      { id: 2, name: 'Almuerzo' },
-      { id: 3, name: 'Merienda' },
-      { id: 4, name: 'Cena' },
-    ],
-);
+const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 
 // Horario de corte
 const cutoffTime = computed(() => configStore.orderCutoff || '18:00');
@@ -66,6 +61,7 @@ const showDeleteDialog = ref(false);
 
 async function fetchOrders(page = 1) {
   loading.value = true;
+  loadError.value = '';
   try {
     const perPage = configStore.itemsPerPage;
     const params = {
@@ -87,7 +83,13 @@ async function fetchOrders(page = 1) {
       totalPages: parsed.totalPages || 1,
     };
   } catch (err) {
-    feedback.error(messageForApiError(err, 'No se pudieron cargar los pedidos.'));
+    const msg = messageForApiError(err, 'No se pudieron cargar los pedidos.');
+    if (isRetryableApiError(err)) {
+      orders.value = [];
+      loadError.value = msg;
+    } else {
+      feedback.error(msg);
+    }
   } finally {
     loading.value = false;
   }
@@ -252,11 +254,18 @@ onMounted(async () => {
               :min="filterStartDate || undefined"
             />
           </div>
-          <div class="col-md-2 col-12 d-flex gap-2">
-            <button type="submit" class="btn btn-outline-primary btn-sm flex-fill">Filtrar</button>
+          <div class="col-md-2 col-12 d-flex gap-2" style="min-width: 0">
+            <button
+              type="submit"
+              class="btn btn-outline-primary btn-sm flex-fill"
+              style="min-width: 0"
+            >
+              Filtrar
+            </button>
             <button
               type="button"
-              class="btn btn-outline-secondary btn-sm"
+              class="btn btn-outline-secondary btn-sm flex-fill"
+              style="min-width: 0"
               @click="handleResetFilters"
             >
               Limpiar
@@ -268,6 +277,22 @@ onMounted(async () => {
 
     <!-- Contenido principal -->
     <LoadingBlock v-if="loading" message="Cargando historial de pedidos..." />
+
+    <EmptyState
+      v-else-if="loadError"
+      title="No se pudieron cargar los pedidos"
+      :description="loadError"
+    >
+      <template #action>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm mt-2"
+          @click="fetchOrders(pagination.page)"
+        >
+          Reintentar
+        </button>
+      </template>
+    </EmptyState>
 
     <div v-else>
       <EmptyState
@@ -364,36 +389,13 @@ onMounted(async () => {
           </table>
         </div>
 
-        <!-- Paginador -->
-        <div
-          v-if="pagination.totalPages > 1"
-          class="card-footer d-flex justify-content-between align-items-center py-2"
-        >
-          <span class="small text-muted">
-            Mostrando página {{ pagination.page }} de {{ pagination.totalPages }} ({{
-              pagination.total
-            }}
-            pedidos en total)
-          </span>
-          <div class="btn-group btn-group-sm">
-            <button
-              type="button"
-              class="btn btn-outline-secondary"
-              :disabled="pagination.page <= 1"
-              @click="fetchOrders(pagination.page - 1)"
-            >
-              &laquo; Anterior
-            </button>
-            <button
-              type="button"
-              class="btn btn-outline-secondary"
-              :disabled="pagination.page >= pagination.totalPages"
-              @click="fetchOrders(pagination.page + 1)"
-            >
-              Siguiente &raquo;
-            </button>
-          </div>
-        </div>
+        <AppPagination
+          v-model:page="pagination.page"
+          :total-pages="pagination.totalPages"
+          :total-items="pagination.total"
+          item-label="pedidos"
+          @update:page="fetchOrders"
+        />
       </div>
     </div>
 

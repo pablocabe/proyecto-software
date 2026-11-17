@@ -1,5 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
+import { readPaginated } from '../../services/pagination.js';
+import { listQuotas } from '../../services/quotas.js';
 
 const props = defineProps({
   show: {
@@ -38,6 +40,7 @@ const sectorId = ref('');
 const selectedMealTypeIds = ref([]);
 const editMealTypeId = ref(1);
 const amount = ref(10);
+const sectorQuotas = ref([]);
 
 const isEditing = computed(() => Boolean(props.quota && props.quota.id));
 
@@ -46,7 +49,8 @@ const occupiedMealIdsForSector = computed(() => {
   if (!sectorId.value) return new Set();
   const currentQuotaId = props.quota?.id;
   const set = new Set();
-  for (const q of props.existingQuotas) {
+  const combined = [...props.existingQuotas, ...sectorQuotas.value];
+  for (const q of combined) {
     if (q.sector_id === Number(sectorId.value)) {
       // Si estamos editando este mismo registro, no nos auto-bloqueamos
       if (isEditing.value && q.id === currentQuotaId) {
@@ -63,25 +67,61 @@ const availableMealTypes = computed(() => {
   return props.mealTypes.filter((m) => !occupiedMealIdsForSector.value.has(m.id));
 });
 
-// Al cambiar el sector o abrir el modal, pre-seleccionar solo comidas disponibles
+async function fetchSectorQuotas(targetSectorId) {
+  if (!targetSectorId) {
+    sectorQuotas.value = [];
+    return;
+  }
+  try {
+    const parsed = readPaginated(await listQuotas({ sectorId: Number(targetSectorId) }));
+    sectorQuotas.value = parsed.items;
+    if (!isEditing.value) {
+      selectedMealTypeIds.value = availableMealTypes.value.map((m) => m.id);
+    }
+  } catch {
+    sectorQuotas.value = [];
+  }
+}
+
+// Inicialización al abrir el modal o recibir un cupo a editar
 watch(
-  [() => props.quota, sectorId],
-  ([q]) => {
+  [() => props.show, () => props.quota],
+  async ([isOpen, q]) => {
+    if (!isOpen) return;
     if (q && q.id) {
       sectorId.value = q.sector_id;
       editMealTypeId.value = q.meal_type_id;
       amount.value = q.amount;
+      await fetchSectorQuotas(q.sector_id);
     } else {
-      if (!sectorId.value) {
-        sectorId.value = props.sectors[0]?.id || '';
-      }
-      // Marcar por defecto todas las que estén libres
+      sectorId.value = props.sectors[0]?.id || '';
       selectedMealTypeIds.value = availableMealTypes.value.map((m) => m.id);
       amount.value = 10;
+      await fetchSectorQuotas(sectorId.value);
     }
   },
   { immediate: true },
 );
+
+// Al cambiar el sector en modo alta, actualizar las comidas disponibles
+watch(sectorId, async (newSectorId) => {
+  if (!props.show) return;
+  await fetchSectorQuotas(newSectorId);
+  if (!isEditing.value) {
+    selectedMealTypeIds.value = availableMealTypes.value.map((m) => m.id);
+  }
+});
+
+const amountError = computed(() => {
+  const num = Number(amount.value);
+  if (amount.value === '' || amount.value === null || Number.isNaN(num)) {
+    return 'Ingresá una cantidad válida.';
+  }
+  if (!Number.isInteger(num) || num < 1 || num > 999) {
+    return 'La cantidad debe ser un número entero entre 1 y 999.';
+  }
+  return '';
+});
 
 function toggleMeal(id) {
   if (isEditing.value || props.loading) return;
@@ -110,7 +150,7 @@ function handleClose() {
 }
 
 function handleConfirm() {
-  if (!sectorId.value || Number(amount.value) <= 0 || props.loading) return;
+  if (!sectorId.value || Boolean(amountError.value) || props.loading) return;
 
   if (isEditing.value) {
     emit('confirm', {
@@ -120,9 +160,13 @@ function handleConfirm() {
       amount: Number(amount.value),
     });
   } else {
+    const validMealIds = selectedMealTypeIds.value.filter((id) =>
+      availableMealTypes.value.some((m) => m.id === id),
+    );
+    if (validMealIds.length === 0) return;
     emit('confirm', {
       sectorId: Number(sectorId.value),
-      mealTypeIds: [...selectedMealTypeIds.value],
+      mealTypeIds: validMealIds,
       amount: Number(amount.value),
     });
   }
@@ -139,6 +183,7 @@ function handleConfirm() {
     aria-labelledby="quotaModalTitle"
     style="background-color: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px); z-index: 1055"
     @click.self="handleClose"
+    @keydown.esc="handleClose"
   >
     <div class="modal-dialog modal-dialog-centered" role="document">
       <div class="modal-content border-0 shadow">
@@ -211,7 +256,7 @@ function handleConfirm() {
               id="quotaSectorSelect"
               v-model="sectorId"
               class="form-select"
-              :disabled="loading"
+              :disabled="loading || isEditing"
               required
             >
               <option value="" disabled>Seleccione un sector...</option>
@@ -224,7 +269,10 @@ function handleConfirm() {
           <!-- Selección de comidas -->
           <div class="mb-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <label class="form-label small fw-semibold text-secondary mb-0">
+              <label
+                :for="isEditing ? 'quotaEditMealSelect' : undefined"
+                class="form-label small fw-semibold text-secondary mb-0"
+              >
                 {{ isEditing ? 'TIPO DE COMIDA' : 'COMIDAS DISPONIBLES' }}
               </label>
               <div v-if="!isEditing && availableMealTypes.length > 1" class="small">
@@ -252,13 +300,15 @@ function handleConfirm() {
               v-if="!isEditing && availableMealTypes.length === 0"
               class="alert alert-warning py-2 px-3 small border mb-0"
             >
-              Este sector ya tiene configurados los cupos para las 4 comidas. Podés modificar los
-              existentes desde la tabla principal.
+              Este sector ya tiene configurados los cupos para las
+              {{ mealTypes.length || 4 }} comidas. Podés modificar los existentes desde la tabla
+              principal.
             </div>
 
             <!-- Edición: solo opciones válidas que no colisionen -->
             <select
               v-else-if="isEditing"
+              id="quotaEditMealSelect"
               v-model="editMealTypeId"
               class="form-select"
               :disabled="loading"
@@ -283,8 +333,16 @@ function handleConfirm() {
                   <div
                     class="card-body py-2 px-3 d-flex align-items-center justify-content-between"
                   >
-                    <span class="small fw-semibold">{{ m.name }}</span>
+                    <label
+                      :for="`quota-meal-check-${m.id}`"
+                      class="small fw-semibold mb-0"
+                      style="cursor: pointer"
+                      @click.stop
+                    >
+                      {{ m.name }}
+                    </label>
                     <input
+                      :id="`quota-meal-check-${m.id}`"
                       class="form-check-input mt-0"
                       type="checkbox"
                       :checked="selectedMealTypeIds.includes(m.id)"
@@ -308,12 +366,18 @@ function handleConfirm() {
               type="number"
               min="1"
               max="999"
+              step="1"
               class="form-control"
+              :class="{ 'is-invalid': Boolean(amountError) }"
               placeholder="Ej: 15"
               :disabled="loading || (!isEditing && availableMealTypes.length === 0)"
+              aria-describedby="quotaAmountFeedback quotaAmountHelp"
               required
             />
-            <div class="form-text small text-muted">
+            <div v-if="amountError" id="quotaAmountFeedback" class="invalid-feedback d-block">
+              {{ amountError }}
+            </div>
+            <div id="quotaAmountHelp" class="form-text small text-muted">
               Límite para solicitudes regulares. Los excedentes quedan como excepción.
             </div>
           </div>
@@ -334,7 +398,7 @@ function handleConfirm() {
             class="btn btn-sm btn-primary"
             :disabled="
               !sectorId ||
-              Number(amount) <= 0 ||
+              Boolean(amountError) ||
               loading ||
               (!isEditing && availableMealTypes.length === 0)
             "

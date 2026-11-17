@@ -44,10 +44,16 @@ const isPastOrder = computed(() => {
   return loadDateStr < today;
 });
 
-const isReadOnly = computed(() => isPastOrder.value || props.orderDetail?.status === 'Rechazado');
+const hasDelivered = computed(() =>
+  Boolean(props.orderDetail?.requests?.some((r) => r.authorization?.is_delivered)),
+);
+
+const isReadOnly = computed(
+  () => isPastOrder.value || props.orderDetail?.status === 'Rechazado' || hasDelivered.value,
+);
 
 const canReject = computed(() => {
-  if (!props.orderDetail || isPastOrder.value) return false;
+  if (!props.orderDetail || isPastOrder.value || hasDelivered.value) return false;
   return props.orderDetail.status !== 'Autorizado' && props.orderDetail.status !== 'Rechazado';
 });
 
@@ -89,8 +95,34 @@ const exceptionAuthorized = computed(() => {
   ).length;
 });
 
+const breakdownByMeal = computed(() => {
+  const map = {};
+  for (const r of props.orderDetail?.requests || []) {
+    const key = r.meal_type || 'Comida';
+    if (!map[key]) map[key] = { requested: 0, authorized: 0 };
+    map[key].requested += 1;
+    if (decisions.value[r.request_detail_id]) {
+      map[key].authorized += 1;
+    }
+  }
+  return map;
+});
+
+const breakdownByMenu = computed(() => {
+  const map = {};
+  for (const r of props.orderDetail?.requests || []) {
+    const key = r.menu_type || 'General';
+    if (!map[key]) map[key] = { requested: 0, authorized: 0 };
+    map[key].requested += 1;
+    if (decisions.value[r.request_detail_id]) {
+      map[key].authorized += 1;
+    }
+  }
+  return map;
+});
+
 function selectAll(state) {
-  if (!props.orderDetail?.requests) return;
+  if (isReadOnly.value || props.submitting || !props.orderDetail?.requests) return;
   const updated = { ...decisions.value };
   for (const req of props.orderDetail.requests) {
     updated[req.request_detail_id] = state;
@@ -99,7 +131,7 @@ function selectAll(state) {
 }
 
 function selectOnlyRegulars() {
-  if (!props.orderDetail?.requests) return;
+  if (isReadOnly.value || props.submitting || !props.orderDetail?.requests) return;
   const updated = { ...decisions.value };
   for (const req of props.orderDetail.requests) {
     updated[req.request_detail_id] = req.condition === 'Regular';
@@ -108,6 +140,7 @@ function selectOnlyRegulars() {
 }
 
 function toggleItem(id) {
+  if (isReadOnly.value || props.submitting) return;
   decisions.value[id] = !decisions.value[id];
 }
 
@@ -117,7 +150,7 @@ function handleClose() {
 }
 
 function handleConfirm() {
-  if (props.submitting || !orderId.value) return;
+  if (isReadOnly.value || props.submitting || !orderId.value) return;
   const list = Object.entries(decisions.value).map(([detailId, isAuth]) => ({
     request_detail_id: Number(detailId),
     is_authorized: Boolean(isAuth),
@@ -128,6 +161,11 @@ function handleConfirm() {
     orderId: orderId.value,
     authorizations: list,
     updatedAt: props.orderDetail.updated_at,
+    authorizedCount: authorizedCount.value,
+    totalRequests: totalRequests.value,
+    regularAuthorized: regularAuthorized.value,
+    exceptionAuthorized: exceptionAuthorized.value,
+    orderStatus: props.orderDetail.status,
   });
 }
 </script>
@@ -142,6 +180,7 @@ function handleConfirm() {
     aria-labelledby="detailModalTitle"
     style="background-color: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px); z-index: 1055"
     @click.self="handleClose"
+    @keydown.esc="handleClose"
   >
     <div
       class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-md-down"
@@ -237,6 +276,29 @@ function handleConfirm() {
           </div>
 
           <template v-else-if="orderDetail">
+            <!-- Motivo de rechazo si el pedido fue rechazado -->
+            <div
+              v-if="orderDetail.rejection_reason"
+              class="alert alert-danger d-flex align-items-start gap-2 mb-3 shadow-sm"
+              role="alert"
+            >
+              <div class="small">
+                <strong>Motivo del rechazo:</strong> {{ orderDetail.rejection_reason }}
+              </div>
+            </div>
+
+            <!-- Aviso de viandas entregadas (modo solo lectura) -->
+            <div
+              v-if="hasDelivered"
+              class="alert alert-info d-flex align-items-start gap-2 mb-3 shadow-sm"
+              role="status"
+            >
+              <div class="small">
+                <strong>Solo lectura:</strong> Una o más viandas de este pedido ya fueron entregadas
+                en el comedor, por lo que no se pueden modificar ni rechazar.
+              </div>
+            </div>
+
             <!-- Panel Superior: Tarjetas de Métricas y Acciones Masivas -->
             <div class="card shadow-sm mb-4">
               <div class="card-body p-3 p-md-4">
@@ -360,6 +422,30 @@ function handleConfirm() {
                     </div>
                   </div>
                 </div>
+
+                <!-- Desglose pedido vs a autorizar por comida y menú -->
+                <div class="mt-3 pt-3 border-top d-flex flex-wrap gap-3 small">
+                  <div class="d-flex flex-wrap align-items-center gap-1">
+                    <span class="text-secondary fw-semibold me-1">Por comida (Aut / Ped):</span>
+                    <span
+                      v-for="(counts, meal) in breakdownByMeal"
+                      :key="`bd-meal-${meal}`"
+                      class="badge badge-meal"
+                    >
+                      {{ meal }}: {{ counts.authorized }} / {{ counts.requested }}
+                    </span>
+                  </div>
+                  <div class="d-flex flex-wrap align-items-center gap-1">
+                    <span class="text-secondary fw-semibold me-1">Por menú (Aut / Ped):</span>
+                    <span
+                      v-for="(counts, menu) in breakdownByMenu"
+                      :key="`bd-menu-${menu}`"
+                      class="badge badge-neutral border"
+                    >
+                      Menú {{ menu }}: {{ counts.authorized }} / {{ counts.requested }}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -381,11 +467,7 @@ function handleConfirm() {
                     </tr>
                   </thead>
                   <tbody>
-                    <tr
-                      v-for="(req, idx) in orderDetail.requests"
-                      :key="req.request_detail_id"
-                      :class="{ 'opacity-50': !decisions[req.request_detail_id] }"
-                    >
+                    <tr v-for="(req, idx) in orderDetail.requests" :key="req.request_detail_id">
                       <td class="text-center text-muted small">{{ idx + 1 }}</td>
                       <td>
                         <div class="fw-bold">
@@ -442,6 +524,12 @@ function handleConfirm() {
                             </span>
                             <span v-else class="badge badge-status-pending px-2 py-1">
                               No autorizada
+                            </span>
+                            <span
+                              v-if="req.authorization?.is_delivered"
+                              class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 ms-1"
+                            >
+                              Entregada
                             </span>
                           </label>
                         </div>

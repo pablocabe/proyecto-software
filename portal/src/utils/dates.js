@@ -101,13 +101,28 @@ export function getDayName(apiDateStr) {
   return date.toLocaleDateString('es-AR', { weekday: 'long', timeZone: 'UTC' });
 }
 
+/** Partes AR desde ISO, o null si vacío / inválido. */
+function argentinaPartsFromIso(isoStr) {
+  if (!isoStr) return null;
+  const instant = new Date(isoStr);
+  if (Number.isNaN(instant.getTime())) return null;
+  return argentinaParts(instant);
+}
+
+/**
+ * Timestamp ISO a HH:MM en hora de Argentina.
+ */
+export function toDisplayTime(isoStr) {
+  const parts = argentinaPartsFromIso(isoStr);
+  if (!parts) return isoStr ? isoStr : '';
+  return `${pad(parts.hour)}:${pad(parts.minute)}`;
+}
+
 /**
  * Timestamp ISO a dd/mm/aaaa HH:MM en hora de Argentina.
  */
 export function toDisplayDateTime(isoStr) {
-  if (!isoStr) return '';
-  const instant = new Date(isoStr);
-  if (Number.isNaN(instant.getTime())) return isoStr;
-  const parts = argentinaParts(instant);
+  const parts = argentinaPartsFromIso(isoStr);
+  if (!parts) return isoStr ? isoStr : '';
   return `${pad(parts.day)}/${pad(parts.month)}/${parts.year} ${pad(parts.hour)}:${pad(parts.minute)}`;
 }

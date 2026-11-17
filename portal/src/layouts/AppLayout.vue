@@ -8,7 +8,7 @@ import AppSidebar from '../components/layout/AppSidebar.vue';
     <AppTopbar />
     <div class="d-flex flex-grow-1">
       <AppSidebar />
-      <main class="flex-grow-1 p-3 p-md-4 w-100 app-workspace">
+      <main class="flex-grow-1 p-3 p-md-4 app-workspace">
         <RouterView />
       </main>
     </div>

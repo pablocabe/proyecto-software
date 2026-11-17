@@ -177,7 +177,7 @@ onUnmounted(() => {
         </div>
 
         <div class="d-flex justify-content-center mb-4">
-          <div class="btn-group shadow-sm" role="group" style="min-width: 400px">
+          <div class="btn-group shadow-sm w-100" role="group" style="max-width: 400px">
             <input
               id="modeDni"
               v-model="searchMode"

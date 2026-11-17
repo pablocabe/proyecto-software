@@ -1,4 +1,6 @@
 <script setup>
+import { DEFAULT_MEAL_HOURS } from '../../utils/mealHours.js';
+
 defineProps({
   quotas: {
     type: Array,
@@ -6,12 +8,7 @@ defineProps({
   },
   mealNames: {
     type: Object,
-    default: () => ({
-      1: 'Desayuno',
-      2: 'Almuerzo',
-      3: 'Merienda',
-      4: 'Cena',
-    }),
+    default: () => Object.fromEntries(DEFAULT_MEAL_HOURS.map((m) => [m.id, m.name])),
   },
 });
 

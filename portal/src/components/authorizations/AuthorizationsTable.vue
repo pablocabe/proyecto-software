@@ -16,7 +16,7 @@ function isPastOrder(order) {
 
 function canRejectOrder(order) {
   if (!order || isPastOrder(order)) return false;
-  return order.status === 'Pendiente';
+  return order.status === 'Confirmado' || order.status === 'En Revisión';
 }
 
 function getActionLabel(order) {
@@ -77,14 +77,6 @@ function hasKeys(obj) {
               >
                 {{ order.total_authorized }}
               </span>
-              <div
-                v-if="
-                  order.authorized_regular !== undefined || order.authorized_exception !== undefined
-                "
-                class="small text-muted mt-1"
-              >
-                {{ order.authorized_regular ?? 0 }} reg · {{ order.authorized_exception ?? 0 }} exc
-              </div>
             </td>
 
             <!-- Desglose de comidas y menús (pedidas y autorizadas) -->
@@ -142,14 +134,23 @@ function hasKeys(obj) {
               <span v-if="order.status === 'Autorizado'" class="badge badge-status-authorized">
                 Autorizado
               </span>
-              <span
-                v-else-if="order.status === 'Rechazado'"
-                class="badge badge-status-rejected"
-                :title="order.rejection_reason"
-              >
-                Rechazado
+              <div v-else-if="order.status === 'Rechazado'">
+                <span class="badge badge-status-rejected" :title="order.rejection_reason">
+                  Rechazado
+                </span>
+                <div
+                  v-if="order.rejection_reason"
+                  class="small text-danger mt-1 text-truncate"
+                  style="max-width: 180px"
+                  :title="order.rejection_reason"
+                >
+                  {{ order.rejection_reason }}
+                </div>
+              </div>
+              <span v-else-if="order.status === 'Confirmado'" class="badge badge-status-pending">
+                Confirmado
               </span>
-              <span v-else class="badge badge-status-review"> Pendiente </span>
+              <span v-else class="badge badge-status-review"> {{ order.status }} </span>
             </td>
 
             <!-- Acciones -->
@@ -175,7 +176,7 @@ function hasKeys(obj) {
                   <span>{{ getActionLabel(order) }}</span>
                 </button>
 
-                <!-- Botón Rechazar (solo si está Pendiente y no es de un día anterior) -->
+                <!-- Botón Rechazar (solo si está Confirmado o En Revisión y no es de un día anterior) -->
                 <button
                   v-if="canRejectOrder(order)"
                   v-tooltip="'Rechazar pedido'"
