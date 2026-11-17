@@ -41,7 +41,7 @@ const modalLoading = ref(false);
 const editingQuota = ref(null);
 const modalErrorMessage = ref('');
 
-// Dialog de Confirmación para Eliminar (Bootstrap Modal)
+// Diálogo de confirmación para eliminar (ConfirmDialog)
 const showDeleteDialog = ref(false);
 const quotaToDelete = ref(null);
 const deletePending = ref(false);
@@ -327,7 +327,7 @@ onMounted(async () => {
       @clear-error="modalErrorMessage = ''"
     />
 
-    <!-- Diálogo de Confirmación para Eliminar (Bootstrap Modal) -->
+    <!-- Diálogo de confirmación para eliminar (ConfirmDialog) -->
     <ConfirmDialog
       v-if="showDeleteDialog"
       title="Eliminar Cupo"

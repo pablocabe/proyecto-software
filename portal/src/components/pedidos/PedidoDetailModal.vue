@@ -101,7 +101,7 @@ function close() {
 
         <!-- Cuerpo del modal -->
         <div class="modal-body p-3">
-          <LoadingBlock v-if="loading" message="Cargando información del pedido..." />
+          <LoadingBlock v-if="loading" text="Cargando información del pedido..." />
 
           <div v-else-if="error" class="alert alert-danger mb-0">
             {{ error }}

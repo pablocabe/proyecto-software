@@ -19,6 +19,7 @@ from core.exceptions.personnel import (
 from core.models.personnel import Personnel
 from core.models.user import User
 from core.repositories.personnel_repository import PersonnelRepository
+from core.repositories.user_repository import UserRepository
 from core.services.menu_type_service import MenuTypeService
 from core.services.personnel_type_service import PersonnelTypeService
 from core.services.role_service import RoleService
@@ -484,8 +485,27 @@ class PersonnelService:
     ) -> dict[str, str]:
         """Valida DNI único y referencias (tipo, sector, menú); mapa campo→código."""
         errors = {}
+
+        # 1. Cruzar con usuarios: el DNI no puede existir en la tabla de usuarios
+        user = UserRepository.get_by_dni(data.dni)
+        if user is not None:
+            user_role = RoleService.get(user.role_id)
+            if user_role and user_role.name == ROLE_JEFE_DE_SERVICIO:
+                if user.sector_id is not None and user.sector_id != data.sector_id:
+                    errors["dni"] = "jefe_other_sector"
+                    return errors
+                if user.sector_id is not None and user.sector_id == data.sector_id:
+                    errors["dni"] = "jefe_same_sector"
+                    return errors
+            errors["dni"] = "dni_taken"
+            return errors
+
+        # 2. DNI único en la tabla de personal
         existing = PersonnelRepository.get_by_dni(data.dni)
         if existing is not None and existing.id != person_id:
+            if existing.user and existing.user.sector_id and existing.user.sector_id != data.sector_id:
+                errors["dni"] = "jefe_other_sector"
+                return errors
             errors["dni"] = "dni_taken"
 
         pt = PersonnelTypeService.get(data.personnel_type_id)

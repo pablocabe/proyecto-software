@@ -21,7 +21,7 @@ A continuación se presenta el catálogo completo de documentos disponibles en e
 | **[`UTILS.md`](./UTILS.md)** | Utilidades Transversales | Desarrolladores | Hash y verificación de credenciales con salt (Argon2id/bcrypt) y adaptador puro de fechas ISO (`YYYY-MM-DD`). |
 | **[`ZONA_HORARIA.md`](./ZONA_HORARIA.md)** | Manejo Temporal | Desarrolladores | Almacenamiento riguroso en UTC (`timestamptz` / JWT) y conversión a hora de Argentina (`America/Argentina/Buenos_Aires`) únicamente en vistas. |
 | **[`JWT.md`](./JWT.md)** | Access token de la API | Vencimiento de 8 horas y revocación con `users.token_version`. |
-| **[`postman_collection.json`](./postman_collection.json)** | Pruebas de API | QA / Desarrolladores | Colección Postman v2.1.0 con 43 peticiones agrupadas en 9 carpetas, con captura automática de Bearer JWT y variables de entorno. |
+| **[`hospital-viandas-seed.postman_collection.json`](./hospital-viandas-seed.postman_collection.json)** | Pruebas de API | QA / Desarrolladores | Colección Postman v2.1.0 con 54 peticiones agrupadas en 9 carpetas, con captura automática de Bearer JWT y variables de entorno. |
 | **[`personal_ejemplo.csv`](./personal_ejemplo.csv)** | Fixtures de Prueba | QA / Desarrolladores | Archivo modelo delimitado por comas para pruebas de carga masiva de personal por sector. |
 
 ---
@@ -55,7 +55,7 @@ A continuación se presenta el catálogo completo de documentos disponibles en e
 
 ### 4. Presentación y Pruebas
 - **[LAYOUT.md](./LAYOUT.md)**: Patrón de diseño para las pantallas HTML de Jinja2, estructura del contenedor, navbar y toasts/flashes de Bootstrap 5.
-- **[postman_collection.json](./postman_collection.json)**: Suite integral de pruebas para los 43 endpoints de la API, cubriendo todos los casos de uso del Enunciado §9 (login, perfiles, sectores, personal, cupos, solicitudes, autorizaciones, entregas físicas y estadísticas).
+- **[hospital-viandas-seed.postman_collection.json](./hospital-viandas-seed.postman_collection.json)**: Suite integral de pruebas para los 54 endpoints de la API, cubriendo todos los casos de uso del Enunciado §9 (login, perfiles, sectores, personal, cupos, solicitudes, autorizaciones, entregas físicas y estadísticas).
 
 ---
 
@@ -73,7 +73,7 @@ flowchart TD
     subgraph Docente["🎓 Docente / Evaluador"]
         E1["1. ENUNCIADO.md<br/>(Requisitos Cátedra)"] --> E2["2. RULES.md<br/>(Arquitectura MVC)"]
         E2 --> E3["3. EXCEPCIONES_Y_MANEJO_DE_ERRORES.md<br/>(Contratos HTTP & Errores)"]
-        E3 --> E4["4. postman_collection.json<br/>(Pruebas de la API REST)"]
+        E3 --> E4["4. hospital-viandas-seed.postman_collection.json<br/>(Pruebas de la API REST)"]
     end
 ```
 

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 import { readPaginated } from '../../services/pagination.js';
 import { listQuotas } from '../../services/quotas.js';
 
@@ -36,11 +36,17 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'confirm', 'clear-error']);
 
+const modalRef = ref(null);
 const sectorId = ref('');
 const selectedMealTypeIds = ref([]);
 const editMealTypeId = ref(1);
 const amount = ref(10);
 const sectorQuotas = ref([]);
+
+async function focusModal() {
+  await nextTick();
+  modalRef.value?.focus();
+}
 
 const isEditing = computed(() => Boolean(props.quota && props.quota.id));
 
@@ -88,6 +94,7 @@ watch(
   [() => props.show, () => props.quota],
   async ([isOpen, q]) => {
     if (!isOpen) return;
+    focusModal();
     if (q && q.id) {
       sectorId.value = q.sector_id;
       editMealTypeId.value = q.meal_type_id;
@@ -176,6 +183,7 @@ function handleConfirm() {
 <template>
   <div
     v-if="show"
+    ref="modalRef"
     class="modal fade show d-block"
     tabindex="-1"
     role="dialog"

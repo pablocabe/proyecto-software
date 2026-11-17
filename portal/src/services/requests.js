@@ -1,5 +1,5 @@
 // Servicio para interactuar con los endpoints de Pedidos (/api/requests).
-// Utiliza apiRequest de core para incluir automáticamente el token Bearer.
+// Utiliza apiRequest de services/api.js para incluir automáticamente el token Bearer.
 
 import { apiRequest, buildQueryString } from './api.js';
 

@@ -9,6 +9,11 @@ _POR_CAMPO = {
     ("email", "string_too_short"): "El email es obligatorio.",
     ("dni", "dni_digits"): "El DNI debe tener entre 7 y 8 dígitos.",
     ("dni", "dni_taken"): "Ese DNI ya está registrado.",
+    (
+        "dni",
+        "jefe_other_sector",
+    ): "No podés agregar a esta persona porque es jefe de otro sector.",
+    ("dni", "jefe_same_sector"): "Esta persona ya es jefe de este sector.",
     ("password", "string_too_short"): "La contraseña debe tener al menos 8 caracteres.",
     ("password", "password_too_long"): "La contraseña es demasiado larga.",
     ("password", "missing"): "La contraseña es obligatoria.",

@@ -43,6 +43,20 @@ def _error(code: str, message: str, status: int = 400, fields: dict | None = Non
 
 def _business_error(error: PersonnelValidationError):
     """Traduce error de negocio de personal a 409/422."""
+    if error.errors.get("dni") == "jefe_other_sector":
+        return _error(
+            "jefe_other_sector",
+            "No podés agregar a esta persona porque es jefe de otro sector.",
+            409,
+            {"dni": ["jefe_other_sector"]},
+        )
+    if error.errors.get("dni") == "jefe_same_sector":
+        return _error(
+            "jefe_same_sector",
+            "Esta persona ya es jefe de este sector.",
+            409,
+            {"dni": ["jefe_same_sector"]},
+        )
     if error.errors.get("dni") == "dni_taken":
         return _error(
             "dni_taken",

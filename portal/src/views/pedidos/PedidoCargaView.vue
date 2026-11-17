@@ -13,7 +13,7 @@ import {
   getPersonnel,
 } from '../../services/personnel.js';
 import { getSectorQuotas, getMenuTypes } from '../../services/quotas.js';
-import { readPaginated } from '../../services/pagination.js';
+import { fetchAllPages } from '../../services/pagination.js';
 import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
 import { estimateQuotaConditions, estimateMenuCounts } from '../../utils/quotaEstimate.js';
@@ -122,14 +122,7 @@ const menuCounts = computed(() => {
 // Carga todo el personal del sector paginando según itemsPerPage de configuración
 async function loadAllSectorPersonnel(sectorId) {
   const perPage = configStore.itemsPerPage || 25;
-  const first = readPaginated(await getSectorPersonnel(sectorId, { page: 1, perPage }));
-  let items = [...first.items];
-  const totalPages = first.totalPages || 1;
-  for (let page = 2; page <= totalPages; page++) {
-    const next = readPaginated(await getSectorPersonnel(sectorId, { page, perPage }));
-    items = items.concat(next.items);
-  }
-  return items;
+  return fetchAllPages((page) => getSectorPersonnel(sectorId, { page, perPage }));
 }
 
 async function loadInitialData() {
@@ -600,7 +593,7 @@ async function handleSubmit() {
       <strong>Conflicto con Residente:</strong> {{ residentConflict }}
     </div>
 
-    <LoadingBlock v-if="loading" message="Cargando personal y cupos del sector..." />
+    <LoadingBlock v-if="loading" text="Cargando personal y cupos del sector..." />
 
     <EmptyState
       v-else-if="loadError"
