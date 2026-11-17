@@ -1,5 +1,7 @@
 <script setup>
-defineProps({
+import { ref, onMounted, nextTick } from 'vue';
+
+const props = defineProps({
   title: {
     type: String,
     default: 'Confirmar acción',
@@ -22,28 +24,42 @@ defineProps({
   },
 });
 
-defineEmits(['confirm', 'cancel']);
+const emit = defineEmits(['confirm', 'cancel']);
+const modalRef = ref(null);
+
+onMounted(async () => {
+  await nextTick();
+  modalRef.value?.focus();
+});
+
+function handleCancel() {
+  if (props.pending) return;
+  emit('cancel');
+}
 </script>
 
 <template>
   <!-- Usamos d-block y un fondo semitransparente para simular el backdrop de Bootstrap sin necesidad de inicializar su JS por cada instancia -->
   <div
+    ref="modalRef"
     class="modal fade show d-block"
     tabindex="-1"
     style="background: rgba(0, 0, 0, 0.5)"
     role="dialog"
     aria-modal="true"
+    aria-labelledby="confirmDialogTitle"
+    @keydown.esc="handleCancel"
   >
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title">{{ title }}</h5>
+          <h5 id="confirmDialogTitle" class="modal-title">{{ title }}</h5>
           <button
             type="button"
             class="btn-close"
             :disabled="pending"
-            @click="$emit('cancel')"
             aria-label="Cerrar"
+            @click="handleCancel"
           ></button>
         </div>
         <div class="modal-body">
@@ -54,7 +70,7 @@ defineEmits(['confirm', 'cancel']);
             type="button"
             class="btn btn-outline-secondary"
             :disabled="pending"
-            @click="$emit('cancel')"
+            @click="handleCancel"
           >
             {{ cancelText }}
           </button>

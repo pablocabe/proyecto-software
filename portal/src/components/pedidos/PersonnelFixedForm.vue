@@ -1,6 +1,6 @@
 <!-- Modal para Alta y Edición de Personal Fijo del sector del Jefe -->
 <script setup>
-import { ref, watch, computed } from 'vue';
+import { ref, watch, computed, nextTick } from 'vue';
 import { createPersonnel, updatePersonnel } from '../../services/personnel.js';
 import { messageForApiError } from '../../utils/httpErrors.js';
 
@@ -29,7 +29,13 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'saved']);
 
+const modalRef = ref(null);
 const isEditing = computed(() => !!props.person?.id);
+
+async function focusModal() {
+  await nextTick();
+  modalRef.value?.focus();
+}
 
 // Campos del formulario
 const firstName = ref('');
@@ -39,6 +45,11 @@ const menuTypeId = ref('');
 
 // Estado
 const submitting = ref(false);
+
+function handleClose() {
+  if (submitting.value) return;
+  emit('close');
+}
 const globalError = ref('');
 const errors = ref({
   firstName: '',
@@ -70,7 +81,10 @@ function resetForm() {
 watch(
   () => props.show,
   (val) => {
-    if (val) resetForm();
+    if (val) {
+      resetForm();
+      focusModal();
+    }
   },
 );
 
@@ -202,16 +216,19 @@ async function handleSubmit() {
 <template>
   <div
     v-if="show"
+    ref="modalRef"
     class="modal fade show d-block"
     tabindex="-1"
     style="background: rgba(0, 0, 0, 0.5)"
     role="dialog"
     aria-modal="true"
+    aria-labelledby="personnelFixedModalTitle"
+    @keydown.esc="handleClose"
   >
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content shadow">
         <div class="modal-header">
-          <h5 class="modal-title">
+          <h5 id="personnelFixedModalTitle" class="modal-title">
             {{ isEditing ? 'Editar Personal Fijo' : 'Nueva Ficha de Personal Fijo' }}
           </h5>
           <button
@@ -219,7 +236,7 @@ async function handleSubmit() {
             class="btn-close"
             :disabled="submitting"
             aria-label="Cerrar"
-            @click="$emit('close')"
+            @click="handleClose"
           ></button>
         </div>
 
@@ -338,7 +355,7 @@ async function handleSubmit() {
               type="button"
               class="btn btn-outline-secondary"
               :disabled="submitting"
-              @click="$emit('close')"
+              @click="handleClose"
             >
               Cancelar
             </button>

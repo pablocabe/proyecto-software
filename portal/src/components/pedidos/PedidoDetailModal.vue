@@ -1,6 +1,6 @@
 <!-- Modal para ver el detalle completo de un pedido -->
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, watch, nextTick } from 'vue';
 import { getOrder } from '../../services/requests.js';
 import { toDisplayDate, getDayName } from '../../utils/dates.js';
 import { messageForApiError } from '../../utils/httpErrors.js';
@@ -20,9 +20,15 @@ const props = defineProps({
 
 const emit = defineEmits(['close']);
 
+const modalRef = ref(null);
 const loading = ref(false);
 const error = ref('');
 const order = ref(null);
+
+async function focusModal() {
+  await nextTick();
+  modalRef.value?.focus();
+}
 
 async function loadDetail(id) {
   if (!id) return;
@@ -52,8 +58,9 @@ watch(
 watch(
   () => props.show,
   (isShowing) => {
-    if (isShowing && props.orderId) {
-      loadDetail(props.orderId);
+    if (isShowing) {
+      if (props.orderId) loadDetail(props.orderId);
+      focusModal();
     }
   },
 );
@@ -67,18 +74,23 @@ function close() {
   <div v-if="show" class="modal-backdrop fade show"></div>
   <div
     v-if="show"
+    ref="modalRef"
     class="modal fade show d-block"
     tabindex="-1"
     role="dialog"
     aria-modal="true"
+    aria-labelledby="pedidoDetailModalTitle"
     @click.self="close"
+    @keydown.esc="close"
   >
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content shadow border-0">
         <!-- Encabezado del modal -->
         <div class="modal-header border-bottom pb-2">
           <div>
-            <h5 class="modal-title fw-bold mb-0">Detalle del Pedido #{{ orderId }}</h5>
+            <h5 id="pedidoDetailModalTitle" class="modal-title fw-bold mb-0">
+              Detalle del Pedido #{{ orderId }}
+            </h5>
             <div v-if="order" class="small text-muted text-capitalize">
               {{ getDayName(order.load_date) }} {{ toDisplayDate(order.load_date) }}
               <span v-if="order.sector_name"> &bull; Sector: {{ order.sector_name }}</span>
