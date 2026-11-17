@@ -266,16 +266,31 @@ function handleConfirm() {
             </select>
           </div>
 
-          <!-- Selección de comidas -->
-          <div class="mb-3">
+          <!-- Edición: una comida -->
+          <div v-if="isEditing" class="mb-3">
+            <label for="quotaEditMealSelect" class="form-label small fw-semibold text-secondary">
+              TIPO DE COMIDA
+            </label>
+            <select
+              id="quotaEditMealSelect"
+              v-model="editMealTypeId"
+              class="form-select"
+              :disabled="loading"
+              required
+            >
+              <option v-for="m in availableMealTypes" :key="m.id" :value="m.id">
+                {{ m.name }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Alta: varias comidas en fieldset -->
+          <fieldset v-else class="mb-3 border-0 p-0 m-0">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <label
-                :for="isEditing ? 'quotaEditMealSelect' : undefined"
-                class="form-label small fw-semibold text-secondary mb-0"
-              >
-                {{ isEditing ? 'TIPO DE COMIDA' : 'COMIDAS DISPONIBLES' }}
-              </label>
-              <div v-if="!isEditing && availableMealTypes.length > 1" class="small">
+              <legend class="form-label small fw-semibold text-secondary mb-0 float-none w-auto p-0">
+                COMIDAS DISPONIBLES
+              </legend>
+              <div v-if="availableMealTypes.length > 1" class="small">
                 <button
                   type="button"
                   class="btn btn-link btn-sm p-0 text-decoration-none me-2 fw-semibold"
@@ -295,9 +310,8 @@ function handleConfirm() {
               </div>
             </div>
 
-            <!-- Si ya no quedan comidas libres para este sector -->
             <div
-              v-if="!isEditing && availableMealTypes.length === 0"
+              v-if="availableMealTypes.length === 0"
               class="alert alert-warning py-2 px-3 small border mb-0"
             >
               Este sector ya tiene configurados los cupos para las
@@ -305,21 +319,6 @@ function handleConfirm() {
               principal.
             </div>
 
-            <!-- Edición: solo opciones válidas que no colisionen -->
-            <select
-              v-else-if="isEditing"
-              id="quotaEditMealSelect"
-              v-model="editMealTypeId"
-              class="form-select"
-              :disabled="loading"
-              required
-            >
-              <option v-for="m in availableMealTypes" :key="m.id" :value="m.id">
-                {{ m.name }}
-              </option>
-            </select>
-
-            <!-- Modo Alta: Cards solo con las comidas que NO existen aún -->
             <div v-else class="row g-2">
               <div v-for="m in availableMealTypes" :key="m.id" class="col-6">
                 <div
@@ -353,7 +352,7 @@ function handleConfirm() {
                 </div>
               </div>
             </div>
-          </div>
+          </fieldset>
 
           <!-- Cantidad de comensales -->
           <div class="mb-2">

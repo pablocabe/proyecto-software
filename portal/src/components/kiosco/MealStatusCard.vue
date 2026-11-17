@@ -10,9 +10,19 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue']);
 
+const isSelectable = computed(() => props.status === 'pending');
+
 const toggle = () => {
-  if (props.status === 'pending') {
+  if (isSelectable.value) {
     emit('update:modelValue', !props.modelValue);
+  }
+};
+
+const onKeydown = (event) => {
+  if (!isSelectable.value) return;
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    toggle();
   }
 };
 
@@ -32,8 +42,17 @@ const statusText = computed(() => {
 <template>
   <div
     class="card mb-3 rounded-4"
-    :class="[cardClass, status === 'pending' ? 'cursor-pointer' : '']"
+    :class="[cardClass, isSelectable ? 'cursor-pointer' : '']"
+    :role="isSelectable ? 'button' : undefined"
+    :tabindex="isSelectable ? 0 : undefined"
+    :aria-pressed="isSelectable ? modelValue : undefined"
+    :aria-label="
+      isSelectable
+        ? `${mealName}: ${statusText}${menuType ? `, menú ${menuType}` : ''}. ${modelValue ? 'Seleccionada' : 'No seleccionada'}`
+        : undefined
+    "
     @click="toggle"
+    @keydown="onKeydown"
   >
     <div class="card-body d-flex align-items-center justify-content-between p-3">
       <div>
@@ -48,7 +67,7 @@ const statusText = computed(() => {
         </div>
       </div>
 
-      <div v-if="status === 'pending'" class="ms-3">
+      <div v-if="status === 'pending'" class="ms-3" aria-hidden="true">
         <div
           class="kiosk-meal-card__check rounded-circle border border-3 d-flex align-items-center justify-content-center"
           style="width: 48px; height: 48px"
