@@ -276,8 +276,9 @@ def login_google():
 def logout():
     """Cierra la credencial de la API.
 
-    Sube la versión guardada en el usuario. Este Bearer, y cualquier otro
-    emitido antes, deja de aceptarse aunque falten horas para exp.
+    Sube token_version. Este Bearer y cualquier otro emitido antes para el
+    mismo usuario dejan de aceptarse (todas las sesiones), aunque falten
+    horas para exp.
     """
     UserService.revoke_access_tokens(g.api_user)
     logger.info("Logout API user_id=%s", g.api_user.id)

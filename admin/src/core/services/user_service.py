@@ -100,6 +100,7 @@ class UserService:
             raise UserValidationError(errors)
 
         was_active = bool(user.is_active)
+        previous_role_id = user.role_id
 
         user.first_name = dto.first_name
         user.last_name = dto.last_name
@@ -113,8 +114,12 @@ class UserService:
         if dto.password is not None:
             user.password_hash = hash_password(dto.password)
 
-        # Cambio de clave o baja: el JWT previo no debe servir (tampoco tras reactivar).
-        if dto.password is not None or (was_active and not dto.is_active):
+        # Clave, baja o cambio de rol: el JWT previo no debe servir (tampoco tras reactivar).
+        if (
+            dto.password is not None
+            or (was_active and not dto.is_active)
+            or dto.role_id != previous_role_id
+        ):
             user.token_version = (user.token_version or 0) + 1
 
         user = UserRepository.save(user)
@@ -125,7 +130,12 @@ class UserService:
 
     @staticmethod
     def revoke_access_tokens(user: User) -> None:
-        """Invalida los JWT ya emitidos. El próximo login recibe una versión nueva."""
+        """Invalida todos los JWT ya emitidos para este usuario.
+
+        Al subir token_version dejan de servir todas las sesiones abiertas
+        (todas las pestañas / dispositivos), no solo la que llamó al logout.
+        El próximo login recibe la versión nueva.
+        """
         user.token_version = (user.token_version or 0) + 1
         UserRepository.save(user)
 
