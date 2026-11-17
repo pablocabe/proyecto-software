@@ -503,7 +503,11 @@ class PersonnelService:
         # 2. DNI único en la tabla de personal
         existing = PersonnelRepository.get_by_dni(data.dni)
         if existing is not None and existing.id != person_id:
-            if existing.user and existing.user.sector_id and existing.user.sector_id != data.sector_id:
+            if (
+                existing.user
+                and existing.user.sector_id
+                and existing.user.sector_id != data.sector_id
+            ):
                 errors["dni"] = "jefe_other_sector"
                 return errors
             errors["dni"] = "dni_taken"
