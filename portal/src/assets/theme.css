@@ -44,8 +44,9 @@
   --bs-secondary-color-rgb: 92, 86, 99;
   --bs-secondary-bg: #e9e6ec;
   --bs-secondary-bg-rgb: 233, 230, 236;
-  --bs-tertiary-color: rgba(20, 15, 22, 0.55);
-  --bs-tertiary-color-rgb: 20, 15, 22;
+  /* Opacidad ≥ ~0.72 para AA (~4.5:1) sobre --bg/--surface; alineado a --fg-muted. */
+  --bs-tertiary-color: #5c5663;
+  --bs-tertiary-color-rgb: 92, 86, 99;
   --bs-tertiary-bg: #f4f3f5;
   --bs-tertiary-bg-rgb: 244, 243, 245;
   --bs-link-color: #37003c;
@@ -721,6 +722,12 @@ hr {
 .badge-status-rejected {
   background-color: color-mix(in srgb, var(--danger) 14%, var(--surface));
   color: var(--danger);
+}
+
+/* En oscuro, danger puro sobre el tint 14% queda ~4.1:1; aclaramos el texto. */
+[data-theme='dark'] .badge-status-rejected {
+  background-color: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  color: color-mix(in srgb, var(--danger) 88%, white);
 }
 
 .badge-status-review {
