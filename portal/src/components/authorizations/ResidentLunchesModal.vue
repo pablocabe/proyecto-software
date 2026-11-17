@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue';
 import { listActiveResidents } from '../../services/personnel.js';
 import { getTodayApiDate, toDisplayDate } from '../../utils/dates.js';
-import { messageForApiError } from '../../utils/httpErrors.js';
+import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 
 const props = defineProps({
   show: {
@@ -28,6 +28,7 @@ const endDate = ref(todayStr.value);
 const residents = ref([]);
 const loadingResidents = ref(false);
 const residentsError = ref('');
+const residentsErrorRetryable = ref(false);
 const searchQuery = ref('');
 const excludedIds = ref(new Set());
 
@@ -63,11 +64,13 @@ watch(endDate, (newEnd) => {
 async function fetchResidents() {
   loadingResidents.value = true;
   residentsError.value = '';
+  residentsErrorRetryable.value = false;
   try {
     residents.value = await listActiveResidents();
   } catch (error) {
     residents.value = [];
     residentsError.value = messageForApiError(error, 'No se pudo cargar el listado de residentes.');
+    residentsErrorRetryable.value = isRetryableApiError(error);
   } finally {
     loadingResidents.value = false;
   }
@@ -305,6 +308,7 @@ function handleConfirm() {
                     {{ residentsError }}
                   </div>
                   <button
+                    v-if="residentsErrorRetryable"
                     type="button"
                     class="btn btn-sm btn-outline-primary"
                     :disabled="loading"
