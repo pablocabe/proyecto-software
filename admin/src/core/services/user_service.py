@@ -202,6 +202,17 @@ class UserService:
         if existing_dni is not None and existing_dni.id != user_id:
             errors["dni"] = "dni_taken"
 
+        # Cruzar con tabla de personal: no se puede duplicar DNI de personal existente
+        from core.repositories.personnel_repository import PersonnelRepository
+
+        existing_person = PersonnelRepository.get_by_dni(data.dni)
+        if existing_person is not None:
+            if existing_person.user_id is not None and existing_person.user_id != user_id:
+                errors["dni"] = "dni_taken"
+            role = RoleService.get(data.role_id)
+            if role and role.name != ROLE_JEFE_DE_SERVICIO and existing_person.user_id != user_id:
+                errors["dni"] = "dni_taken"
+
         role = RoleService.get(data.role_id)
         if role is None:
             errors["role_id"] = "role_not_found"
