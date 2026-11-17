@@ -146,6 +146,7 @@ function toggleAllForPerson(personId) {
               type="button"
               class="btn btn-outline-danger btn-sm"
               title="Quitar residente del pedido"
+              aria-label="Quitar residente del pedido"
               :disabled="disabled"
               @click="$emit('remove-resident', p.id)"
             >
