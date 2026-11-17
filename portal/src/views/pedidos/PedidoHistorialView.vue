@@ -11,10 +11,12 @@ import { readPaginated } from '../../services/pagination.js';
 import { toDisplayDate, toDisplayDateTime, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen } from '../../utils/cutoff.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
+import { resolveMealHours } from '../../utils/mealHours.js';
 
 import PedidoStatusBadge from '../../components/pedidos/PedidoStatusBadge.vue';
 import PedidoDetailModal from '../../components/pedidos/PedidoDetailModal.vue';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
+import AppPagination from '../../components/ui/AppPagination.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 
@@ -43,15 +45,7 @@ const filterMenuTypeId = ref('');
 
 // Catálogos para filtros
 const menuTypes = ref([]);
-const mealHours = computed(
-  () =>
-    configStore.mealHours || [
-      { id: 1, name: 'Desayuno' },
-      { id: 2, name: 'Almuerzo' },
-      { id: 3, name: 'Merienda' },
-      { id: 4, name: 'Cena' },
-    ],
-);
+const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 
 // Horario de corte
 const cutoffTime = computed(() => configStore.orderCutoff || '18:00');
@@ -388,36 +382,13 @@ onMounted(async () => {
           </table>
         </div>
 
-        <!-- Paginador -->
-        <div
-          v-if="pagination.totalPages > 1"
-          class="card-footer d-flex justify-content-between align-items-center py-2"
-        >
-          <span class="small text-muted">
-            Mostrando página {{ pagination.page }} de {{ pagination.totalPages }} ({{
-              pagination.total
-            }}
-            pedidos en total)
-          </span>
-          <div class="btn-group btn-group-sm">
-            <button
-              type="button"
-              class="btn btn-outline-secondary"
-              :disabled="pagination.page <= 1"
-              @click="fetchOrders(pagination.page - 1)"
-            >
-              &laquo; Anterior
-            </button>
-            <button
-              type="button"
-              class="btn btn-outline-secondary"
-              :disabled="pagination.page >= pagination.totalPages"
-              @click="fetchOrders(pagination.page + 1)"
-            >
-              Siguiente &raquo;
-            </button>
-          </div>
-        </div>
+        <AppPagination
+          v-model:page="pagination.page"
+          :total-pages="pagination.totalPages"
+          :total-items="pagination.total"
+          item-label="pedidos"
+          @update:page="fetchOrders"
+        />
       </div>
     </div>
 

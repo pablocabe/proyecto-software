@@ -13,6 +13,7 @@ import {
   getPersonnel,
 } from '../../services/personnel.js';
 import { getSectorQuotas, getMenuTypes } from '../../services/quotas.js';
+import { readPaginated } from '../../services/pagination.js';
 import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
 import { estimateQuotaConditions, estimateMenuCounts } from '../../utils/quotaEstimate.js';
@@ -121,12 +122,12 @@ const menuCounts = computed(() => {
 // Carga todo el personal del sector paginando según itemsPerPage de configuración
 async function loadAllSectorPersonnel(sectorId) {
   const perPage = configStore.itemsPerPage || 25;
-  const first = await getSectorPersonnel(sectorId, { page: 1, perPage });
-  let items = Array.isArray(first) ? first : first?.data || [];
-  const totalPages = first?.pagination?.total_pages || 1;
+  const first = readPaginated(await getSectorPersonnel(sectorId, { page: 1, perPage }));
+  let items = [...first.items];
+  const totalPages = first.totalPages || 1;
   for (let page = 2; page <= totalPages; page++) {
-    const next = await getSectorPersonnel(sectorId, { page, perPage });
-    items = items.concat(Array.isArray(next) ? next : next?.data || []);
+    const next = readPaginated(await getSectorPersonnel(sectorId, { page, perPage }));
+    items = items.concat(next.items);
   }
   return items;
 }
