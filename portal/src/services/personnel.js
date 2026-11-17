@@ -1,6 +1,6 @@
 // Servicios para consultar el personal del sector, buscar residentes y tipos de personal.
 import { apiRequest, buildQueryString } from './api.js';
-import { readPaginated } from './pagination.js';
+import { fetchAllPages } from './pagination.js';
 
 /**
  * Lista el personal activo perteneciente al sector del Jefe.
@@ -68,18 +68,9 @@ export async function listActiveResidents() {
     estado: 'activo',
   };
 
-  const firstPage = readPaginated(
-    await apiRequest(`/api/personnel${buildQueryString(baseParams)}`),
+  const items = await fetchAllPages((page) =>
+    apiRequest(`/api/personnel${buildQueryString({ ...baseParams, page })}`),
   );
-  let items = [...firstPage.items];
-  const totalPages = firstPage.totalPages || 1;
-
-  for (let page = 2; page <= totalPages; page++) {
-    const nextPage = readPaginated(
-      await apiRequest(`/api/personnel${buildQueryString({ ...baseParams, page })}`),
-    );
-    items = items.concat(nextPage.items);
-  }
 
   if (residentType) {
     return items.filter(
