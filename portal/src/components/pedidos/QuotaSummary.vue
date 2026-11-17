@@ -65,9 +65,7 @@ defineProps({
             {{ menuName }}: <strong>{{ count }}</strong>
           </span>
         </template>
-        <span v-else class="text-muted small fst-italic">
-          (Aún no hay viandas seleccionadas)
-        </span>
+        <span v-else class="text-muted small fst-italic"> (Aún no hay viandas seleccionadas) </span>
       </div>
     </div>
   </div>

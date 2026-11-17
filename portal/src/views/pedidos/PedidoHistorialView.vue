@@ -224,7 +224,11 @@ onMounted(async () => {
           </div>
           <div class="col-md-2 col-6">
             <label for="historial-menu" class="form-label small fw-semibold">Tipo de menú</label>
-            <select id="historial-menu" v-model="filterMenuTypeId" class="form-select form-select-sm">
+            <select
+              id="historial-menu"
+              v-model="filterMenuTypeId"
+              class="form-select form-select-sm"
+            >
               <option value="">Todos los menús</option>
               <option v-for="menu in menuTypes" :key="menu.id" :value="menu.id">
                 {{ menu.name }}
