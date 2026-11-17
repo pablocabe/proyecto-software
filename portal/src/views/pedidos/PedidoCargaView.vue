@@ -16,7 +16,7 @@ import { getSectorQuotas, getMenuTypes } from '../../services/quotas.js';
 import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
 import { estimateQuotaConditions, estimateMenuCounts } from '../../utils/quotaEstimate.js';
-import { messageForApiError } from '../../utils/httpErrors.js';
+import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 import { resolveMealHours } from '../../utils/mealHours.js';
 
 import CutoffBanner from '../../components/pedidos/CutoffBanner.vue';
@@ -27,6 +27,7 @@ import PersonnelFixedForm from '../../components/pedidos/PersonnelFixedForm.vue'
 import OrderPreviewByDay from '../../components/pedidos/OrderPreviewByDay.vue';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
+import EmptyState from '../../components/layout/EmptyState.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -39,6 +40,7 @@ const feedback = useFeedbackStore();
 
 // Estado general
 const loading = ref(true);
+const loadError = ref('');
 const submitting = ref(false);
 const showResidentModal = ref(false);
 
@@ -129,19 +131,24 @@ async function loadAllSectorPersonnel(sectorId) {
   return items;
 }
 
-// Carga inicial
-onMounted(async () => {
+async function loadInitialData() {
   const sectorId = sessionStore.user?.sector?.id;
   if (!sectorId) {
     loading.value = false;
+    loadError.value = 'No hay sector asignado a tu usuario.';
     return;
   }
 
+  loading.value = true;
+  loadError.value = '';
+
   // Fecha inicial por defecto: primera fecha abierta
   const firstOpen = getFirstAvailableDate(cutoffTime.value);
-  singleDate.value = firstOpen;
-  startDate.value = firstOpen;
-  endDate.value = addDays(firstOpen, 6);
+  if (!singleDate.value) {
+    singleDate.value = firstOpen;
+    startDate.value = firstOpen;
+    endDate.value = addDays(firstOpen, 6);
+  }
 
   try {
     const [personnelRes, quotasRes, typesRes, menusRes] = await Promise.allSettled([
@@ -156,15 +163,24 @@ onMounted(async () => {
       const pData = Array.isArray(val) ? val : val?.data;
       personnelList.value = Array.isArray(pData) ? pData : [];
     } else {
-      console.error('Error cargando personal del sector:', personnelRes.reason);
-      feedback.error(
-        messageForApiError(personnelRes.reason, 'No se pudo cargar el personal del sector.'),
-      );
+      const reason = personnelRes.reason;
+      const msg = messageForApiError(reason, 'No se pudo cargar el personal del sector.');
+      if (isRetryableApiError(reason)) {
+        loadError.value = msg;
+        return;
+      }
+      feedback.error(msg);
     }
 
     if (quotasRes.status === 'fulfilled') {
       const qVal = quotasRes.value;
       quotas.value = Array.isArray(qVal) ? qVal : qVal?.data || [];
+    } else if (isRetryableApiError(quotasRes.reason)) {
+      loadError.value = messageForApiError(
+        quotasRes.reason,
+        'No se pudieron cargar los cupos del sector.',
+      );
+      return;
     }
 
     if (typesRes.status === 'fulfilled') {
@@ -226,14 +242,27 @@ onMounted(async () => {
           selectedMeals.value = loadedMeals;
         }
       } catch (err) {
+        if (isRetryableApiError(err)) {
+          loadError.value = messageForApiError(err, 'No se pudo cargar el pedido para edición.');
+          return;
+        }
         feedback.error(messageForApiError(err, 'No se pudo cargar el pedido para edición.'));
       }
     }
   } catch (error) {
-    feedback.error(messageForApiError(error, 'Error al cargar datos del sector.'));
+    const msg = messageForApiError(error, 'Error al cargar datos del sector.');
+    if (isRetryableApiError(error)) {
+      loadError.value = msg;
+    } else {
+      feedback.error(msg);
+    }
   } finally {
     loading.value = false;
   }
+}
+
+onMounted(() => {
+  loadInitialData();
 });
 
 // Cuando cambia la periodicidad, ajustamos las fechas por defecto
@@ -483,9 +512,11 @@ async function handleSubmit() {
         feedback.error(messageForApiError(error, 'Conflicto al crear pedido.'));
       }
     } else if (error.status === 400 && error.fields?.dates) {
-      feedback.error(
-        `Fechas con horario de corte superado: ${error.fields.dates.map(toDisplayDate).join(', ')}`,
-      );
+      // API: fields.dates = lista de YYYY-MM-DD (OrderCutoffError)
+      fieldErrors.value.period = `Horario de corte superado para: ${error.fields.dates
+        .map(toDisplayDate)
+        .join(', ')}.`;
+      feedback.error(fieldErrors.value.period);
     } else {
       feedback.error(messageForApiError(error, 'No se pudo guardar el pedido.'));
     }
@@ -569,6 +600,18 @@ async function handleSubmit() {
     </div>
 
     <LoadingBlock v-if="loading" message="Cargando personal y cupos del sector..." />
+
+    <EmptyState
+      v-else-if="loadError"
+      title="No se pudieron cargar los datos"
+      :description="loadError"
+    >
+      <template #action>
+        <button type="button" class="btn btn-sm btn-primary mt-2" @click="loadInitialData">
+          Reintentar
+        </button>
+      </template>
+    </EmptyState>
 
     <div v-else>
       <!-- Selector de Periodicidad y Fechas -->

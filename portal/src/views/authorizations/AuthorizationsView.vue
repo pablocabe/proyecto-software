@@ -17,7 +17,7 @@ import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
 import { toDisplayDate } from '../../utils/dates.js';
-import { messageForApiError } from '../../utils/httpErrors.js';
+import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 import { resolveMealHours } from '../../utils/mealHours.js';
 
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
@@ -48,6 +48,7 @@ const {
 
 // Filtros y estado del listado
 const isLoading = ref(false);
+const loadError = ref('');
 const orders = ref([]);
 const pagination = ref({
   page: 1,
@@ -112,6 +113,7 @@ async function loadOrders(page = 1) {
   if (!startDate.value || !endDate.value || startDate.value > endDate.value) return;
   const seq = ++ordersReqSeq;
   isLoading.value = true;
+  loadError.value = '';
   try {
     const perPage = configStore.itemsPerPage;
     const parsed = readPaginated(
@@ -140,7 +142,13 @@ async function loadOrders(page = 1) {
     };
   } catch (err) {
     if (seq !== ordersReqSeq) return;
-    feedback.error(messageForApiError(err, 'Error al cargar el listado de pedidos.'));
+    const msg = messageForApiError(err, 'Error al cargar el listado de pedidos.');
+    if (isRetryableApiError(err)) {
+      orders.value = [];
+      loadError.value = msg;
+    } else {
+      feedback.error(msg);
+    }
   } finally {
     if (seq === ordersReqSeq) {
       isLoading.value = false;
@@ -615,6 +623,22 @@ onMounted(async () => {
 
     <!-- Estado: Loading, Empty o Tabla de Pedidos -->
     <LoadingBlock v-if="isLoading" text="Consultando pedidos y viandas..." />
+
+    <EmptyState
+      v-else-if="loadError"
+      title="No se pudieron cargar los pedidos"
+      :description="loadError"
+    >
+      <template #action>
+        <button
+          type="button"
+          class="btn btn-sm btn-primary mt-2"
+          @click="loadOrders(pagination.page)"
+        >
+          Reintentar
+        </button>
+      </template>
+    </EmptyState>
 
     <EmptyState
       v-else-if="orders.length === 0"

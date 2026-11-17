@@ -10,7 +10,7 @@ import { getMenuTypes } from '../../services/quotas.js';
 import { readPaginated } from '../../services/pagination.js';
 import { toDisplayDate, toDisplayDateTime, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen } from '../../utils/cutoff.js';
-import { messageForApiError } from '../../utils/httpErrors.js';
+import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 
 import PedidoStatusBadge from '../../components/pedidos/PedidoStatusBadge.vue';
 import PedidoDetailModal from '../../components/pedidos/PedidoDetailModal.vue';
@@ -25,6 +25,7 @@ const feedback = useFeedbackStore();
 
 // Estado del listado
 const loading = ref(true);
+const loadError = ref('');
 const orders = ref([]);
 const pagination = ref({
   page: 1,
@@ -66,6 +67,7 @@ const showDeleteDialog = ref(false);
 
 async function fetchOrders(page = 1) {
   loading.value = true;
+  loadError.value = '';
   try {
     const perPage = configStore.itemsPerPage;
     const params = {
@@ -87,7 +89,13 @@ async function fetchOrders(page = 1) {
       totalPages: parsed.totalPages || 1,
     };
   } catch (err) {
-    feedback.error(messageForApiError(err, 'No se pudieron cargar los pedidos.'));
+    const msg = messageForApiError(err, 'No se pudieron cargar los pedidos.');
+    if (isRetryableApiError(err)) {
+      orders.value = [];
+      loadError.value = msg;
+    } else {
+      feedback.error(msg);
+    }
   } finally {
     loading.value = false;
   }
@@ -268,6 +276,22 @@ onMounted(async () => {
 
     <!-- Contenido principal -->
     <LoadingBlock v-if="loading" message="Cargando historial de pedidos..." />
+
+    <EmptyState
+      v-else-if="loadError"
+      title="No se pudieron cargar los pedidos"
+      :description="loadError"
+    >
+      <template #action>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm mt-2"
+          @click="fetchOrders(pagination.page)"
+        >
+          Reintentar
+        </button>
+      </template>
+    </EmptyState>
 
     <div v-else>
       <EmptyState

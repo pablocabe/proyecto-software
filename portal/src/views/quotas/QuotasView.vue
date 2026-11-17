@@ -5,7 +5,7 @@ import { readPaginated } from '../../services/pagination.js';
 import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
-import { messageForApiError } from '../../utils/httpErrors.js';
+import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 import { resolveMealHours } from '../../utils/mealHours.js';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
@@ -18,6 +18,7 @@ const feedback = useFeedbackStore();
 const configStore = useConfigurationStore();
 
 const isLoading = ref(false);
+const loadError = ref('');
 const quotas = ref([]);
 const sectors = ref([]);
 const selectedSectorId = ref('');
@@ -55,6 +56,7 @@ async function loadSectors() {
 
 async function loadQuotas(targetPage = 1) {
   isLoading.value = true;
+  loadError.value = '';
   try {
     const parsed = readPaginated(
       await listQuotas({
@@ -75,7 +77,13 @@ async function loadQuotas(targetPage = 1) {
     totalPages.value = parsed.totalPages || 1;
     totalRecords.value = parsed.total || 0;
   } catch (err) {
-    feedback.error(messageForApiError(err, 'Error al cargar los cupos.'));
+    const msg = messageForApiError(err, 'Error al cargar los cupos.');
+    if (isRetryableApiError(err)) {
+      quotas.value = [];
+      loadError.value = msg;
+    } else {
+      feedback.error(msg);
+    }
   } finally {
     isLoading.value = false;
   }
@@ -259,6 +267,18 @@ onMounted(async () => {
 
     <!-- Loading o Contenido -->
     <LoadingBlock v-if="isLoading" text="Cargando cupos..." />
+
+    <EmptyState
+      v-else-if="loadError"
+      title="No se pudieron cargar los cupos"
+      :description="loadError"
+    >
+      <template #action>
+        <button type="button" class="btn btn-sm btn-primary mt-2" @click="loadQuotas(page)">
+          Reintentar
+        </button>
+      </template>
+    </EmptyState>
 
     <EmptyState
       v-else-if="quotas.length === 0"
