@@ -486,7 +486,7 @@ class PersonnelService:
         """Valida DNI único y referencias (tipo, sector, menú); mapa campo→código."""
         errors = {}
 
-        # 1. Cruzar con usuarios: un Jefe de Servicio de otro sector no puede ser Personal Fijo
+        # 1. Cruzar con usuarios: el DNI no puede existir en la tabla de usuarios
         user = UserRepository.get_by_dni(data.dni)
         if user is not None:
             user_role = RoleService.get(user.role_id)
@@ -497,6 +497,8 @@ class PersonnelService:
                 if user.sector_id is not None and user.sector_id == data.sector_id:
                     errors["dni"] = "jefe_same_sector"
                     return errors
+            errors["dni"] = "dni_taken"
+            return errors
 
         # 2. DNI único en la tabla de personal
         existing = PersonnelRepository.get_by_dni(data.dni)
