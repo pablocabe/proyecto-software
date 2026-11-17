@@ -165,16 +165,50 @@ async function handleSubmit() {
     const fields = err?.fields;
     const code = err?.code;
 
-    if (
+    const isDniError =
       status === 409 ||
       code === 'dni_taken' ||
+      code === 'jefe_other_sector' ||
+      code === 'jefe_same_sector' ||
       fields?.dni === 'dni_taken' ||
-      (Array.isArray(fields?.dni) && fields.dni.includes('dni_taken'))
-    ) {
-      errors.value.dni = 'Ya existe una persona registrada con este DNI.';
+      fields?.dni === 'jefe_other_sector' ||
+      fields?.dni === 'jefe_same_sector' ||
+      (Array.isArray(fields?.dni) &&
+        (fields.dni.includes('dni_taken') ||
+          fields.dni.includes('jefe_other_sector') ||
+          fields.dni.includes('jefe_same_sector')));
+
+    if (isDniError) {
+      if (
+        code === 'jefe_other_sector' ||
+        fields?.dni === 'jefe_other_sector' ||
+        (Array.isArray(fields?.dni) && fields.dni.includes('jefe_other_sector'))
+      ) {
+        errors.value.dni = 'No podés agregar a esta persona porque es jefe de otro sector.';
+      } else if (
+        code === 'jefe_same_sector' ||
+        fields?.dni === 'jefe_same_sector' ||
+        (Array.isArray(fields?.dni) && fields.dni.includes('jefe_same_sector'))
+      ) {
+        errors.value.dni = 'Esta persona ya es jefe de este sector.';
+      } else {
+        errors.value.dni = 'Ya existe una persona registrada con este DNI.';
+      }
     } else if (fields && typeof fields === 'object') {
       if (fields.dni) {
-        errors.value.dni = Array.isArray(fields.dni) ? fields.dni[0] : String(fields.dni);
+        if (
+          fields.dni === 'jefe_other_sector' ||
+          (Array.isArray(fields.dni) && fields.dni.includes('jefe_other_sector'))
+        ) {
+          errors.value.dni = 'No podés agregar a esta persona porque es jefe de otro sector.';
+        } else if (
+          fields.dni === 'jefe_same_sector' ||
+          (Array.isArray(fields.dni) && fields.dni.includes('jefe_same_sector'))
+        ) {
+          errors.value.dni = 'Esta persona ya es jefe de este sector.';
+        } else {
+          errors.value.dni = Array.isArray(fields.dni) ? fields.dni[0] : String(fields.dni);
+        }
       }
       if (fields.first_name) {
         errors.value.firstName = Array.isArray(fields.first_name)
