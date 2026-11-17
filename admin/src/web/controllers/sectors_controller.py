@@ -1,7 +1,7 @@
 """CRUD web de sectores.
 
 Flujo: Controlador → DTO (capa 1) → SectorService (capa 2) → repos vía servicios.
-Español solo acá / form_errors. Gates: login + permisos user_*.
+Español solo acá / form_errors. Gates: login + permisos sector_*.
 """
 
 from flask import (

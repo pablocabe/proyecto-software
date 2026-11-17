@@ -1,6 +1,5 @@
 // Comida en curso según meal_hours (start/end) de GET /api/configuration.
 // Zona: America/Argentina/Buenos_Aires (igual que el corte).
-// Pensado para el kiosco: la UI puede sobrescribir el resultado a mano.
 
 import { argentinaDateTime } from './dates.js';
 

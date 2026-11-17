@@ -1,6 +1,6 @@
 <!--
   Formulario de email y contraseña y Google Identity Services de la ruta "/".
-  El store guarda el token y redirige según el rol con Vue Router.
+  El store guarda el token; esta vista (y el guard del router) redirigen según el rol.
 -->
 
 <script setup>
