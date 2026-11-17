@@ -10,6 +10,16 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  /** Id del input para asociar un <label for="..."> externo. */
+  inputId: {
+    type: String,
+    default: 'kiosk-numpad-dni',
+  },
+  /** Nombre accesible si no hay label visible asociado. */
+  ariaLabel: {
+    type: String,
+    default: 'DNI',
+  },
 });
 
 const emit = defineEmits(['update:modelValue', 'search']);
@@ -41,6 +51,7 @@ function triggerSearch() {
 <template>
   <div class="d-flex flex-column align-items-center w-100" style="max-width: 350px; margin: 0 auto">
     <input
+      :id="inputId"
       type="text"
       :value="modelValue"
       readonly
@@ -48,6 +59,7 @@ function triggerSearch() {
       autocomplete="off"
       class="form-control form-control-lg text-center fs-1 mb-1 fw-bold"
       placeholder="DNI"
+      :aria-label="ariaLabel"
       style="min-height: 70px; letter-spacing: 2px"
     />
 
@@ -57,6 +69,7 @@ function triggerSearch() {
           class="btn btn-outline-secondary w-100 fs-2"
           type="button"
           style="min-height: 70px"
+          :aria-label="`Dígito ${n}`"
           @click="append(n)"
         >
           {{ n }}
@@ -67,6 +80,7 @@ function triggerSearch() {
           class="btn btn-outline-danger w-100 fs-3 fw-bold"
           type="button"
           style="min-height: 70px"
+          aria-label="Limpiar DNI"
           @click="clear"
         >
           C
@@ -77,6 +91,7 @@ function triggerSearch() {
           class="btn btn-outline-secondary w-100 fs-2"
           type="button"
           style="min-height: 70px"
+          aria-label="Dígito 0"
           @click="append(0)"
         >
           0
@@ -87,6 +102,7 @@ function triggerSearch() {
           class="btn btn-outline-warning w-100 fs-3 fw-bold"
           type="button"
           style="min-height: 70px"
+          aria-label="Borrar último dígito"
           @click="backspace"
         >
           ⌫

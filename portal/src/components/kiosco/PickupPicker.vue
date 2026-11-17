@@ -67,16 +67,19 @@ function selectThird() {
 
     <div v-if="modelValue.mode === 'third'" class="p-3 border rounded-3 mt-2">
       <div class="mb-3">
-        <label class="form-label text-muted fw-bold">DNI del responsable</label>
+        <label for="pickup-dni" class="form-label text-muted fw-bold">DNI del responsable</label>
         <NumPad
+          input-id="pickup-dni"
+          aria-label="DNI del responsable"
           :modelValue="modelValue.dni || ''"
           :showSearch="false"
           @update:modelValue="(dni) => patch({ dni })"
         />
       </div>
       <div>
-        <label class="form-label text-muted fw-bold">Nombre y Apellido</label>
+        <label for="pickup-name" class="form-label text-muted fw-bold">Nombre y Apellido</label>
         <input
+          id="pickup-name"
           type="text"
           class="form-control form-control-lg fs-4"
           placeholder="Ej: Ana Gómez"

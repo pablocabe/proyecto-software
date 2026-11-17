@@ -17,7 +17,13 @@ function handleSearch(dni) {
 
 <template>
   <div class="d-flex flex-column align-items-center w-100">
-    <NumPad v-model="searchDni" @search="handleSearch" />
+    <label for="kiosk-search-dni" class="form-label fw-bold fs-4">DNI</label>
+    <NumPad
+      input-id="kiosk-search-dni"
+      aria-label="DNI"
+      v-model="searchDni"
+      @search="handleSearch"
+    />
 
     <div class="mt-3" style="height: 30px">
       <span v-if="showValidationError" class="text-danger fw-bold fs-5 shadow-sm p-2 rounded">
