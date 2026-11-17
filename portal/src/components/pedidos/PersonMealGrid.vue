@@ -110,7 +110,11 @@ function toggleAllForPerson(personId) {
           <!-- Checkboxes de las 4 comidas -->
           <td v-for="m in mealHours" :key="m.id" class="text-center">
             <div class="d-flex flex-column align-items-center">
+              <label class="visually-hidden" :for="`meal-${m.id}-person-${p.id}`">
+                {{ m.name }} para {{ p.last_name }}, {{ p.first_name }}
+              </label>
               <input
+                :id="`meal-${m.id}-person-${p.id}`"
                 type="checkbox"
                 class="form-check-input cursor-pointer"
                 :checked="isChecked(m.id, p.id)"
