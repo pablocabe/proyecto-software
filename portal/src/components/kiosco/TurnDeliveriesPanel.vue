@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue';
 import { useKioskStore } from '@/stores/kiosk';
 import { getTurnDeliveries } from '@/services/deliveries.js';
-import { getTodayApiDate } from '@/utils/dates.js';
+import { getTodayApiDate, toDisplayTime } from '@/utils/dates.js';
 
 const emit = defineEmits(['close']);
 const kioskStore = useKioskStore();
@@ -29,11 +29,6 @@ onMounted(async () => {
     loading.value = false;
   }
 });
-
-function formatTime(dateString) {
-  if (!dateString) return '';
-  return new Date(dateString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
 </script>
 
 <template>
@@ -71,7 +66,7 @@ function formatTime(dateString) {
               <h6 class="mb-0 fw-bold">
                 {{ item.meal?.personnel?.name || 'Persona sin nombre' }}
               </h6>
-              <small class="text-muted fw-semibold">{{ formatTime(item.delivered_at) }}</small>
+              <small class="text-muted fw-semibold">{{ toDisplayTime(item.delivered_at) }}</small>
             </div>
             <p class="mb-0 fs-6">
               {{ item.meal?.meal_type || 'Comida' }} ({{ item.meal?.menu_type || 'General' }})
