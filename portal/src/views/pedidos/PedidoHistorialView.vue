@@ -276,7 +276,7 @@ onMounted(async () => {
     </div>
 
     <!-- Contenido principal -->
-    <LoadingBlock v-if="loading" message="Cargando historial de pedidos..." />
+    <LoadingBlock v-if="loading" text="Cargando historial de pedidos..." />
 
     <EmptyState
       v-else-if="loadError"

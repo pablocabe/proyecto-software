@@ -600,7 +600,7 @@ async function handleSubmit() {
       <strong>Conflicto con Residente:</strong> {{ residentConflict }}
     </div>
 
-    <LoadingBlock v-if="loading" message="Cargando personal y cupos del sector..." />
+    <LoadingBlock v-if="loading" text="Cargando personal y cupos del sector..." />
 
     <EmptyState
       v-else-if="loadError"
