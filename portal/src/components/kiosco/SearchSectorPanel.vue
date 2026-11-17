@@ -1,26 +1,24 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { useKioskStore } from '@/stores/kiosk';
-import { apiRequest } from '@/services/api';
+import { listSectors } from '@/services/sectors.js';
 
 const kioskStore = useKioskStore();
 const sectors = ref([]);
+const loading = ref(true);
 
 onMounted(async () => {
+  loading.value = true;
   try {
-    // Le pegamos al endpoint real de sectores de tu Flask
-    const response = await apiRequest('/api/sectors');
-
-    // Si tu API devuelve { data: [...] } usamos response.data, sino response directo
-    sectors.value = response.data || response;
-  } catch (error) {
-    console.error('Error al cargar los sectores:', error);
+    sectors.value = await listSectors();
+  } catch {
     kioskStore.setErrorMessage('Error al cargar la lista de sectores.');
+  } finally {
+    loading.value = false;
   }
 });
 
 const handleSearch = (sectorId) => {
-  // Le pasamos el ID real a la store
   kioskStore.searchByQuery('sector', sectorId);
 };
 </script>
@@ -34,14 +32,13 @@ const handleSearch = (sectorId) => {
         class="btn btn-outline-secondary p-4 fs-5 fw-bold"
         @click="handleSearch(sector.id)"
       >
-        <!-- Ajustá .name o .nombre dependiendo de cómo lo llames en tu base de datos -->
-        {{ sector.name || sector.nombre }}
+        {{ sector.name }}
       </button>
     </div>
 
-    <!-- Aviso mientras Flask responde -->
-    <p v-if="sectors.length === 0" class="mt-4 text-muted fs-5">
-      Cargando sectores de la base de datos...
+    <p v-if="loading" class="mt-4 text-muted fs-5">Cargando sectores...</p>
+    <p v-else-if="sectors.length === 0" class="mt-4 text-muted fs-5">
+      No hay sectores disponibles.
     </p>
   </div>
 </template>
