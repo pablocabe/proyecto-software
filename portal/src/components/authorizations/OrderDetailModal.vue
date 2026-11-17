@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 import { getTodayApiDate, toDisplayDate } from '../../utils/dates.js';
 
 const props = defineProps({
@@ -27,7 +27,20 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'confirm', 'reject', 'clear-error']);
 
+const modalRef = ref(null);
 const decisions = ref({});
+
+async function focusModal() {
+  await nextTick();
+  modalRef.value?.focus();
+}
+
+watch(
+  () => props.show,
+  (isOpen) => {
+    if (isOpen) focusModal();
+  },
+);
 
 // Resuelve de forma infalible el ID del pedido
 const orderId = computed(() => {
@@ -173,6 +186,7 @@ function handleConfirm() {
 <template>
   <div
     v-if="show"
+    ref="modalRef"
     class="modal fade show d-block"
     tabindex="-1"
     role="dialog"

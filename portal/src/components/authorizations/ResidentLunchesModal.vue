@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 import { listActiveResidents } from '../../services/personnel.js';
 import { getTodayApiDate, toDisplayDate } from '../../utils/dates.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
@@ -21,6 +21,7 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'confirm', 'reset-result']);
 
+const modalRef = ref(null);
 const todayStr = ref(getTodayApiDate());
 const startDate = ref(todayStr.value);
 const endDate = ref(todayStr.value);
@@ -32,6 +33,11 @@ const residentsErrorRetryable = ref(false);
 const searchQuery = ref('');
 const excludedIds = ref(new Set());
 
+async function focusModal() {
+  await nextTick();
+  modalRef.value?.focus();
+}
+
 watch(
   () => props.show,
   async (isOpen) => {
@@ -41,6 +47,7 @@ watch(
       endDate.value = todayStr.value;
       searchQuery.value = '';
       excludedIds.value = new Set();
+      focusModal();
       await fetchResidents();
     }
   },
@@ -130,6 +137,7 @@ function handleConfirm() {
 <template>
   <div
     v-if="show"
+    ref="modalRef"
     class="modal fade show d-block"
     tabindex="-1"
     role="dialog"
