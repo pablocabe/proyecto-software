@@ -24,7 +24,7 @@ from core.services.quota_service import QuotaService
 
 from core.validators.quota_validator import QuotaFormDTO
 
-from web.helpers.api_errors import body_validation_error
+from web.helpers.api_errors import api_error, body_validation_error, read_json_object
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
@@ -58,25 +58,22 @@ def _quota_dict(quota) -> dict:
 
 
 def _business_validation_error(error: QuotaValidationError):
-    """Convierte los errores del servicio en una respuesta JSON."""
+    """Convierte los errores del servicio en una respuesta JSON según el estándar REST del proyecto."""
     fields = {field: [code] for field, code in error.errors.items()}
 
-    status = 422
-
     if "quota_already_exists" in error.errors.values():
-        status = 409
+        return api_error(
+            "conflict",
+            "Ya existe otro cupo para el mismo sector y tipo de comida.",
+            409,
+            fields=fields,
+        )
 
-    return (
-        jsonify(
-            {
-                "error": {
-                    "code": "conflict" if status == 409 else "validation_error",
-                    "message": "No se pudo guardar el cupo.",
-                    "fields": fields,
-                }
-            }
-        ),
-        status,
+    return api_error(
+        "validation_error",
+        "No se pudo guardar el cupo. Datos inválidos o el sector está inactivo.",
+        422,
+        fields=fields,
     )
 
 
@@ -103,15 +100,9 @@ def list_quotas():
         meal_type_id = parse_int(request.args.get("meal_type_id"))
         page, per_page = parse_page_args()
     except ValueError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "bad_request",
-                        "message": "Parámetros de filtro o paginación inválidos.",
-                    }
-                }
-            ),
+        return api_error(
+            "bad_request",
+            "Parámetros de filtro o paginación inválidos.",
             400,
         )
 
@@ -133,15 +124,9 @@ def list_quotas():
             per_page=per_page,
         )
     except QuotaForbiddenError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "forbidden",
-                        "message": "No tenés permisos para consultar los cupos de otro sector.",
-                    }
-                }
-            ),
+        return api_error(
+            "forbidden",
+            "No tenés permisos para consultar los cupos de otro sector.",
             403,
         )
 
@@ -172,28 +157,12 @@ def get_quota(quota_id: int):
         )
 
     except QuotaNotFoundError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "El cupo no existe.",
-                    }
-                }
-            ),
-            404,
-        )
+        return api_error("not_found", "El cupo no existe.", 404)
 
     except QuotaForbiddenError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "forbidden",
-                        "message": "No tenés permisos para consultar este cupo.",
-                    }
-                }
-            ),
+        return api_error(
+            "forbidden",
+            "No tenés permisos para consultar este cupo.",
             403,
         )
 
@@ -211,40 +180,20 @@ def get_quota(quota_id: int):
 def create_quota():
     """Crea un nuevo cupo."""
 
-    payload = request.get_json(silent=True)
+    payload, error = read_json_object(
+        invalid_json_message="Se esperaba un cuerpo JSON.",
+        not_object_message="Los datos enviados no son válidos.",
+    )
+    if error is not None:
+        return error
 
-    if payload is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "invalid_json",
-                        "message": "Se esperaba un cuerpo JSON.",
-                    }
-                }
-            ),
-            400,
-        )
-    if not isinstance(payload, dict):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "validation_error",
-                        "message": "Los datos enviados no son válidos.",
-                    }
-                }
-            ),
-            422,
-        )
-
-    # Validación del DTO (capa 1)
+    # Validación del DTO (capa 1) — 422 si cantidad <= 0 o datos inválidos
     try:
         dto = QuotaFormDTO(**payload)
     except ValidationError as error:
         return body_validation_error(error)
 
-    # Validación de negocio (capa 2)
+    # Validación de negocio (capa 2) — 422 si sector inactivo, 409 si duplicado
     try:
         quota = QuotaService.create(dto)
     except QuotaValidationError as error:
@@ -268,56 +217,42 @@ def create_quota():
 def update_quota(quota_id: int):
     """Modifica un cupo existente."""
 
-    payload = request.get_json(silent=True)
+    payload, error = read_json_object(
+        invalid_json_message="Se esperaba un cuerpo JSON.",
+        not_object_message="Los datos enviados no son válidos.",
+    )
+    if error is not None:
+        return error
 
-    if payload is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "invalid_json",
-                        "message": "Se esperaba un cuerpo JSON.",
-                    }
-                }
-            ),
-            400,
-        )
-    if not isinstance(payload, dict):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "validation_error",
-                        "message": "Los datos enviados no son válidos.",
-                    }
-                }
-            ),
-            422,
-        )
-
-    # Validación del DTO (capa 1)
+    # 1. Verificar si el cupo existe (404 si no existe)
     try:
-        dto = QuotaFormDTO(**payload)
+        current_quota = QuotaService.get(quota_id)
+    except QuotaNotFoundError:
+        return api_error("not_found", "El cupo no existe.", 404)
+
+    # Completar sector_id y meal_type_id si vienen omitidos para permitir editar solo la cantidad
+    normalized_payload = dict(payload)
+    if "sector_id" not in normalized_payload and "sector" not in normalized_payload:
+        normalized_payload["sector_id"] = current_quota.sector_id
+    elif "sector_id" not in normalized_payload and "sector" in normalized_payload:
+        normalized_payload["sector_id"] = normalized_payload["sector"]
+
+    if "meal_type_id" not in normalized_payload and "meal_type" not in normalized_payload:
+        normalized_payload["meal_type_id"] = current_quota.meal_type_id
+    elif "meal_type_id" not in normalized_payload and "meal_type" in normalized_payload:
+        normalized_payload["meal_type_id"] = normalized_payload["meal_type"]
+
+    # 2. Validación del DTO (capa 1) — 422 si cantidad <= 0
+    try:
+        dto = QuotaFormDTO(**normalized_payload)
     except ValidationError as error:
         return body_validation_error(error)
 
-    # Validación de negocio (capa 2)
+    # 3. Validación de negocio (capa 2) — 422 si sector inactivo, 409 si duplicado
     try:
         quota = QuotaService.update(quota_id, dto)
-
     except QuotaNotFoundError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "El cupo no existe.",
-                    }
-                }
-            ),
-            404,
-        )
-
+        return api_error("not_found", "El cupo no existe.", 404)
     except QuotaValidationError as error:
         return _business_validation_error(error)
 
@@ -338,16 +273,6 @@ def delete_quota(quota_id: int):
         QuotaService.destroy(quota_id)
 
     except QuotaNotFoundError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "El cupo no existe.",
-                    }
-                }
-            ),
-            404,
-        )
+        return api_error("not_found", "El cupo no existe.", 404)
 
     return "", 204

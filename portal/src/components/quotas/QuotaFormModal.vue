@@ -295,7 +295,9 @@ function handleConfirm() {
           <!-- Alta: varias comidas en fieldset -->
           <fieldset v-else class="mb-3 border-0 p-0 m-0">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <legend class="form-label small fw-semibold text-secondary mb-0 float-none w-auto p-0">
+              <legend
+                class="form-label small fw-semibold text-secondary mb-0 float-none w-auto p-0"
+              >
                 COMIDAS DISPONIBLES
               </legend>
               <div v-if="availableMealTypes.length > 1" class="small">

@@ -1,7 +1,9 @@
 <script setup>
 import { useRouter } from 'vue-router';
-import { useSessionStore } from '../../stores/session';
+
+import { ROLE_JEFE } from '../../utils/roles.js';
 import { useTheme } from '../../composables/useTheme.js';
+import { useSessionStore } from '../../stores/session';
 
 const router = useRouter();
 const session = useSessionStore();
@@ -40,8 +42,7 @@ const handleLogout = async () => {
         <div class="fw-bold">{{ session.user.first_name }} {{ session.user.last_name }}</div>
         <small class="text-body-secondary">
           {{ session.user.role }}
-          <!-- Jefe de Servicio -->
-          <template v-if="session.user.role === 'Jefe de Servicio'">
+          <template v-if="session.user.role === ROLE_JEFE">
             &bull; {{ session.user.sector ? 'Sector: ' + session.user.sector.name : 'Sin sector' }}
           </template>
         </small>

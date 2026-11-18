@@ -51,7 +51,7 @@ A continuación se presenta el catálogo completo de documentos disponibles en e
   - Inserción en bloque (`Bulk Insert`) para optimizar el rendimiento.
 - **[UTILS.md](./UTILS.md)**: Detalla la centralización de algoritmos de hashing seguro y manipulación de fechas en `src/core/utils/`.
 - **[ZONA_HORARIA.md](./ZONA_HORARIA.md)**: Garantiza que nunca se mezclen husos horarios: la base y los tokens operan en UTC; la vista Jinja transforma a hora de Buenos Aires mediante el filtro `hora_ar`.
-- **[JWT.md](./JWT.md)**: Qué afirma el access token de la API, cómo se valida y cómo el logout y el cambio de clave lo revocan antes de las 8 horas.
+- **[JWT.md](./JWT.md)**: Qué afirma el access token de la API, cómo se valida en cada request, dónde lo guarda el portal (`sessionStorage`) y cómo logout, cambio de clave/rol y desactivación lo revocan (el logout cierra todas las sesiones del usuario).
 
 ### 4. Presentación y Pruebas
 - **[LAYOUT.md](./LAYOUT.md)**: Patrón de diseño para las pantallas HTML de Jinja2, estructura del contenedor, navbar y toasts/flashes de Bootstrap 5.

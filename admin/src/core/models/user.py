@@ -19,8 +19,9 @@ class User(BaseModel):
     email: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     dni: Mapped[str] = mapped_column(String(8), nullable=False, unique=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    # Sube en logout de la API, al cambiar la clave y al desactivar. El JWT trae
-    # este número; si no coincide, el token dejó de valer aunque no haya expirado.
+    # Sube en logout de la API, al cambiar la clave, al desactivar y al cambiar
+    # el rol. El JWT trae este número en el claim ver; si no coincide con el de
+    # la BD, el token dejó de valer aunque no haya expirado.
     token_version: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )

@@ -64,14 +64,11 @@ async function refresh() {
     try {
       await session.restore();
     } catch (error) {
-      // Un 503 durante /me vuelve a abrir el mantenimiento. El token no se toca.
-      if (status.value === 'maintenance' || (error instanceof ApiError && error.status === 503)) {
+      // Un 503 durante /me ya disparó showMaintenance vía api.js. El token no se toca.
+      if (error instanceof ApiError && error.status === 503) {
         return;
       }
       // Sin /me no hay usuario en pantalla. El token sigue. Un 401 ya cerró la sesión.
-    }
-    if (status.value === 'maintenance') {
-      return;
     }
     stopPolling();
     status.value = 'ready';

@@ -4,7 +4,7 @@ El access token de `/api/*` es un JWT propio. La app privada no lo usa: esa sesi
 
 ## Qué lleva el token
 
-Lo arma `create_access_token` en `src/web/helpers/jwt_auth.py`.
+Lo arma `create_access_token` en `src/web/helpers/jwt_auth.py`. El login con email/contraseña y el login con Google (`POST /api/auth/google`) llaman a la misma función y emiten el mismo tipo de Bearer.
 
 | Claim | Valor |
 |---|---|
@@ -20,18 +20,43 @@ El email no va en el payload: está firmado, no cifrado, y para entrar alcanza `
 
 `decode_access_token` exige firma HS256, `iss`, `aud`, `exp` y `ver`. Un token de otra audiencia no pasa aunque comparta la clave.
 
-Después `get_current_api_user` busca un usuario activo. Si está bloqueado o no existe, 401. Si `ver` no es igual a `token_version`, 401 con código `token_revoked`, aunque a `exp` le falten horas.
+Después `get_current_api_user` consulta la base en **cada request**:
+
+1. Busca un usuario activo (`AuthService.get_active_user`). Si no existe o está bloqueado (`is_active=false`), 401.
+2. Compara el claim `ver` con `users.token_version`. Si no coinciden, 401 con código `token_revoked`, aunque a `exp` le falten horas.
+
+Los permisos del rol tampoco viajan en el JWT: se releen del catálogo en cada request (`api_permission_required`).
 
 ## Cómo se revoca
 
-`token_version` es un entero en `users` (default 0). El logout de la API (`POST /api/auth/logout`) y un cambio de clave en `UserService.update` lo incrementan y lo guardan.
+`token_version` es un entero en `users` (default 0). Lo incrementan y lo guardan:
 
-El próximo login copia el número nuevo. Los token emitidos antes dejan de coincidir.
+- el logout de la API (`POST /api/auth/logout`);
+- un cambio de clave en `UserService.update`;
+- un cambio de rol en `UserService.update`;
+- la desactivación del usuario (`toggle_active`, baja por historial en `destroy`, o `is_active=false` en `update`).
+
+Así un JWT emitido antes de la baja o del cambio de rol no vuelve a servir (tampoco si más adelante se reactiva la cuenta).
+
+**Logout y sesiones concurrentes:** subir `token_version` invalida **todos** los Bearer emitidos para ese usuario, no solo el de la pestaña que cerró sesión. Si el mismo usuario tenía el portal abierto en otra tablet o navegador, esas sesiones también dejan de autenticarse hasta un login nuevo.
+
+El próximo login emite un JWT nuevo con el `token_version` actual. Los emitidos antes quedan con un `ver` viejo y se rechazan.
 
 Las 8 horas siguen siendo el vencimiento de un token que nadie invalidó. La versión lo corta antes. Sin `exp`, un token que nunca se revoca no caducaría.
 
-En una base que ya existía, `create_all` no agrega la columna. `create_tables` ejecuta el `ALTER TABLE` si falta (`src/core/database.py`).
+La columna `users.token_version` está en el modelo (`User`) y ya forma parte del esquema en uso.
 
-## Opción descartada
+## Dónde lo guarda el portal
 
-Access token de minutos más un refresh token guardado en una tabla, que el logout borra. El front tendría que renovar el access al vencer, y el access ya emitido seguiría válido esos minutos. Para retirar el token en el acto, en el logout y al cambiar la clave, alcanza la columna en el usuario.
+Con 8 horas de vida, el lugar de almacenamiento importa: quien tenga el Bearer es el usuario hasta que expire o se revoque.
+
+El portal lo guarda en **`sessionStorage`** (`portal_access_token`, vía `../../portal/src/services/api.js` — paquete `portal` del monorepo, no de este repo):
+
+- Sobrevive al F5 de la misma pestaña (turno de comedor / uso continuo en tablet).
+- Se borra al cerrar la pestaña (mejor que `localStorage` en una PC o tablet compartida).
+- Es accesible desde JavaScript: hay que cuidar XSS (mismo riesgo que cualquier token en header `Authorization`).
+- No va en la URL, ni en pantalla, ni en el estado de Pinia.
+
+Cerrar la pestaña **no** revoca el token en el servidor: solo borra la copia local. La revocación en API es por `token_version` o por `exp`.
+
+La duración de 8 horas responde al enunciado (sesión abierta durante un turno de Sector Comedor). Elegimos ese margen para no pedir login a mitad del servicio en el kiosco.

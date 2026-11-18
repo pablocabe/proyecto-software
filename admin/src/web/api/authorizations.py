@@ -33,7 +33,7 @@ from core.validators.authorization_validator import (
 from core.constants.roles import ROLE_SERVICIO_ALIMENTACION
 from core.utils.csv import generate_csv_bytes
 from core.utils.dates import parse_optional_date, format_api_date
-from web.helpers.api_errors import api_error, body_validation_error
+from web.helpers.api_errors import api_error, body_validation_error, read_json_object
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 from web.helpers.query_args import optional_bool
@@ -150,19 +150,9 @@ def authorize_order(request_id: int):
 def reject_order(request_id: int):
     """POST /api/authorizations/{request_id}/reject — rechazar un pedido completo con motivo
     obligatorio."""
-    if not request.get_data(cache=True).strip():
-        return api_error(
-            "bad_request",
-            "El motivo del rechazo es obligatorio.",
-            400,
-            fields={"reason": "Campo requerido."},
-        )
-
-    body = request.get_json(silent=True)
-    if body is None:
-        return api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
-    if not isinstance(body, dict):
-        return api_error("bad_request", "Datos inválidos.", 400)
+    body, error = read_json_object(not_object_message="Datos inválidos.")
+    if error is not None:
+        return error
 
     try:
         dto = OrderRejectDTO(**body)
@@ -412,13 +402,12 @@ def generate_resident_lunches():
             403,
         )
 
-    body = request.get_json(silent=True)
-    if not isinstance(body, dict):
-        return api_error(
-            "bad_request",
-            "Se esperaba un cuerpo JSON con la fecha o rango de fechas.",
-            400,
-        )
+    body, error = read_json_object(
+        invalid_json_message="Se esperaba un cuerpo JSON con la fecha o rango de fechas.",
+        not_object_message="Se esperaba un cuerpo JSON con la fecha o rango de fechas.",
+    )
+    if error is not None:
+        return error
 
     try:
         dto = ResidentLunchesDTO(**body)

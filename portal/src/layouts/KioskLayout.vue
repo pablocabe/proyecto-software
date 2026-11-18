@@ -12,9 +12,14 @@ const isMenuOpen = ref(false);
 const { isDarkMode, toggleTheme } = useTheme();
 const activePanel = ref(null);
 
-const handleLogout = () => {
-  session.logout();
-  router.push({ name: 'login' });
+const handleLogout = async () => {
+  try {
+    await session.logout();
+  } catch (error) {
+    console.error('Error al cerrar sesión:', error);
+  } finally {
+    router.push({ name: 'login' });
+  }
 };
 
 const toggleMenu = () => {

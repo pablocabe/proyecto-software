@@ -10,17 +10,13 @@ from core.constants.roles import ROLE_JEFE_DE_SERVICIO, ROLE_SERVICIO_ALIMENTACI
 from core.services.summary_service import SummaryService
 from core.utils.csv import generate_csv_bytes
 from core.utils.dates import parse_optional_date
+from web.helpers.api_errors import api_error
 from web.helpers.api_pagination import parse_int
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
 summaries_api_bp = Blueprint("api_summaries", __name__, url_prefix="/api/summaries")
 
 _VALID_AGRUPAMIENTOS = frozenset({"dia", "semana", "mes", "sector", "comida", "menu", "condicion"})
-
-
-def _api_error(code: str, message: str, status: int):
-    """Respuesta de error JSON uniforme de la API de resúmenes."""
-    return jsonify({"error": {"code": code, "message": message}}), status
 
 
 def _parse_agrupamiento():
@@ -38,7 +34,7 @@ def _parse_agrupamiento():
     }
     value = mapping.get(value, value)
     if value not in _VALID_AGRUPAMIENTOS:
-        return None, _api_error(
+        return None, api_error(
             "bad_request",
             "Agrupamiento inválido. Usá dia, semana, mes, sector, comida, menu o condicion.",
             400,
@@ -60,7 +56,7 @@ def _parse_condicion():
         return "Regular", None
     if value == "excepcion":
         return "Excepcion", None
-    return None, _api_error(
+    return None, api_error(
         "bad_request",
         "Condición inválida. Usá regular, excepcion o todas.",
         400,
@@ -74,7 +70,7 @@ def _parse_formato():
         return None, None
     value = str(raw).strip().lower()
     if value != "csv":
-        return None, _api_error("bad_request", "Formato inválido. Usá csv.", 400)
+        return None, api_error("bad_request", "Formato inválido. Usá csv.", 400)
     return "csv", None
 
 
@@ -92,15 +88,15 @@ def _parse_common_filters():
 def _csv_access_error(start_date, end_date):
     """El CSV no se pagina y el rango es obligatorio. Solo lo pide Alimentación."""
     if role_name_of(g.api_user) != ROLE_SERVICIO_ALIMENTACION:
-        return _api_error(
+        return api_error(
             "forbidden",
             "Solo el Servicio de Alimentación puede exportar el resumen.",
             403,
         )
     if start_date is None or end_date is None:
-        return _api_error("bad_request", "El rango de fechas es obligatorio.", 400)
+        return api_error("bad_request", "El rango de fechas es obligatorio.", 400)
     if end_date < start_date:
-        return _api_error("bad_request", "El rango de fechas es inválido.", 400)
+        return api_error("bad_request", "El rango de fechas es inválido.", 400)
     return None
 
 
@@ -137,7 +133,7 @@ def _summary_query():
         return (
             None,
             None,
-            _api_error(
+            api_error(
                 "bad_request",
                 "Parámetros de filtro o fechas inválidos (use YYYY-MM-DD).",
                 400,
@@ -172,7 +168,7 @@ def get_requests_summary():
     # El permiso ya dejó entrar. Si es jefe, el resumen es solo de su sector.
     if role_name == ROLE_JEFE_DE_SERVICIO:
         if not user.sector_id:
-            return _api_error(
+            return api_error(
                 "forbidden",
                 "El Jefe de Servicio no tiene sector asignado.",
                 403,
@@ -182,7 +178,7 @@ def get_requests_summary():
         try:
             sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
         except ValueError:
-            return _api_error("bad_request", "Parámetro sector_id inválido.", 400)
+            return api_error("bad_request", "Parámetro sector_id inválido.", 400)
 
     filters, formato, error = _summary_query()
     if error is not None:
@@ -198,7 +194,7 @@ def get_authorizations_summary():
     try:
         sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
     except ValueError:
-        return _api_error("bad_request", "Parámetro sector_id inválido.", 400)
+        return api_error("bad_request", "Parámetro sector_id inválido.", 400)
     filters, formato, error = _summary_query()
     if error is not None:
         return error
@@ -213,7 +209,7 @@ def get_deliveries_summary():
     try:
         sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
     except ValueError:
-        return _api_error("bad_request", "Parámetro sector_id inválido.", 400)
+        return api_error("bad_request", "Parámetro sector_id inválido.", 400)
     filters, formato, error = _summary_query()
     if error is not None:
         return error

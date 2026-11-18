@@ -85,7 +85,7 @@ class ProductionConfig(Config):
 
     @classmethod
     def validate(cls):
-        """Valida que las variables críticas de producción existan y sean seguras (Fail-Fast al boot)."""
+        """Valida variables críticas de producción (Fail-Fast al boot)."""
         cls.SECRET_KEY = (
             os.environ.get("CONFIG_SYSTEM_SECRET_KEY")
             or os.environ.get("SECRET_KEY")
@@ -106,9 +106,7 @@ class ProductionConfig(Config):
             )
         db_url = (cls.SQLALCHEMY_ENGINES or {}).get("default")
         if not db_url:
-            raise RuntimeError(
-                "En producción es obligatoria la variable de entorno DATABASE_URL."
-            )
+            raise RuntimeError("En producción es obligatoria la variable de entorno DATABASE_URL.")
 
 
 class TestingConfig(Config):

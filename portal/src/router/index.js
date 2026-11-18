@@ -2,6 +2,13 @@
 // mostrarse, sin recargar la página.
 
 import { createRouter, createWebHistory } from 'vue-router';
+import {
+  ROLE_ALIMENTACION,
+  ROLE_COMEDOR,
+  ROLE_JEFE,
+  homeRouteName,
+  roleAllowed,
+} from '../utils/roles.js';
 import { readAccessToken } from '../services/api.js';
 import { useSessionStore } from '../stores/session';
 import HomeView from '../views/HomeView.vue';
@@ -13,7 +20,7 @@ const routes = [
     component: () => import('../views/pedidos/PedidoCargaView.vue'),
     meta: {
       layout: 'app',
-      roles: ['Jefe de Servicio'],
+      roles: [ROLE_JEFE],
       title: 'Pedidos',
       navLabel: 'Pedidos',
     },
@@ -25,7 +32,7 @@ const routes = [
     component: () => import('../views/pedidos/PedidoHistorialView.vue'),
     meta: {
       layout: 'app',
-      roles: ['Jefe de Servicio'],
+      roles: [ROLE_JEFE],
       title: 'Historial',
       navLabel: 'Historial',
     },
@@ -37,7 +44,7 @@ const routes = [
     component: () => import('../views/authorizations/AuthorizationsView.vue'),
     meta: {
       layout: 'app',
-      roles: ['Servicio de Alimentación'],
+      roles: [ROLE_ALIMENTACION],
       title: 'Autorizaciones',
       navLabel: 'Autorizaciones',
     },
@@ -49,7 +56,7 @@ const routes = [
     component: () => import('../views/quotas/QuotasView.vue'),
     meta: {
       layout: 'app',
-      roles: ['Servicio de Alimentación'],
+      roles: [ROLE_ALIMENTACION],
       title: 'Cupos',
       navLabel: 'Cupos',
     },
@@ -61,7 +68,7 @@ const routes = [
     component: () => import('../views/stubs/ReportsStub.vue'),
     meta: {
       layout: 'app',
-      roles: ['Servicio de Alimentación'],
+      roles: [ROLE_ALIMENTACION],
       title: 'Reportes',
       navLabel: 'Reportes',
     },
@@ -73,7 +80,7 @@ const routes = [
     component: () => import('../views/kiosco/KioskView.vue'),
     meta: {
       layout: 'kiosk',
-      roles: ['Sector Comedor'],
+      roles: [ROLE_COMEDOR],
       title: 'Comedor',
       navLabel: 'Comedor',
     },
@@ -88,10 +95,7 @@ const routes = [
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [
-    { path: '/', name: 'login', component: HomeView },
-    ...routes, // <-- Esto inyecta todas las rutas que definiste arriba
-  ],
+  routes: [{ path: '/', name: 'login', component: HomeView }, ...routes],
 });
 
 router.beforeEach(async (to) => {
@@ -110,14 +114,8 @@ router.beforeEach(async (to) => {
 
   // Si es pública y hay sesión, redirige al home de su rol
   if (isPublic && isAuthenticated) {
-    if (session.user.role === 'Jefe de Servicio') return { name: 'jefe-pedidos' };
-    if (
-      session.user.role === 'Servicio de Alimentación' ||
-      session.user.role === 'Servicio de Alimentacion'
-    ) {
-      return { name: 'alimentacion-autorizaciones' };
-    }
-    if (session.user.role === 'Sector Comedor') return { name: 'comedor-kiosco' };
+    const home = homeRouteName(session.user.role);
+    if (home) return { name: home };
   }
 
   // Sino es pública y no hay sesión, manda al login con redirección
@@ -126,7 +124,12 @@ router.beforeEach(async (to) => {
   }
 
   // Si hay sesión pero el rol no está en meta.roles, deniega acceso
-  if (!isPublic && isAuthenticated && to.meta.roles && !to.meta.roles.includes(session.user.role)) {
+  if (
+    !isPublic &&
+    isAuthenticated &&
+    to.meta.roles &&
+    !roleAllowed(to.meta.roles, session.user.role)
+  ) {
     return { name: 'forbidden' };
   }
 });

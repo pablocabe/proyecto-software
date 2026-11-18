@@ -20,7 +20,7 @@ from core.exceptions.delivery import (
 from core.services.delivery_service import DeliveryService
 from core.validators.delivery_validator import DeliveryCreateDTO
 from core.utils.dates import parse_optional_date
-from web.helpers.api_errors import api_error, body_validation_error
+from web.helpers.api_errors import api_error, body_validation_error, read_json_object
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required
 
@@ -98,11 +98,12 @@ def get_delivery(delivery_id: int):
 @api_permission_required("delivery_new")
 def create_delivery():
     """POST /api/deliveries — registrar la entrega de una o varias comidas autorizadas."""
-    body = request.get_json(silent=True)
-    if body is None:
-        return api_error("invalid_json", "Cuerpo JSON requerido.", 400)
-    if not isinstance(body, dict):
-        return api_error("bad_request", "Datos de entrega inválidos.", 400)
+    body, error = read_json_object(
+        invalid_json_message="Cuerpo JSON requerido.",
+        not_object_message="Datos de entrega inválidos.",
+    )
+    if error is not None:
+        return error
 
     try:
         dto = DeliveryCreateDTO.model_validate(body)

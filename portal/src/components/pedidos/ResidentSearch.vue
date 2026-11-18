@@ -86,12 +86,7 @@ function handleClose() {
       <div class="modal-content shadow">
         <div class="modal-header">
           <h5 id="residentSearchModalTitle" class="modal-title">Buscar e incorporar Residente</h5>
-          <button
-            type="button"
-            class="btn-close"
-            aria-label="Cerrar"
-            @click="handleClose"
-          ></button>
+          <button type="button" class="btn-close" aria-label="Cerrar" @click="handleClose"></button>
         </div>
 
         <div class="modal-body">

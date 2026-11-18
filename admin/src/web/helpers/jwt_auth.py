@@ -5,11 +5,12 @@ from functools import wraps
 from typing import Any, Callable
 
 import jwt
-from flask import current_app, g, jsonify, request
+from flask import current_app, g, request
 
 from core.models.user import User
 from core.services.auth_service import AuthService
 from core.services.role_service import RoleService
+from web.helpers.api_errors import api_error
 
 
 class ApiAuthError(Exception):
@@ -142,17 +143,7 @@ def api_auth_required(view: Callable):
         try:
             g.api_user = get_current_api_user()
         except ApiAuthError as error:
-            return (
-                jsonify(
-                    {
-                        "error": {
-                            "code": error.code,
-                            "message": error.message,
-                        }
-                    }
-                ),
-                401,
-            )
+            return api_error(error.code, error.message, 401)
         return view(*args, **kwargs)
 
     return wrapped
@@ -185,15 +176,9 @@ def api_permission_required(permission: str):
             """Responde 403 JSON si el permiso no está en el catálogo del usuario."""
             names = AuthService.permission_names_for(g.api_user)
             if permission not in names:
-                return (
-                    jsonify(
-                        {
-                            "error": {
-                                "code": "forbidden",
-                                "message": "No tenés permisos para esta operación.",
-                            }
-                        }
-                    ),
+                return api_error(
+                    "forbidden",
+                    "No tenés permisos para esta operación.",
                     403,
                 )
             return view(*args, **kwargs)

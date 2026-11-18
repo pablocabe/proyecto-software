@@ -10,7 +10,7 @@ Reutiliza AuthService / LoginDTO / GoogleLoginDTO. Emite JWT (no sesión Flask).
 
 import logging
 
-from flask import Blueprint, current_app, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify
 from pydantic import ValidationError
 
 from core.constants.roles import (
@@ -22,6 +22,7 @@ from core.constants.roles import (
 from core.services.auth_service import AuthError, AuthService
 from core.services.user_service import UserService
 from core.validators.auth_validators import GoogleLoginDTO, LoginDTO
+from web.helpers.api_errors import api_error, body_validation_error, read_json_object
 from web.helpers.jwt_auth import (
     api_auth_required,
     create_access_token,
@@ -53,64 +54,27 @@ _PORTAL_ROLES = frozenset(
 )
 
 
-def _validation_error_payload(error: ValidationError) -> dict:
-    """Arma el sobre JSON de validation_error a partir de Pydantic."""
-    fields: dict[str, list[str]] = {}
-    for item in error.errors(include_context=False, include_input=False):
-        campo = str(item["loc"][0]) if item["loc"] else "body"
-        fields.setdefault(campo, []).append(item.get("type") or item.get("msg", "Campo inválido"))
-    return {
-        "error": {
-            "code": "validation_error",
-            "message": "Datos de entrada inválidos.",
-            "fields": fields,
-        }
-    }
-
-
 @auth_api_bp.post("/login")
 def login():
     """Inicia sesión operativa y devuelve un access_token Bearer.
 
     No emite token para el rol Administrador: ese usuario entra por Flask.
     """
-    body = request.get_json(silent=True)
-    if body is None:
-        logger.warning("Login API rechazado: cuerpo no es JSON")
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "invalid_json",
-                        "message": "Se esperaba un cuerpo JSON con email y password.",
-                    }
-                }
-            ),
-            400,
-        )
-    if not isinstance(body, dict):
-        logger.warning("Login API rechazado: el cuerpo JSON no es un objeto")
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "validation_error",
-                        "message": "Datos de entrada inválidos.",
-                    }
-                }
-            ),
-            422,
-        )
+    body, error = read_json_object(
+        invalid_json_message="Se esperaba un cuerpo JSON con email y password.",
+    )
+    if error is not None:
+        logger.warning("Login API rechazado: cuerpo JSON inválido o ausente")
+        return error
 
     try:
         data = LoginDTO(**body)
     except ValidationError as error:
-        email = body.get("email") if isinstance(body, dict) else None
         logger.warning(
             "Login API rechazado: validación email=%s",
-            safe_email(email),
+            safe_email(body.get("email")),
         )
-        return jsonify(_validation_error_payload(error)), 422
+        return body_validation_error(error)
 
     try:
         user = AuthService.authenticate(data.email, data.password)
@@ -120,15 +84,9 @@ def login():
             error.code,
             safe_email(data.email),
         )
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": error.code,
-                        "message": _AUTH_MESSAGES.get(error.code, "No se pudo iniciar sesión."),
-                    }
-                }
-            ),
+        return api_error(
+            error.code,
+            _AUTH_MESSAGES.get(error.code, "No se pudo iniciar sesión."),
             401,
         )
 
@@ -144,17 +102,7 @@ def login():
             message = "El rol Administrador ingresa por la aplicación privada, " "no por el portal."
         else:
             message = "Tu rol no puede ingresar al portal."
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "forbidden",
-                        "message": message,
-                    }
-                }
-            ),
-            403,
-        )
+        return api_error("forbidden", message, 403)
 
     token = create_access_token(user)
     logger.info(
@@ -177,39 +125,18 @@ def login():
 @auth_api_bp.post("/google")
 def login_google():
     """Inicia sesión con un ID token de Google Identity Services y emite un JWT Bearer."""
-    body = request.get_json(silent=True)
-    if body is None:
-        logger.warning("Login Google API rechazado: cuerpo no es JSON")
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "invalid_json",
-                        "message": "Se esperaba un cuerpo JSON con el id_token de Google.",
-                    }
-                }
-            ),
-            400,
-        )
-    if not isinstance(body, dict):
-        logger.warning("Login Google API rechazado: el cuerpo JSON no es un objeto")
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "validation_error",
-                        "message": "Datos de entrada inválidos.",
-                    }
-                }
-            ),
-            422,
-        )
+    body, error = read_json_object(
+        invalid_json_message="Se esperaba un cuerpo JSON con el id_token de Google.",
+    )
+    if error is not None:
+        logger.warning("Login Google API rechazado: cuerpo JSON inválido o ausente")
+        return error
 
     try:
         data = GoogleLoginDTO(**body)
     except ValidationError as error:
         logger.warning("Login Google API rechazado: validación id_token")
-        return jsonify(_validation_error_payload(error)), 422
+        return body_validation_error(error)
 
     client_id = str(current_app.config.get("GOOGLE_CLIENT_ID") or "")
     try:
@@ -217,17 +144,9 @@ def login_google():
     except AuthError as error:
         logger.warning("Login Google API rechazado: %s", error.code)
         status_code = 401 if error.code == "invalid_google_token" else 403
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": error.code,
-                        "message": _AUTH_MESSAGES.get(
-                            error.code, "No se pudo iniciar sesión con Google."
-                        ),
-                    }
-                }
-            ),
+        return api_error(
+            error.code,
+            _AUTH_MESSAGES.get(error.code, "No se pudo iniciar sesión con Google."),
             status_code,
         )
 
@@ -241,17 +160,7 @@ def login_google():
             message = "El rol Administrador ingresa por la aplicación privada, " "no por el portal."
         else:
             message = "Tu rol no puede ingresar al portal."
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "forbidden",
-                        "message": message,
-                    }
-                }
-            ),
-            403,
-        )
+        return api_error("forbidden", message, 403)
 
     token = create_access_token(user)
     logger.info(
@@ -276,8 +185,9 @@ def login_google():
 def logout():
     """Cierra la credencial de la API.
 
-    Sube la versión guardada en el usuario. Este Bearer, y cualquier otro
-    emitido antes, deja de aceptarse aunque falten horas para exp.
+    Sube token_version. Este Bearer y cualquier otro emitido antes para el
+    mismo usuario dejan de aceptarse (todas las sesiones), aunque falten
+    horas para exp.
     """
     UserService.revoke_access_tokens(g.api_user)
     logger.info("Logout API user_id=%s", g.api_user.id)

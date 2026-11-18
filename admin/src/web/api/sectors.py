@@ -7,6 +7,7 @@ GET /api/sectors/<sector_id>
 from flask import Blueprint, jsonify, request
 
 from core.services.sector_service import SectorNotFoundError, SectorService
+from web.helpers.api_errors import api_error
 from web.helpers.api_pagination import paginated_json, parse_page_args
 from web.helpers.jwt_auth import api_permission_required
 
@@ -36,33 +37,17 @@ def list_sectors():
     elif estado == "todos":
         is_active = None
     else:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "bad_request",
-                        "message": "Parámetro estado inválido. Usá 'activo' o 'todos'.",
-                        "fields": {"estado": ["Debe ser 'activo' o 'todos'."]},
-                    }
-                }
-            ),
+        return api_error(
+            "bad_request",
+            "Parámetro estado inválido. Usá 'activo' o 'todos'.",
             400,
+            {"estado": ["Debe ser 'activo' o 'todos'."]},
         )
 
     try:
         page, per_page = parse_page_args()
     except ValueError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "bad_request",
-                        "message": "Parámetros de paginación inválidos.",
-                    }
-                }
-            ),
-            400,
-        )
+        return api_error("bad_request", "Parámetros de paginación inválidos.", 400)
 
     sectors, total = SectorService.list(
         is_active=is_active,
@@ -82,16 +67,6 @@ def get_sector(sector_id: int):
     try:
         sector = SectorService.get(sector_id)
     except SectorNotFoundError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "El sector no existe.",
-                    }
-                }
-            ),
-            404,
-        )
+        return api_error("not_found", "El sector no existe.", 404)
 
     return jsonify(_sector_dict(sector)), 200
