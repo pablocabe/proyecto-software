@@ -30,15 +30,18 @@ defineProps({
         No hay datos para los filtros seleccionados.
       </p>
 
-      <div v-else class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead>
-            <tr class="small text-secondary text-uppercase">
-              <th v-for="column in columns" :key="column.key" scope="col">
-                {{ column.label }}
-              </th>
-            </tr>
-          </thead>
+    <div v-else class="table-responsive">
+      <table class="table table-sm mb-0">
+        <caption class="visually-hidden">
+          {{ title }}
+        </caption>
+        <thead>
+          <tr>
+            <th v-for="column in columns" :key="column.key" scope="col">
+              {{ column.label }}
+            </th>
+          </tr>
+        </thead>
 
           <tbody>
             <tr v-for="(row, index) in rows" :key="index">
@@ -52,3 +55,21 @@ defineProps({
     </div>
   </section>
 </template>
+
+<style scoped>
+.report-table {
+  padding: 1rem;
+  margin-top: 1rem;
+  min-width: 0;
+}
+
+.report-table h2 {
+  font-size: 1.1rem;
+  margin-bottom: 1rem;
+}
+
+.report-table :deep(th),
+.report-table :deep(td) {
+  border-bottom-color: var(--bs-border-color);
+}
+</style>

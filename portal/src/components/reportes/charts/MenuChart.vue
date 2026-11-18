@@ -30,6 +30,31 @@ const chartData = computed(() => ({
     },
   ],
 }));
+
+const chartOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      display: false,
+    },
+  },
+  scales: {
+    x: {
+      ticks: {
+        maxRotation: 45,
+        minRotation: 0,
+        autoSkip: true,
+      },
+    },
+    y: {
+      beginAtZero: true,
+      ticks: {
+        precision: 0,
+      },
+    },
+  },
+};
 </script>
 
 <template>
@@ -47,9 +72,26 @@ const chartData = computed(() => ({
 </template>
 
 <style scoped>
+.menu-chart {
+  padding: 1rem;
+  margin-top: 1rem;
+  min-width: 0;
+}
+
+.menu-chart h2 {
+  font-size: 1.1rem;
+  margin-bottom: 1rem;
+}
+
 .chart-container {
   position: relative;
-  height: 320px;
+  height: 280px;
   width: 100%;
+}
+
+@media (min-width: 768px) {
+  .chart-container {
+    height: 320px;
+  }
 }
 </style>

@@ -69,6 +69,23 @@ export function toDisplayDate(apiDateStr) {
 }
 
 /**
+ * Clave de agrupamiento de reportes a etiqueta de UI:
+ * día/semana YYYY-MM-DD → dd/mm/aaaa; mes YYYY-MM → mm/aaaa.
+ */
+export function toDisplayPeriod(key) {
+  if (!key) return '';
+  const value = String(key);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return toDisplayDate(value);
+  }
+  if (/^\d{4}-\d{2}$/.test(value)) {
+    const [year, month] = value.split('-');
+    return `${month}/${year}`;
+  }
+  return value;
+}
+
+/**
  * Suma días a una fecha YYYY-MM-DD, en el calendario, sin zona horaria.
  */
 export function addDays(apiDateStr, days) {

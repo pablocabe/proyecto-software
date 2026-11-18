@@ -24,6 +24,7 @@ import { formatPeriodKey } from '../../utils/dates.js';
 import { messageForApiError } from '../../utils/httpErrors.js';
 
 const feedback = useFeedbackStore();
+import { toDisplayPeriod } from '../../utils/dates.js';
 
 const comparisonColumns = [
   { key: 'concept', label: 'Concepto' },
@@ -47,6 +48,7 @@ const comparisonRows = computed(() => [
 
 const loading = ref(false);
 const exporting = ref(false);
+const exporting = ref(false);
 
 const filters = reactive({
   startDate: '',
@@ -60,9 +62,15 @@ const filters = reactive({
 
 const hasActiveFilters = computed(() => Object.values(filters).some((v) => Boolean(v)));
 
+const dateErrors = reactive({
+  startDate: '',
+  endDate: '',
+});
+
 const sectors = ref([]);
 const mealTypes = ref([]);
 const menuTypes = ref([]);
+const catalogsError = ref('');
 const requestsSummary = ref(null);
 const authorizationsSummary = ref(null);
 const deliveriesSummary = ref(null);
@@ -164,6 +172,37 @@ const evolutionRows = computed(() => {
   }));
 });
 
+function clearSummaries() {
+  requestsSummary.value = null;
+  authorizationsSummary.value = null;
+  deliveriesSummary.value = null;
+  sectorSummary.value = null;
+  evolutionSummary.value = null;
+}
+
+function clearDateErrors() {
+  dateErrors.startDate = '';
+  dateErrors.endDate = '';
+}
+
+function validateDateRange() {
+  clearDateErrors();
+
+  if (!filters.startDate) {
+    dateErrors.startDate = 'Seleccioná la fecha desde.';
+  }
+  if (!filters.endDate) {
+    dateErrors.endDate = 'Seleccioná la fecha hasta.';
+  }
+  if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
+    dateErrors.endDate = 'La fecha desde no puede ser posterior a la fecha hasta.';
+  }
+
+  return !dateErrors.startDate && !dateErrors.endDate;
+}
+
+function buildParams() {
+  return {
 function buildFilterParams(extra = {}) {
   return {
     start_date: filters.startDate,
@@ -197,6 +236,18 @@ async function applyFilters() {
   loading.value = true;
   reportsError.value = '';
   const params = buildFilterParams();
+}
+
+async function applyFilters() {
+  reportsError.value = '';
+
+  if (!validateDateRange()) {
+    return;
+  }
+
+  loading.value = true;
+
+  const params = buildParams();
 
   try {
     const [requests, authorizations, deliveries, sectorsReport, evolutionReport] =
@@ -215,6 +266,8 @@ async function applyFilters() {
     evolutionSummary.value = evolutionReport;
   } catch (error) {
     reportsError.value = messageForApiError(error, 'No se pudieron cargar los reportes.');
+    clearSummaries();
+    reportsError.value = error.message || 'No se pudieron cargar los reportes.';
   } finally {
     loading.value = false;
   }
@@ -229,14 +282,17 @@ async function loadEvolution() {
       buildFilterParams({ agrupamiento: evolutionGrouping.value }),
     );
   } catch (error) {
-    reportsError.value = messageForApiError(error, 'No se pudo cargar la evolución de pedidos.');
+    evolutionSummary.value = null;
+    reportsError.value = error.message || 'No se pudo cargar la evolución de pedidos.';
   } finally {
     evolutionLoading.value = false;
   }
 }
 
 async function exportReport(type) {
-  if (!validateDateRange('Tenés que seleccionar ambas fechas para exportar.')) {
+  reportsError.value = '';
+
+  if (!validateDateRange()) {
     return;
   }
 
@@ -244,8 +300,7 @@ async function exportReport(type) {
   reportsError.value = '';
 
   try {
-    await downloadSummaryCsv(type, buildFilterParams());
-    feedback.success('Reporte CSV descargado con éxito.');
+    await downloadSummaryCsv(type, buildParams());
   } catch (error) {
     const msg = messageForApiError(error, 'No se pudo exportar el reporte.');
     reportsError.value = msg;
@@ -259,18 +314,15 @@ function clearFilters() {
   Object.keys(filters).forEach((key) => {
     filters[key] = '';
   });
-
-  requestsSummary.value = null;
-  authorizationsSummary.value = null;
-  deliveriesSummary.value = null;
-  sectorSummary.value = null;
-  evolutionSummary.value = null;
-
+  clearSummaries();
+  clearDateErrors();
   reportsError.value = '';
   evolutionGrouping.value = 'dia';
 }
 
 async function loadCatalogs() {
+  catalogsError.value = '';
+
   try {
     const [sectorsData, menusData, mealsData] = await Promise.all([
       listSectors(),
@@ -282,7 +334,11 @@ async function loadCatalogs() {
     menuTypes.value = menusData;
     mealTypes.value = mealsData;
   } catch (error) {
-    feedback.error(messageForApiError(error, 'No se pudieron cargar los catálogos de filtros.'));
+    sectors.value = [];
+    menuTypes.value = [];
+    mealTypes.value = [];
+    catalogsError.value =
+      error.message || 'No se pudieron cargar los catálogos de filtros.';
   }
 }
 
@@ -295,10 +351,26 @@ onMounted(() => {
   <section class="reportes">
     <header class="mb-4">
       <h1>Reportes y estadísticas</h1>
-      <p class="text-secondary">
+      <p class="text-secondary mb-0">
         Consultá los pedidos, autorizaciones y entregas de comidas del hospital.
       </p>
     </header>
+
+    <div
+      v-if="catalogsError"
+      class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2"
+      role="alert"
+    >
+      <span>{{ catalogsError }}</span>
+      <button
+        type="button"
+        class="btn btn-outline-warning btn-sm"
+        style="min-width: 0"
+        @click="loadCatalogs"
+      >
+        Reintentar catálogos
+      </button>
+    </div>
 
     <ReportFilters
       v-model:start-date="filters.startDate"
@@ -308,6 +380,8 @@ onMounted(() => {
       v-model:menu-type-id="filters.menuTypeId"
       v-model:condition="filters.condition"
       v-model:status="filters.status"
+      :start-date-error="dateErrors.startDate"
+      :end-date-error="dateErrors.endDate"
       :sectors="sectors"
       :meal-types="mealTypes"
       :menu-types="menuTypes"
@@ -317,13 +391,15 @@ onMounted(() => {
       @clear="clearFilters"
     />
 
-    <div class="d-flex justify-content-end mt-3">
-      <div class="dropdown">
+    <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+      <div class="dropdown reportes-export">
         <button
           type="button"
-          class="btn btn-outline-secondary dropdown-toggle"
+          class="btn btn-outline-secondary dropdown-toggle reportes-export__btn"
           data-bs-toggle="dropdown"
+          data-bs-display="static"
           aria-expanded="false"
+          aria-haspopup="true"
           :disabled="loading || exporting"
         >
           <span
@@ -332,10 +408,11 @@ onMounted(() => {
             role="status"
             aria-hidden="true"
           ></span>
+          <span class="visually-hidden" v-if="exporting">Exportando. </span>
           Exportar CSV
         </button>
 
-        <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+        <ul class="dropdown-menu dropdown-menu-end shadow border-0 reportes-export__menu">
           <li>
             <button
               type="button"
@@ -347,7 +424,6 @@ onMounted(() => {
               <div class="small text-muted">Cantidades de viandas solicitadas</div>
             </button>
           </li>
-
           <li>
             <button
               type="button"
@@ -359,7 +435,6 @@ onMounted(() => {
               <div class="small text-muted">Pedidos solicitados y autorizados</div>
             </button>
           </li>
-
           <li>
             <button
               type="button"
@@ -381,11 +456,11 @@ onMounted(() => {
       role="alert"
     >
       <span>{{ reportsError }}</span>
-
       <button
         v-if="filters.startDate && filters.endDate"
         type="button"
         class="btn btn-outline-danger btn-sm"
+        style="min-width: 0"
         :disabled="loading || evolutionLoading || exporting"
         @click="applyFilters"
       >
@@ -477,6 +552,7 @@ onMounted(() => {
           id="evolution-grouping"
           v-model="evolutionGrouping"
           class="form-select"
+          :disabled="evolutionLoading || loading"
           @change="loadEvolution"
         >
           <option value="dia">Día</option>
@@ -497,3 +573,39 @@ onMounted(() => {
     </template>
   </section>
 </template>
+
+<style scoped>
+.reportes {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.reportes-export {
+  width: 100%;
+  min-width: 0;
+}
+
+.reportes-export__btn {
+  width: 100%;
+  min-width: 0;
+}
+
+.reportes-export__menu {
+  width: 100%;
+}
+
+@media (min-width: 576px) {
+  .reportes-export {
+    width: auto;
+  }
+
+  .reportes-export__btn {
+    width: auto;
+  }
+
+  .reportes-export__menu {
+    min-width: 18rem;
+    width: auto;
+  }
+}
+</style>
