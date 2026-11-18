@@ -3,6 +3,7 @@ import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useKioskStore } from '@/stores/kiosk';
 import { useConfigurationStore } from '@/stores/configuration';
+import { isValidDni } from '@/utils/personnelValidation.js';
 
 import OfflineBanner from '@/components/kiosco/OfflineBanner.vue';
 import MealInProgressBanner from '@/components/kiosco/MealInProgressBanner.vue';
@@ -106,7 +107,7 @@ const canConfirm = computed(() => {
   if (pickup.value.mode === 'third') {
     const dni = String(pickup.value.dni || '').trim();
     const name = String(pickup.value.name || '').trim();
-    return /^\d{7,8}$/.test(dni) && name.length > 0;
+    return isValidDni(dni) && name.length > 0;
   }
   return pickup.value.personId != null || cartPeople.value.length === 1;
 });
