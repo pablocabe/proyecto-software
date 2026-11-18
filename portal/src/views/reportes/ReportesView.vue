@@ -46,6 +46,7 @@ const filters = reactive({
   mealTypeId: '',
   menuTypeId: '',
   condition: '',
+  status: '',
 });
 
 const sectors = ref([]);
@@ -151,11 +152,27 @@ const evolutionColumns = [
   { key: 'resident_lunches', label: 'Almuerzos residentes' },
 ];
 
+function formatPeriod(key) {
+  if (!key) return '';
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
+    const [year, month, day] = key.split('-');
+    return `${day}/${month}/${year}`;
+  }
+
+  if (/^\d{4}-\d{2}$/.test(key)) {
+    const [year, month] = key.split('-');
+    return `${month}/${year}`;
+  }
+
+  return key;
+}
+
 const evolutionRows = computed(() => {
   const groups = evolutionSummary.value?.groups || [];
 
   return groups.map((group) => ({
-    date: group.key,
+    date: formatPeriod(group.key),
     requested: group.requested,
     regular: group.regular,
     exception: group.exception,
@@ -189,6 +206,7 @@ async function applyFilters() {
     meal_type_id: filters.mealTypeId,
     menu_type_id: filters.menuTypeId,
     condition: filters.condition,
+    status: filters.status,
   };
 
   try {
@@ -227,6 +245,7 @@ async function loadEvolution() {
     meal_type_id: filters.mealTypeId,
     menu_type_id: filters.menuTypeId,
     condition: filters.condition,
+    status: filters.status,
     agrupamiento: evolutionGrouping.value,
   };
 
@@ -262,6 +281,7 @@ async function exportReport(type) {
     meal_type_id: filters.mealTypeId,
     menu_type_id: filters.menuTypeId,
     condition: filters.condition,
+    status: filters.status,
   };
 
   try {
@@ -273,11 +293,22 @@ async function exportReport(type) {
   }
 }
 
+
 function clearFilters() {
   Object.keys(filters).forEach((key) => {
     filters[key] = '';
   });
+
+  requestsSummary.value = null;
+  authorizationsSummary.value = null;
+  deliveriesSummary.value = null;
+  sectorSummary.value = null;
+  evolutionSummary.value = null;
+
+  reportsError.value = '';
+  evolutionGrouping.value = 'dia';
 }
+
 
 async function loadCatalogs() {
   try {
@@ -316,6 +347,7 @@ onMounted(() => {
       v-model:meal-type-id="filters.mealTypeId"
       v-model:menu-type-id="filters.menuTypeId"
       v-model:condition="filters.condition"
+      v-model:status="filters.status"
       :sectors="sectors"
       :meal-types="mealTypes"
       :menu-types="menuTypes"
@@ -324,35 +356,34 @@ onMounted(() => {
       @clear="clearFilters"
     />
 
-
     <div class="d-flex flex-wrap gap-2 mt-3">
-  <button
-    type="button"
-    class="btn btn-outline-primary"
-    :disabled="loading || exporting"
-    @click="exportReport('requests')"
-  >
-    Exportar pedidos CSV
-  </button>
+      <button
+        type="button"
+        class="btn btn-outline-primary"
+        :disabled="loading || exporting"
+        @click="exportReport('requests')"
+      >
+        Exportar pedidos CSV
+      </button>
 
-  <button
-    type="button"
-    class="btn btn-outline-primary"
-    :disabled="loading || exporting"
-    @click="exportReport('authorizations')"
-  >
-    Exportar autorizaciones CSV
-  </button>
+      <button
+        type="button"
+        class="btn btn-outline-primary"
+        :disabled="loading || exporting"
+        @click="exportReport('authorizations')"
+      >
+        Exportar autorizaciones CSV
+      </button>
 
-  <button
-    type="button"
-    class="btn btn-outline-primary"
-    :disabled="loading || exporting"
-    @click="exportReport('deliveries')"
-  >
-    Exportar entregas CSV
-  </button>
-</div>
+      <button
+        type="button"
+        class="btn btn-outline-primary"
+        :disabled="loading || exporting"
+        @click="exportReport('deliveries')"
+      >
+        Exportar entregas CSV
+      </button>
+    </div>
   </section>
 
   <div v-if="reportsError" class="alert alert-danger" role="alert">

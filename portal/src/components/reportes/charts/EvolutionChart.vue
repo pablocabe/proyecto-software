@@ -20,8 +20,24 @@ const props = defineProps({
   },
 });
 
+function formatPeriod(key) {
+  if (!key) return '';
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
+    const [year, month, day] = key.split('-');
+    return `${day}/${month}/${year}`;
+  }
+
+  if (/^\d{4}-\d{2}$/.test(key)) {
+    const [year, month] = key.split('-');
+    return `${month}/${year}`;
+  }
+
+  return key;
+}
+
 const chartData = computed(() => ({
-  labels: props.groups.map((group) => group.key),
+  labels: props.groups.map((group) => formatPeriod(group.key)),
   datasets: [
     {
       label: 'Pedidos',
