@@ -27,6 +27,13 @@ export const DEFAULT_CHART_OPTIONS = {
     },
   },
   scales: {
+    x: {
+      ticks: {
+        maxRotation: 45,
+        minRotation: 0,
+        autoSkip: true,
+      },
+    },
     y: {
       beginAtZero: true,
       ticks: {

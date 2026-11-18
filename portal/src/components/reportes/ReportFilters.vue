@@ -119,46 +119,47 @@ const emit = defineEmits([
             </select>
           </div>
 
-        <div class="col-sm-6 col-lg-4">
-          <label for="reportCondition" class="form-label">Condición</label>
-          <select
-            id="reportCondition"
-            class="form-select"
-            :value="condition"
-            @change="emit('update:condition', $event.target.value)"
-          >
-            <option value="">Todas</option>
-            <option v-for="opt in ORDER_CONDITION_OPTIONS" :key="opt.value" :value="opt.value">
-              {{ opt.label }}
-            </option>
-          </select>
+          <div class="col-12 col-sm-6 col-lg-4">
+            <label for="reportCondition" class="form-label">Condición</label>
+            <select
+              id="reportCondition"
+              class="form-select"
+              :value="condition"
+              @change="emit('update:condition', $event.target.value)"
+            >
+              <option value="">Todas</option>
+              <option v-for="opt in ORDER_CONDITION_OPTIONS" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+
+          <div class="col-12 col-sm-6 col-lg-4">
+            <label for="reportStatus" class="form-label">Estado del pedido</label>
+            <select
+              id="reportStatus"
+              class="form-select"
+              :value="status"
+              @change="emit('update:status', $event.target.value)"
+            >
+              <option value="">Todos los estados</option>
+              <option v-for="opt in ORDER_STATUS_OPTIONS" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
         </div>
 
-        <div class="col-sm-6 col-lg-4">
-          <label for="reportStatus" class="form-label">Estado del pedido</label>
-          <select
-            id="reportStatus"
-            class="form-select"
-            :value="status"
-            @change="emit('update:status', $event.target.value)"
+        <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            style="min-width: 0"
+            :disabled="loading || !hasActiveFilters"
+            @click="emit('clear')"
           >
-            <option value="">Todos los estados</option>
-            <option v-for="opt in ORDER_STATUS_OPTIONS" :key="opt.value" :value="opt.value">
-              {{ opt.label }}
-            </option>
-          </select>
-        </div>
-      </div>
-
-      <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
-        <button
-          type="button"
-          class="btn btn-outline-secondary"
-          :disabled="loading || !hasActiveFilters"
-          @click="emit('clear')"
-        >
-          Limpiar filtros
-        </button>
+            Limpiar filtros
+          </button>
 
           <button
             type="button"

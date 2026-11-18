@@ -10,6 +10,8 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js';
+import { DEFAULT_CHART_OPTIONS } from '../../../utils/catalogs.js';
+import { formatPeriodKey } from '../../../utils/dates.js';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
 
@@ -21,7 +23,7 @@ const props = defineProps({
 });
 
 const chartData = computed(() => ({
-  labels: props.groups.map((group) => formatPeriod(group.key)),
+  labels: props.groups.map((group) => formatPeriodKey(group.key)),
   datasets: [
     {
       label: 'Pedidos',
@@ -34,52 +36,26 @@ const chartData = computed(() => ({
     },
   ],
 }));
-
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  scales: {
-    y: {
-      beginAtZero: true,
-      ticks: {
-        precision: 0,
-      },
-    },
-  },
-
-  plugins: {
-    legend: {
-      display: false,
-    },
-  },
-};
 </script>
 
 <template>
-  <section class="card evolution-chart">
-    <h2>Evolución de pedidos en el período</h2>
+  <section
+    class="card border-0 shadow-sm mt-3 p-3"
+    aria-label="Gráfico de evolución de pedidos en el período. El detalle está en la tabla siguiente."
+  >
+    <h2 class="h6 fw-bold mb-3">Evolución de pedidos en el período</h2>
 
     <p v-if="groups.length === 0" class="text-muted small mb-0">
       No hay datos para los filtros seleccionados.
     </p>
 
-    <div v-else class="chart-container">
-      <Line :data="chartData" :options="chartOptions" />
+    <div v-else class="chart-container" role="img" aria-hidden="true">
+      <Line :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
     </div>
   </section>
 </template>
 
 <style scoped>
-.evolution-chart {
-  padding: 1rem;
-  margin-top: 1rem;
-}
-
-.evolution-chart h2 {
-  font-size: 1.1rem;
-  margin-bottom: 1rem;
-}
-
 .chart-container {
   position: relative;
   width: 100%;

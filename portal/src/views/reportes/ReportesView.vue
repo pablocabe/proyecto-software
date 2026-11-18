@@ -24,7 +24,6 @@ import { formatPeriodKey } from '../../utils/dates.js';
 import { messageForApiError } from '../../utils/httpErrors.js';
 
 const feedback = useFeedbackStore();
-import { toDisplayPeriod } from '../../utils/dates.js';
 
 const comparisonColumns = [
   { key: 'concept', label: 'Concepto' },
@@ -47,7 +46,6 @@ const comparisonRows = computed(() => [
 ]);
 
 const loading = ref(false);
-const exporting = ref(false);
 const exporting = ref(false);
 
 const filters = reactive({
@@ -201,8 +199,6 @@ function validateDateRange() {
   return !dateErrors.startDate && !dateErrors.endDate;
 }
 
-function buildParams() {
-  return {
 function buildFilterParams(extra = {}) {
   return {
     start_date: filters.startDate,
@@ -216,28 +212,6 @@ function buildFilterParams(extra = {}) {
   };
 }
 
-function validateDateRange(missingMessage) {
-  if (!filters.startDate || !filters.endDate) {
-    reportsError.value = missingMessage;
-    return false;
-  }
-  if (filters.startDate > filters.endDate) {
-    reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
-    return false;
-  }
-  return true;
-}
-
-async function applyFilters() {
-  if (!validateDateRange('Tenés que seleccionar una fecha desde y una fecha hasta.')) {
-    return;
-  }
-
-  loading.value = true;
-  reportsError.value = '';
-  const params = buildFilterParams();
-}
-
 async function applyFilters() {
   reportsError.value = '';
 
@@ -246,8 +220,7 @@ async function applyFilters() {
   }
 
   loading.value = true;
-
-  const params = buildParams();
+  const params = buildFilterParams();
 
   try {
     const [requests, authorizations, deliveries, sectorsReport, evolutionReport] =
@@ -265,9 +238,8 @@ async function applyFilters() {
     sectorSummary.value = sectorsReport;
     evolutionSummary.value = evolutionReport;
   } catch (error) {
-    reportsError.value = messageForApiError(error, 'No se pudieron cargar los reportes.');
     clearSummaries();
-    reportsError.value = error.message || 'No se pudieron cargar los reportes.';
+    reportsError.value = messageForApiError(error, 'No se pudieron cargar los reportes.');
   } finally {
     loading.value = false;
   }
@@ -277,13 +249,14 @@ async function loadEvolution() {
   if (!filters.startDate || !filters.endDate) return;
 
   evolutionLoading.value = true;
+  reportsError.value = '';
   try {
     evolutionSummary.value = await getRequestsSummary(
       buildFilterParams({ agrupamiento: evolutionGrouping.value }),
     );
   } catch (error) {
     evolutionSummary.value = null;
-    reportsError.value = error.message || 'No se pudo cargar la evolución de pedidos.';
+    reportsError.value = messageForApiError(error, 'No se pudo cargar la evolución de pedidos.');
   } finally {
     evolutionLoading.value = false;
   }
@@ -297,10 +270,10 @@ async function exportReport(type) {
   }
 
   exporting.value = true;
-  reportsError.value = '';
 
   try {
-    await downloadSummaryCsv(type, buildParams());
+    await downloadSummaryCsv(type, buildFilterParams());
+    feedback.success('Reporte CSV descargado con éxito.');
   } catch (error) {
     const msg = messageForApiError(error, 'No se pudo exportar el reporte.');
     reportsError.value = msg;
@@ -337,8 +310,10 @@ async function loadCatalogs() {
     sectors.value = [];
     menuTypes.value = [];
     mealTypes.value = [];
-    catalogsError.value =
-      error.message || 'No se pudieron cargar los catálogos de filtros.';
+    catalogsError.value = messageForApiError(
+      error,
+      'No se pudieron cargar los catálogos de filtros.',
+    );
   }
 }
 
@@ -408,7 +383,7 @@ onMounted(() => {
             role="status"
             aria-hidden="true"
           ></span>
-          <span class="visually-hidden" v-if="exporting">Exportando. </span>
+          <span v-if="exporting" class="visually-hidden">Exportando. </span>
           Exportar CSV
         </button>
 

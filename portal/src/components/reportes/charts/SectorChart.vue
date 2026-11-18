@@ -30,31 +30,6 @@ const chartData = computed(() => ({
     },
   ],
 }));
-
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false,
-    },
-  },
-  scales: {
-    x: {
-      ticks: {
-        maxRotation: 45,
-        minRotation: 0,
-        autoSkip: true,
-      },
-    },
-    y: {
-      beginAtZero: true,
-      ticks: {
-        precision: 0,
-      },
-    },
-  },
-};
 </script>
 
 <template>
@@ -64,7 +39,9 @@ const chartOptions = {
   >
     <h2 class="h6 fw-bold mb-3">Distribución de pedidos por sector</h2>
 
-    <p v-if="groups.length === 0" class="text-muted small mb-0">No hay datos para los filtros seleccionados.</p>
+    <p v-if="groups.length === 0" class="text-muted small mb-0">
+      No hay datos para los filtros seleccionados.
+    </p>
 
     <div v-else class="chart-container" role="img" aria-hidden="true">
       <Bar :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
@@ -73,17 +50,6 @@ const chartOptions = {
 </template>
 
 <style scoped>
-.sector-chart {
-  padding: 1rem;
-  margin-top: 1rem;
-  min-width: 0;
-}
-
-.sector-chart h2 {
-  font-size: 1.1rem;
-  margin-bottom: 1rem;
-}
-
 .chart-container {
   position: relative;
   height: 280px;

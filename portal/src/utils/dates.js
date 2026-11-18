@@ -144,19 +144,4 @@ export function toDisplayDateTime(isoStr) {
   return `${pad(parts.day)}/${pad(parts.month)}/${parts.year} ${pad(parts.hour)}:${pad(parts.minute)}`;
 }
 
-/**
- * Formatea una clave de período ('YYYY-MM-DD' -> 'dd/mm/aaaa', 'YYYY-MM' -> 'mm/aaaa').
- * @param {string} key
- * @return {string}
- */
-export function formatPeriodKey(key) {
-  if (!key) return '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
-    return toDisplayDate(key);
-  }
-  if (/^\d{4}-\d{2}$/.test(key)) {
-    const [year, month] = key.split('-');
-    return `${month}/${year}`;
-  }
-  return key;
-}
+export const formatPeriodKey = toDisplayPeriod;

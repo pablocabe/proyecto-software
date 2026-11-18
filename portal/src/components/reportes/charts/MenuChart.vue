@@ -30,59 +30,26 @@ const chartData = computed(() => ({
     },
   ],
 }));
-
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false,
-    },
-  },
-  scales: {
-    x: {
-      ticks: {
-        maxRotation: 45,
-        minRotation: 0,
-        autoSkip: true,
-      },
-    },
-    y: {
-      beginAtZero: true,
-      ticks: {
-        precision: 0,
-      },
-    },
-  },
-};
 </script>
 
 <template>
-  <section class="card border-0 shadow-sm mt-3 p-3">
+  <section
+    class="card border-0 shadow-sm mt-3 p-3"
+    aria-label="Gráfico de distribución de pedidos por tipo de menú. El detalle está en la tabla siguiente."
+  >
     <h2 class="h6 fw-bold mb-3">Distribución de pedidos por tipo de menú</h2>
 
     <p v-if="Object.keys(byMenu).length === 0" class="text-muted small mb-0">
       No hay datos para los filtros seleccionados.
     </p>
 
-    <div v-else class="chart-container">
+    <div v-else class="chart-container" role="img" aria-hidden="true">
       <Bar :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
     </div>
   </section>
 </template>
 
 <style scoped>
-.menu-chart {
-  padding: 1rem;
-  margin-top: 1rem;
-  min-width: 0;
-}
-
-.menu-chart h2 {
-  font-size: 1.1rem;
-  margin-bottom: 1rem;
-}
-
 .chart-container {
   position: relative;
   height: 280px;
