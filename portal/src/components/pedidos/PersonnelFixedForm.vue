@@ -62,6 +62,18 @@ const errors = ref({
 const NAME_REGEX = /^[A-Za-zÁÉÍÓÚáéíóúÑñüÜ\s'-]+$/;
 const DNI_REGEX = /^\d{7,8}$/;
 
+// Códigos de conflicto de DNI que devuelve la API (409) y su mensaje junto al campo.
+const DNI_CONFLICT_MESSAGES = {
+  dni_taken: 'Ya existe una persona registrada con este DNI.',
+  jefe_other_sector: 'No podés agregar a esta persona porque es jefe de otro sector.',
+  jefe_same_sector: 'Esta persona ya es jefe de este sector.',
+};
+
+// La API manda cada campo como lista de códigos; nos quedamos con el primero.
+function firstCode(value) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 function resetForm() {
   if (props.person) {
     firstName.value = props.person.first_name || '';
@@ -161,70 +173,17 @@ async function handleSubmit() {
     emit('saved', { person: savedPerson, isEditing: isEditing.value });
     emit('close');
   } catch (err) {
-    const status = err?.status;
     const fields = err?.fields;
-    const code = err?.code;
+    const dniMessage =
+      DNI_CONFLICT_MESSAGES[err?.code] || DNI_CONFLICT_MESSAGES[firstCode(fields?.dni)];
 
-    const isDniError =
-      status === 409 ||
-      code === 'dni_taken' ||
-      code === 'jefe_other_sector' ||
-      code === 'jefe_same_sector' ||
-      fields?.dni === 'dni_taken' ||
-      fields?.dni === 'jefe_other_sector' ||
-      fields?.dni === 'jefe_same_sector' ||
-      (Array.isArray(fields?.dni) &&
-        (fields.dni.includes('dni_taken') ||
-          fields.dni.includes('jefe_other_sector') ||
-          fields.dni.includes('jefe_same_sector')));
-
-    if (isDniError) {
-      if (
-        code === 'jefe_other_sector' ||
-        fields?.dni === 'jefe_other_sector' ||
-        (Array.isArray(fields?.dni) && fields.dni.includes('jefe_other_sector'))
-      ) {
-        errors.value.dni = 'No podés agregar a esta persona porque es jefe de otro sector.';
-      } else if (
-        code === 'jefe_same_sector' ||
-        fields?.dni === 'jefe_same_sector' ||
-        (Array.isArray(fields?.dni) && fields.dni.includes('jefe_same_sector'))
-      ) {
-        errors.value.dni = 'Esta persona ya es jefe de este sector.';
-      } else {
-        errors.value.dni = 'Ya existe una persona registrada con este DNI.';
-      }
+    if (dniMessage) {
+      errors.value.dni = dniMessage;
     } else if (fields && typeof fields === 'object') {
-      if (fields.dni) {
-        if (
-          fields.dni === 'jefe_other_sector' ||
-          (Array.isArray(fields.dni) && fields.dni.includes('jefe_other_sector'))
-        ) {
-          errors.value.dni = 'No podés agregar a esta persona porque es jefe de otro sector.';
-        } else if (
-          fields.dni === 'jefe_same_sector' ||
-          (Array.isArray(fields.dni) && fields.dni.includes('jefe_same_sector'))
-        ) {
-          errors.value.dni = 'Esta persona ya es jefe de este sector.';
-        } else {
-          errors.value.dni = Array.isArray(fields.dni) ? fields.dni[0] : String(fields.dni);
-        }
-      }
-      if (fields.first_name) {
-        errors.value.firstName = Array.isArray(fields.first_name)
-          ? fields.first_name[0]
-          : String(fields.first_name);
-      }
-      if (fields.last_name) {
-        errors.value.lastName = Array.isArray(fields.last_name)
-          ? fields.last_name[0]
-          : String(fields.last_name);
-      }
-      if (fields.menu_type_id) {
-        errors.value.menuTypeId = Array.isArray(fields.menu_type_id)
-          ? fields.menu_type_id[0]
-          : String(fields.menu_type_id);
-      }
+      if (fields.dni) errors.value.dni = firstCode(fields.dni);
+      if (fields.first_name) errors.value.firstName = firstCode(fields.first_name);
+      if (fields.last_name) errors.value.lastName = firstCode(fields.last_name);
+      if (fields.menu_type_id) errors.value.menuTypeId = firstCode(fields.menu_type_id);
       if (
         !errors.value.dni &&
         !errors.value.firstName &&
