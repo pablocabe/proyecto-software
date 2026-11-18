@@ -56,15 +56,21 @@ export async function listPersonnelTypes() {
 
 /**
  * Obtiene el listado de residentes activos del hospital.
- * Identifica el tipo 'Residente' y busca el personal activo correspondiente.
+ * Si se recibe `residentTypeId`, evita volver a consultar `/api/personnel-types`.
+ * @param {Object} [options={}]
+ * @param {number|null} [options.residentTypeId=null]
  * @return {Promise<Array<{id: number, dni: string, first_name: string, last_name: string, personnel_type: Object, menu_type: Object}>>}
  */
-export async function listActiveResidents() {
-  const types = await listPersonnelTypes();
-  const residentType = types.find((t) => (t.name || '').toLowerCase() === 'residente');
+export async function listActiveResidents({ residentTypeId = null } = {}) {
+  let effectiveTypeId = residentTypeId;
+  if (effectiveTypeId == null) {
+    const types = await listPersonnelTypes();
+    const residentType = types.find((t) => (t.name || '').toLowerCase() === 'residente');
+    effectiveTypeId = residentType?.id ?? null;
+  }
 
   const baseParams = {
-    personnel_type_id: residentType?.id,
+    personnel_type_id: effectiveTypeId,
     estado: 'activo',
   };
 
@@ -72,7 +78,7 @@ export async function listActiveResidents() {
     apiRequest(`/api/personnel${buildQueryString({ ...baseParams, page })}`),
   );
 
-  return items.filter((p) => isResidentPerson(p, residentType?.id));
+  return items.filter((p) => isResidentPerson(p, effectiveTypeId));
 }
 
 /**

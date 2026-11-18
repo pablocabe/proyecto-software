@@ -524,7 +524,13 @@ async function handleSubmit() {
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>
         <h1 class="h3 mb-0">
-          {{ isEditing ? 'Modificar Pedido' : 'Carga de Pedidos de Comida' }}
+          {{
+            isEditing
+              ? singleDate
+                ? `Editar Pedido del ${toDisplayDate(singleDate)}`
+                : 'Editar Pedido'
+              : 'Carga de Pedidos de Comida'
+          }}
         </h1>
         <div class="text-muted small">
           Sector a cargo:

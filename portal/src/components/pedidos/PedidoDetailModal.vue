@@ -84,7 +84,13 @@ function close() {
         <!-- Encabezado del modal -->
         <div class="modal-header border-bottom pb-2">
           <div>
-            <h5 id="pedidoDetailModalTitle" class="modal-title fw-bold mb-0">Detalle del Pedido</h5>
+            <h5 id="pedidoDetailModalTitle" class="modal-title fw-bold mb-0">
+              {{
+                order?.load_date
+                  ? `Detalle del Pedido del ${toDisplayDate(order.load_date)}`
+                  : 'Detalle del Pedido'
+              }}
+            </h5>
             <div v-if="order" class="small text-muted text-capitalize">
               {{ getDayName(order.load_date) }} {{ toDisplayDate(order.load_date) }}
               <span v-if="order.sector_name"> &bull; Sector: {{ order.sector_name }}</span>
