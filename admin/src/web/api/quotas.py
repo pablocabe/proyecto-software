@@ -24,7 +24,7 @@ from core.services.quota_service import QuotaService
 
 from core.validators.quota_validator import QuotaFormDTO
 
-from web.helpers.api_errors import api_error, pydantic_error_fields
+from web.helpers.api_errors import api_error, body_validation_error
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
@@ -58,7 +58,7 @@ def _quota_dict(quota) -> dict:
 
 
 def _business_validation_error(error: QuotaValidationError):
-    """Convierte los errores del servicio en una respuesta JSON según el estándar HTTP."""
+    """Convierte los errores del servicio en una respuesta JSON según el estándar REST del proyecto."""
     fields = {field: [code] for field, code in error.errors.items()}
 
     if "quota_already_exists" in error.errors.values():
@@ -70,9 +70,9 @@ def _business_validation_error(error: QuotaValidationError):
         )
 
     return api_error(
-        "bad_request",
+        "validation_error",
         "No se pudo guardar el cupo. Datos inválidos o el sector está inactivo.",
-        400,
+        422,
         fields=fields,
     )
 
@@ -215,18 +215,13 @@ def create_quota():
     if not isinstance(payload, dict):
         return api_error("bad_request", "Los datos enviados no son válidos.", 400)
 
-    # Validación del DTO (capa 1) — 400 si cantidad <= 0 o datos inválidos
+    # Validación del DTO (capa 1) — 422 si cantidad <= 0 o datos inválidos
     try:
         dto = QuotaFormDTO(**payload)
     except ValidationError as error:
-        return api_error(
-            "bad_request",
-            "Los datos enviados no son válidos o la cantidad no es mayor que cero.",
-            400,
-            fields=pydantic_error_fields(error),
-        )
+        return body_validation_error(error)
 
-    # Validación de negocio (capa 2) — 400 si sector inactivo, 409 si duplicado
+    # Validación de negocio (capa 2) — 422 si sector inactivo, 409 si duplicado
     try:
         quota = QuotaService.create(dto)
     except QuotaValidationError as error:
@@ -275,18 +270,13 @@ def update_quota(quota_id: int):
     elif "meal_type_id" not in normalized_payload and "meal_type" in normalized_payload:
         normalized_payload["meal_type_id"] = normalized_payload["meal_type"]
 
-    # 2. Validación del DTO (capa 1) — 400 si cantidad <= 0
+    # 2. Validación del DTO (capa 1) — 422 si cantidad <= 0
     try:
         dto = QuotaFormDTO(**normalized_payload)
     except ValidationError as error:
-        return api_error(
-            "bad_request",
-            "La cantidad debe ser mayor que cero.",
-            400,
-            fields=pydantic_error_fields(error),
-        )
+        return body_validation_error(error)
 
-    # 3. Validación de negocio (capa 2) — 400 si sector inactivo, 409 si duplicado
+    # 3. Validación de negocio (capa 2) — 422 si sector inactivo, 409 si duplicado
     try:
         quota = QuotaService.update(quota_id, dto)
     except QuotaNotFoundError:
