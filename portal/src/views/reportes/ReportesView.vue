@@ -1,0 +1,452 @@
+<script setup>
+const comparisonColumns = [
+  { key: 'concept', label: 'Concepto' },
+  { key: 'quantity', label: 'Cantidad' },
+];
+
+const comparisonRows = computed(() => [
+  {
+    concept: 'Pedidas',
+    quantity: requestsSummary.value?.total_requested ?? 0,
+  },
+  {
+    concept: 'Autorizadas',
+    quantity: authorizationsSummary.value?.total_authorized ?? 0,
+  },
+  {
+    concept: 'Entregadas',
+    quantity: deliveriesSummary.value?.total_delivered ?? 0,
+  },
+]);
+import ReportKpis from '../../components/reportes/ReportKpis.vue';
+import {
+  getRequestsSummary,
+  getAuthorizationsSummary,
+  getDeliveriesSummary,
+} from '../../modules/reportes/services/summariesApi.js';
+import { reactive, ref } from 'vue';
+import ReportFilters from '../../components/reportes/ReportFilters.vue';
+import { onMounted } from 'vue';
+import { listSectors } from '../../services/sectors.js';
+import { getMenuTypes } from '../../services/quotas.js';
+import { getMealTypes } from '../../modules/reportes/services/catalogsApi.js';
+import ReportTable from '../../components/reportes/ReportTable.vue';
+import { computed } from 'vue';
+import ComparisonChart from '../../components/reportes/charts/ComparisonChart.vue';
+import SectorChart from '../../components/reportes/charts/SectorChart.vue';
+import MenuChart from '../../components/reportes/charts/MenuChart.vue';
+import EvolutionChart from '../../components/reportes/charts/EvolutionChart.vue';
+import { downloadSummaryCsv } from '../../modules/reportes/services/summariesCsv.js';
+const loading = ref(false);
+
+const filters = reactive({
+  startDate: '',
+  endDate: '',
+  sectorId: '',
+  mealTypeId: '',
+  menuTypeId: '',
+  condition: '',
+});
+
+const sectors = ref([]);
+const mealTypes = ref([]);
+const menuTypes = ref([]);
+const requestsSummary = ref(null);
+const authorizationsSummary = ref(null);
+const deliveriesSummary = ref(null);
+const sectorSummary = ref(null);
+const evolutionSummary = ref(null);
+const evolutionGrouping = ref('dia');
+const evolutionLoading = ref(false);
+const reportsError = ref('');
+const mealColumns = [
+  { key: 'meal', label: 'Comida' },
+  { key: 'requested', label: 'Pedidas' },
+];
+
+const mealRows = computed(() => {
+  const byMeal = requestsSummary.value?.by_meal || {};
+
+  return Object.entries(byMeal).map(([meal, requested]) => ({
+    meal,
+    requested,
+  }));
+});
+
+const menuColumns = [
+  { key: 'menu', label: 'Tipo de menú' },
+  { key: 'requested', label: 'Pedidas' },
+];
+
+const menuRows = computed(() => {
+  const byMenu = requestsSummary.value?.by_menu || {};
+
+  return Object.entries(byMenu).map(([menu, requested]) => ({
+    menu,
+    requested,
+  }));
+});
+
+const authorizationColumns = [
+  { key: 'meal', label: 'Comida' },
+  { key: 'requested', label: 'Pedidas' },
+  { key: 'authorized', label: 'Autorizadas' },
+  { key: 'difference', label: 'Diferencia' },
+];
+
+const authorizationRows = computed(() => {
+  const byMeal = authorizationsSummary.value?.by_meal || {};
+
+  return Object.entries(byMeal).map(([meal, data]) => ({
+    meal,
+    requested: data.requested,
+    authorized: data.authorized,
+    difference: data.difference,
+  }));
+});
+
+const deliveryColumns = [
+  { key: 'meal', label: 'Comida' },
+  { key: 'authorized', label: 'Autorizadas' },
+  { key: 'delivered', label: 'Entregadas' },
+  { key: 'difference', label: 'Diferencia' },
+];
+
+const deliveryRows = computed(() => {
+  const byMeal = deliveriesSummary.value?.by_meal || {};
+
+  return Object.entries(byMeal).map(([meal, data]) => ({
+    meal,
+    authorized: data.authorized,
+    delivered: data.delivered,
+    difference: data.difference,
+  }));
+});
+
+const sectorColumns = [
+  { key: 'sector', label: 'Sector' },
+  { key: 'requested', label: 'Pedidas' },
+  { key: 'regular', label: 'Regulares' },
+  { key: 'exception', label: 'Excepciones' },
+  { key: 'resident_lunches', label: 'Almuerzos residentes' },
+];
+
+const sectorRows = computed(() => {
+  const groups = sectorSummary.value?.groups || [];
+
+  return groups.map((group) => ({
+    sector: group.key,
+    requested: group.requested,
+    regular: group.regular,
+    exception: group.exception,
+    resident_lunches: group.resident_lunches,
+  }));
+});
+
+const evolutionColumns = [
+  { key: 'date', label: 'Período' },
+  { key: 'requested', label: 'Pedidas' },
+  { key: 'regular', label: 'Regulares' },
+  { key: 'exception', label: 'Excepciones' },
+  { key: 'resident_lunches', label: 'Almuerzos residentes' },
+];
+
+const evolutionRows = computed(() => {
+  const groups = evolutionSummary.value?.groups || [];
+
+  return groups.map((group) => ({
+    date: group.key,
+    requested: group.requested,
+    regular: group.regular,
+    exception: group.exception,
+    resident_lunches: group.resident_lunches,
+  }));
+});
+
+async function applyFilters() {
+  if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
+    reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
+    return;
+  }
+
+  if (!filters.startDate || !filters.endDate) {
+    reportsError.value = 'Tenés que seleccionar una fecha desde y una fecha hasta.';
+    return;
+  }
+
+  if (filters.startDate > filters.endDate) {
+    reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
+    return;
+  }
+
+  loading.value = true;
+  reportsError.value = '';
+
+  const params = {
+    start_date: filters.startDate,
+    end_date: filters.endDate,
+    sector_id: filters.sectorId,
+    meal_type_id: filters.mealTypeId,
+    menu_type_id: filters.menuTypeId,
+    condition: filters.condition,
+  };
+
+  try {
+    const [requests, authorizations, deliveries, sectorsReport, evolutionReport] =
+      await Promise.all([
+        getRequestsSummary(params),
+        getAuthorizationsSummary(params),
+        getDeliveriesSummary(params),
+        getRequestsSummary({ ...params, agrupamiento: 'sector' }),
+        getRequestsSummary({ ...params, agrupamiento: evolutionGrouping.value }),
+      ]);
+
+    requestsSummary.value = requests;
+    authorizationsSummary.value = authorizations;
+    deliveriesSummary.value = deliveries;
+    sectorSummary.value = sectorsReport;
+    evolutionSummary.value = evolutionReport;
+  } catch (error) {
+    reportsError.value = error.message || 'No se pudieron cargar los reportes.';
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function loadEvolution() {
+  if (!filters.startDate || !filters.endDate) {
+    return;
+  }
+
+  evolutionLoading.value = true;
+
+  const params = {
+    start_date: filters.startDate,
+    end_date: filters.endDate,
+    sector_id: filters.sectorId,
+    meal_type_id: filters.mealTypeId,
+    menu_type_id: filters.menuTypeId,
+    condition: filters.condition,
+    agrupamiento: evolutionGrouping.value,
+  };
+
+  try {
+    evolutionSummary.value = await getRequestsSummary(params);
+  } catch (error) {
+    reportsError.value = error.message || 'No se pudo cargar la evolución de pedidos.';
+  } finally {
+    evolutionLoading.value = false;
+  }
+}
+
+const exporting = ref(false);
+
+async function exportReport(type) {
+  if (!filters.startDate || !filters.endDate) {
+    reportsError.value = 'Tenés que seleccionar ambas fechas para exportar.';
+    return;
+  }
+
+  if (filters.startDate > filters.endDate) {
+    reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
+    return;
+  }
+
+  exporting.value = true;
+  reportsError.value = '';
+
+  const params = {
+    start_date: filters.startDate,
+    end_date: filters.endDate,
+    sector_id: filters.sectorId,
+    meal_type_id: filters.mealTypeId,
+    menu_type_id: filters.menuTypeId,
+    condition: filters.condition,
+  };
+
+  try {
+    await downloadSummaryCsv(type, params);
+  } catch (error) {
+    reportsError.value = error.message || 'No se pudo exportar el reporte.';
+  } finally {
+    exporting.value = false;
+  }
+}
+
+function clearFilters() {
+  Object.keys(filters).forEach((key) => {
+    filters[key] = '';
+  });
+}
+
+async function loadCatalogs() {
+  try {
+    const [sectorsData, menusResponse, mealsData] = await Promise.all([
+      listSectors(),
+      getMenuTypes(),
+      getMealTypes(),
+    ]);
+
+    sectors.value = sectorsData;
+    menuTypes.value = Array.isArray(menusResponse) ? menusResponse : menusResponse.data || [];
+    mealTypes.value = mealsData;
+  } catch (error) {
+    console.error('Error al cargar los catálogos de reportes:', error);
+  }
+}
+
+onMounted(() => {
+  loadCatalogs();
+});
+</script>
+
+<template>
+  <section class="reportes">
+    <header class="mb-4">
+      <h1>Reportes y estadísticas</h1>
+      <p class="text-secondary">
+        Consultá los pedidos, autorizaciones y entregas de comidas del hospital.
+      </p>
+    </header>
+
+    <ReportFilters
+      v-model:start-date="filters.startDate"
+      v-model:end-date="filters.endDate"
+      v-model:sector-id="filters.sectorId"
+      v-model:meal-type-id="filters.mealTypeId"
+      v-model:menu-type-id="filters.menuTypeId"
+      v-model:condition="filters.condition"
+      :sectors="sectors"
+      :meal-types="mealTypes"
+      :menu-types="menuTypes"
+      :loading="loading"
+      @apply="applyFilters"
+      @clear="clearFilters"
+    />
+
+
+    <div class="d-flex flex-wrap gap-2 mt-3">
+  <button
+    type="button"
+    class="btn btn-outline-primary"
+    :disabled="loading || exporting"
+    @click="exportReport('requests')"
+  >
+    Exportar pedidos CSV
+  </button>
+
+  <button
+    type="button"
+    class="btn btn-outline-primary"
+    :disabled="loading || exporting"
+    @click="exportReport('authorizations')"
+  >
+    Exportar autorizaciones CSV
+  </button>
+
+  <button
+    type="button"
+    class="btn btn-outline-primary"
+    :disabled="loading || exporting"
+    @click="exportReport('deliveries')"
+  >
+    Exportar entregas CSV
+  </button>
+</div>
+  </section>
+
+  <div v-if="reportsError" class="alert alert-danger" role="alert">
+    {{ reportsError }}
+  </div>
+
+  <ReportKpis
+    :requests="requestsSummary"
+    :authorizations="authorizationsSummary"
+    :deliveries="deliveriesSummary"
+    :loading="loading"
+  />
+
+  <ComparisonChart
+    v-if="requestsSummary && authorizationsSummary && deliveriesSummary"
+    :requests="requestsSummary"
+    :authorizations="authorizationsSummary"
+    :deliveries="deliveriesSummary"
+  />
+
+  <ReportTable
+    v-if="requestsSummary && authorizationsSummary && deliveriesSummary"
+    title="Resumen comparativo"
+    :columns="comparisonColumns"
+    :rows="comparisonRows"
+    :loading="loading"
+  />
+
+  <ReportTable
+    v-if="requestsSummary"
+    title="Pedidos por tipo de comida"
+    :columns="mealColumns"
+    :rows="mealRows"
+    :loading="loading"
+  />
+
+  <ReportTable
+    v-if="authorizationsSummary"
+    title="Autorizaciones por tipo de comida"
+    :columns="authorizationColumns"
+    :rows="authorizationRows"
+    :loading="loading"
+  />
+
+  <ReportTable
+    v-if="deliveriesSummary"
+    title="Entregas por tipo de comida"
+    :columns="deliveryColumns"
+    :rows="deliveryRows"
+    :loading="loading"
+  />
+
+  <SectorChart v-if="sectorSummary" :groups="sectorSummary.groups || []" />
+
+  <ReportTable
+    v-if="sectorSummary"
+    title="Pedidos por sector"
+    :columns="sectorColumns"
+    :rows="sectorRows"
+    :loading="loading"
+  />
+
+  <MenuChart v-if="requestsSummary" :by-menu="requestsSummary.by_menu || {}" />
+
+  <ReportTable
+    v-if="requestsSummary"
+    title="Pedidos por tipo de menú"
+    :columns="menuColumns"
+    :rows="menuRows"
+    :loading="loading"
+  />
+
+  <div v-if="evolutionSummary" class="mb-3">
+    <label for="evolution-grouping">Agrupar evolución por:</label>
+
+    <select
+      id="evolution-grouping"
+      v-model="evolutionGrouping"
+      class="form-select"
+      @change="loadEvolution"
+    >
+      <option value="dia">Día</option>
+      <option value="semana">Semana</option>
+      <option value="mes">Mes</option>
+    </select>
+  </div>
+
+  <EvolutionChart v-if="evolutionSummary" :groups="evolutionSummary.groups || []" />
+
+  <ReportTable
+    v-if="evolutionSummary"
+    title="Pedidos por período"
+    :columns="evolutionColumns"
+    :rows="evolutionRows"
+    :loading="evolutionLoading"
+  />
+</template>
