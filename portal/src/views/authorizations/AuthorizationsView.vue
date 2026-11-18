@@ -713,6 +713,7 @@ onMounted(async () => {
       :show="showResidentModal"
       :loading="isResidentSubmitting"
       :result="residentResult"
+      :menu-types="menuTypes"
       @close="
         showResidentModal = false;
         residentResult = null;

@@ -2,7 +2,11 @@
 <script setup>
 import { ref, watch, computed, nextTick } from 'vue';
 import { createPersonnel, updatePersonnel } from '../../services/personnel.js';
-import { messageForApiError } from '../../utils/httpErrors.js';
+import {
+  emptyPersonnelErrors,
+  validatePersonnelFields,
+  parsePersonnelApiError,
+} from '../../utils/personnelValidation.js';
 
 const props = defineProps({
   show: {
@@ -51,28 +55,7 @@ function handleClose() {
   emit('close');
 }
 const globalError = ref('');
-const errors = ref({
-  firstName: '',
-  lastName: '',
-  dni: '',
-  menuTypeId: '',
-});
-
-// Regex para nombres: letras, espacios, acentos, diéresis, apóstrofe y guion
-const NAME_REGEX = /^[A-Za-zÁÉÍÓÚáéíóúÑñüÜ\s'-]+$/;
-const DNI_REGEX = /^\d{7,8}$/;
-
-// Códigos de conflicto de DNI que devuelve la API (409) y su mensaje junto al campo.
-const DNI_CONFLICT_MESSAGES = {
-  dni_taken: 'Ya existe una persona registrada con este DNI.',
-  jefe_other_sector: 'No podés agregar a esta persona porque es jefe de otro sector.',
-  jefe_same_sector: 'Esta persona ya es jefe de este sector.',
-};
-
-// La API manda cada campo como lista de códigos; nos quedamos con el primero.
-function firstCode(value) {
-  return Array.isArray(value) ? value[0] : value;
-}
+const errors = ref(emptyPersonnelErrors());
 
 function resetForm() {
   if (props.person) {
@@ -87,7 +70,7 @@ function resetForm() {
     menuTypeId.value = props.menuTypes?.[0]?.id || '';
   }
   globalError.value = '';
-  errors.value = { firstName: '', lastName: '', dni: '', menuTypeId: '' };
+  errors.value = emptyPersonnelErrors();
 }
 
 watch(
@@ -108,43 +91,15 @@ watch(
 );
 
 function validate() {
-  let valid = true;
-  errors.value = { firstName: '', lastName: '', dni: '', menuTypeId: '' };
   globalError.value = '';
-
-  const fName = firstName.value.trim();
-  if (!fName) {
-    errors.value.firstName = 'El nombre es obligatorio.';
-    valid = false;
-  } else if (!NAME_REGEX.test(fName)) {
-    errors.value.firstName = 'El nombre solo puede contener letras y espacios.';
-    valid = false;
-  }
-
-  const lName = lastName.value.trim();
-  if (!lName) {
-    errors.value.lastName = 'El apellido es obligatorio.';
-    valid = false;
-  } else if (!NAME_REGEX.test(lName)) {
-    errors.value.lastName = 'El apellido solo puede contener letras y espacios.';
-    valid = false;
-  }
-
-  const d = dni.value.trim();
-  if (!d) {
-    errors.value.dni = 'El DNI es obligatorio.';
-    valid = false;
-  } else if (!DNI_REGEX.test(d)) {
-    errors.value.dni = 'El DNI debe contener solo números (7 u 8 dígitos).';
-    valid = false;
-  }
-
-  if (!menuTypeId.value) {
-    errors.value.menuTypeId = 'Debés seleccionar un tipo de menú.';
-    valid = false;
-  }
-
-  return valid;
+  const result = validatePersonnelFields({
+    firstName: firstName.value,
+    lastName: lastName.value,
+    dni: dni.value,
+    menuTypeId: menuTypeId.value,
+  });
+  errors.value = result.errors;
+  return result.valid;
 }
 
 async function handleSubmit() {
@@ -173,33 +128,14 @@ async function handleSubmit() {
     emit('saved', { person: savedPerson, isEditing: isEditing.value });
     emit('close');
   } catch (err) {
-    const fields = err?.fields;
-    const dniMessage =
-      DNI_CONFLICT_MESSAGES[err?.code] || DNI_CONFLICT_MESSAGES[firstCode(fields?.dni)];
-
-    if (dniMessage) {
-      errors.value.dni = dniMessage;
-    } else if (fields && typeof fields === 'object') {
-      if (fields.dni) errors.value.dni = firstCode(fields.dni);
-      if (fields.first_name) errors.value.firstName = firstCode(fields.first_name);
-      if (fields.last_name) errors.value.lastName = firstCode(fields.last_name);
-      if (fields.menu_type_id) errors.value.menuTypeId = firstCode(fields.menu_type_id);
-      if (
-        !errors.value.dni &&
-        !errors.value.firstName &&
-        !errors.value.lastName &&
-        !errors.value.menuTypeId
-      ) {
-        globalError.value = messageForApiError(err, 'No se pudo guardar la ficha.');
-      }
-    } else {
-      globalError.value = messageForApiError(
-        err,
-        isEditing.value
-          ? 'No se pudo actualizar la ficha de personal.'
-          : 'No se pudo crear la ficha de personal.',
-      );
-    }
+    const parsed = parsePersonnelApiError(
+      err,
+      isEditing.value
+        ? 'No se pudo actualizar la ficha de personal.'
+        : 'No se pudo crear la ficha de personal.',
+    );
+    errors.value = parsed.fieldErrors;
+    globalError.value = parsed.globalError;
   } finally {
     submitting.value = false;
   }

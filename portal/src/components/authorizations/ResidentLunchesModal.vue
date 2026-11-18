@@ -1,8 +1,20 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue';
-import { listActiveResidents } from '../../services/personnel.js';
+import {
+  listActiveResidents,
+  listPersonnelTypes,
+  createPersonnel,
+  updatePersonnel,
+  deletePersonnel,
+} from '../../services/personnel.js';
+import { useFeedbackStore } from '../../stores/feedback.js';
 import { getTodayApiDate, toDisplayDate } from '../../utils/dates.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
+import {
+  emptyPersonnelErrors,
+  validatePersonnelFields,
+  parsePersonnelApiError,
+} from '../../utils/personnelValidation.js';
 
 const props = defineProps({
   show: {
@@ -17,9 +29,19 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  menuTypes: {
+    type: Array,
+    default: () => [
+      { id: 1, name: 'General' },
+      { id: 2, name: 'Vegetariano' },
+      { id: 3, name: 'Celiaco' },
+    ],
+  },
 });
 
 const emit = defineEmits(['close', 'confirm', 'reset-result']);
+
+const feedback = useFeedbackStore();
 
 const modalRef = ref(null);
 const todayStr = ref(getTodayApiDate());
@@ -27,11 +49,26 @@ const startDate = ref(todayStr.value);
 const endDate = ref(todayStr.value);
 
 const residents = ref([]);
+const residenteTypeId = ref(null);
 const loadingResidents = ref(false);
 const residentsError = ref('');
 const residentsErrorRetryable = ref(false);
 const searchQuery = ref('');
 const excludedIds = ref(new Set());
+
+// Gestión de ficha de Residente (Alta / Edición / Baja)
+const showResidentForm = ref(false);
+const editingResident = ref(null);
+const firstName = ref('');
+const lastName = ref('');
+const dni = ref('');
+const menuTypeId = ref('');
+const savingResident = ref(false);
+const formGlobalError = ref('');
+const formErrors = ref(emptyPersonnelErrors());
+
+const residentToDelete = ref(null);
+const deletingResident = ref(false);
 
 async function focusModal() {
   await nextTick();
@@ -47,6 +84,9 @@ watch(
       endDate.value = todayStr.value;
       searchQuery.value = '';
       excludedIds.value = new Set();
+      showResidentForm.value = false;
+      editingResident.value = null;
+      residentToDelete.value = null;
       focusModal();
       await fetchResidents();
     }
@@ -73,13 +113,135 @@ async function fetchResidents() {
   residentsError.value = '';
   residentsErrorRetryable.value = false;
   try {
-    residents.value = await listActiveResidents();
+    const [types, activeList] = await Promise.all([listPersonnelTypes(), listActiveResidents()]);
+    const resType = types.find((t) => (t.name || '').toLowerCase() === 'residente');
+    if (resType) {
+      residenteTypeId.value = resType.id;
+    }
+    residents.value = activeList;
   } catch (error) {
     residents.value = [];
     residentsError.value = messageForApiError(error, 'No se pudo cargar el listado de residentes.');
     residentsErrorRetryable.value = isRetryableApiError(error);
   } finally {
     loadingResidents.value = false;
+  }
+}
+
+function openCreateResident() {
+  editingResident.value = null;
+  firstName.value = '';
+  lastName.value = '';
+  dni.value = '';
+  menuTypeId.value = props.menuTypes?.[0]?.id || 1;
+  formGlobalError.value = '';
+  formErrors.value = emptyPersonnelErrors();
+  residentToDelete.value = null;
+  showResidentForm.value = true;
+}
+
+function openEditResident(resident) {
+  editingResident.value = resident;
+  firstName.value = resident.first_name || '';
+  lastName.value = resident.last_name || '';
+  dni.value = resident.dni || '';
+  menuTypeId.value =
+    resident.menu_type?.id || resident.menu_type_id || props.menuTypes?.[0]?.id || 1;
+  formGlobalError.value = '';
+  formErrors.value = emptyPersonnelErrors();
+  residentToDelete.value = null;
+  showResidentForm.value = true;
+}
+
+function cancelResidentForm() {
+  if (savingResident.value) return;
+  showResidentForm.value = false;
+  editingResident.value = null;
+  formGlobalError.value = '';
+  formErrors.value = emptyPersonnelErrors();
+}
+
+function validateResidentForm() {
+  formGlobalError.value = '';
+  const { valid, errors } = validatePersonnelFields({
+    firstName: firstName.value,
+    lastName: lastName.value,
+    dni: dni.value,
+    menuTypeId: menuTypeId.value,
+  });
+  formErrors.value = errors;
+
+  if (!residenteTypeId.value) {
+    formGlobalError.value = 'No se pudo identificar el tipo de personal Residente.';
+    return false;
+  }
+
+  return valid;
+}
+
+async function handleSaveResident() {
+  if (!validateResidentForm()) return;
+
+  savingResident.value = true;
+  formGlobalError.value = '';
+
+  const payload = {
+    first_name: firstName.value.trim(),
+    last_name: lastName.value.trim(),
+    dni: dni.value.trim(),
+    personnel_type_id: Number(residenteTypeId.value),
+    sector_id: null,
+    menu_type_id: Number(menuTypeId.value),
+    is_active: true,
+  };
+
+  try {
+    if (editingResident.value?.id) {
+      await updatePersonnel(editingResident.value.id, payload);
+      feedback.success('Ficha de residente actualizada correctamente.');
+    } else {
+      await createPersonnel(payload);
+      feedback.success('Residente dado de alta exitosamente.');
+    }
+    showResidentForm.value = false;
+    editingResident.value = null;
+    await fetchResidents();
+  } catch (err) {
+    const parsed = parsePersonnelApiError(
+      err,
+      editingResident.value
+        ? 'No se pudo actualizar la ficha del residente.'
+        : 'No se pudo dar de alta al residente.',
+    );
+    formErrors.value = parsed.fieldErrors;
+    formGlobalError.value = parsed.globalError;
+  } finally {
+    savingResident.value = false;
+  }
+}
+
+function promptDeleteResident(resident) {
+  showResidentForm.value = false;
+  editingResident.value = null;
+  residentToDelete.value = resident;
+}
+
+async function confirmDeleteResident() {
+  if (!residentToDelete.value) return;
+  deletingResident.value = true;
+  try {
+    const targetId = residentToDelete.value.id;
+    await deletePersonnel(targetId);
+    const next = new Set(excludedIds.value);
+    next.delete(targetId);
+    excludedIds.value = next;
+    residentToDelete.value = null;
+    feedback.success('Ficha de residente dada de baja exitosamente.');
+    await fetchResidents();
+  } catch (err) {
+    feedback.error(messageForApiError(err, 'No se pudo dar de baja al residente.'));
+  } finally {
+    deletingResident.value = false;
   }
 }
 
@@ -118,7 +280,7 @@ function excludeAll() {
 }
 
 function handleClose() {
-  if (props.loading) return;
+  if (props.loading || savingResident.value || deletingResident.value) return;
   emit('close');
 }
 
@@ -155,17 +317,17 @@ function handleConfirm() {
         <div class="modal-header border-bottom py-3 px-4">
           <div>
             <h5 id="residentModalTitle" class="modal-title fw-bold mb-0">
-              Generar Almuerzos para Residentes
+              Gestión y Almuerzos de Residentes
             </h5>
             <small class="text-secondary">
-              Genera automáticamente los almuerzos autorizados para los médicos residentes activos.
+              Administrá el padrón de residentes activos y generá sus almuerzos pre-autorizados.
             </small>
           </div>
           <button
             type="button"
             class="btn-close"
             aria-label="Cerrar"
-            :disabled="loading"
+            :disabled="loading || savingResident || deletingResident"
             @click="handleClose"
           ></button>
         </div>
@@ -251,10 +413,10 @@ function handleConfirm() {
               </div>
             </div>
 
-            <!-- Selección y exclusión de residentes -->
+            <!-- Selección, alta y edición de residentes -->
             <div class="border rounded p-3">
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
                   <span class="small fw-semibold text-secondary"> RESIDENTES A INCLUIR </span>
                   <span class="badge badge-status-authorized"> {{ includedCount }} incluidos </span>
                   <span v-if="excludedIds.size > 0" class="badge badge-status-exception">
@@ -262,22 +424,209 @@ function handleConfirm() {
                   </span>
                 </div>
 
-                <div class="btn-group btn-group-sm">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
                   <button
                     type="button"
-                    class="btn btn-outline-secondary btn-sm"
-                    :disabled="loading || excludedIds.size === 0"
-                    @click="includeAll"
+                    class="btn btn-primary btn-sm"
+                    :disabled="loading || loadingResidents || savingResident"
+                    @click="openCreateResident"
                   >
-                    Incluir todos
+                    + Nuevo Residente
+                  </button>
+                  <div class="btn-group btn-group-sm">
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary btn-sm"
+                      :disabled="loading || excludedIds.size === 0"
+                      @click="includeAll"
+                    >
+                      Incluir todos
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary btn-sm"
+                      :disabled="loading || excludedIds.size === residents.length"
+                      @click="excludeAll"
+                    >
+                      Excluir todos
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Formulario inline de Alta / Modificación de Ficha de Residente -->
+              <div
+                v-if="showResidentForm"
+                class="card border shadow-sm mb-3"
+                style="background: var(--surface)"
+              >
+                <div class="card-body p-3">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                      <h6 class="fw-bold mb-0">
+                        {{
+                          editingResident
+                            ? 'Modificar Ficha de Residente'
+                            : 'Nueva Ficha de Residente'
+                        }}
+                      </h6>
+                      <span class="badge badge-role small"
+                        >Residente rotativo · Sin sector fijo</span
+                      >
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-close btn-sm"
+                      aria-label="Cerrar formulario"
+                      :disabled="savingResident"
+                      @click="cancelResidentForm"
+                    ></button>
+                  </div>
+
+                  <div v-if="formGlobalError" class="alert alert-danger py-2 mb-2 small">
+                    {{ formGlobalError }}
+                  </div>
+
+                  <form novalidate @submit.prevent="handleSaveResident">
+                    <div class="row g-2">
+                      <div class="col-sm-6 col-md-3">
+                        <label for="res-first-name" class="form-label small fw-semibold mb-1">
+                          Nombre <span class="text-danger">*</span>
+                        </label>
+                        <input
+                          id="res-first-name"
+                          v-model="firstName"
+                          type="text"
+                          class="form-control form-control-sm"
+                          :class="{ 'is-invalid': formErrors.firstName }"
+                          placeholder="Ej. Juan"
+                          :disabled="savingResident"
+                          required
+                        />
+                        <div v-if="formErrors.firstName" class="invalid-feedback d-block small">
+                          {{ formErrors.firstName }}
+                        </div>
+                      </div>
+
+                      <div class="col-sm-6 col-md-3">
+                        <label for="res-last-name" class="form-label small fw-semibold mb-1">
+                          Apellido <span class="text-danger">*</span>
+                        </label>
+                        <input
+                          id="res-last-name"
+                          v-model="lastName"
+                          type="text"
+                          class="form-control form-control-sm"
+                          :class="{ 'is-invalid': formErrors.lastName }"
+                          placeholder="Ej. Pérez"
+                          :disabled="savingResident"
+                          required
+                        />
+                        <div v-if="formErrors.lastName" class="invalid-feedback d-block small">
+                          {{ formErrors.lastName }}
+                        </div>
+                      </div>
+
+                      <div class="col-sm-6 col-md-3">
+                        <label for="res-dni" class="form-label small fw-semibold mb-1">
+                          DNI <span class="text-danger">*</span>
+                        </label>
+                        <input
+                          id="res-dni"
+                          v-model="dni"
+                          type="text"
+                          maxlength="8"
+                          class="form-control form-control-sm"
+                          :class="{ 'is-invalid': formErrors.dni }"
+                          placeholder="7 u 8 dígitos"
+                          :disabled="savingResident"
+                          required
+                        />
+                        <div v-if="formErrors.dni" class="invalid-feedback d-block small">
+                          {{ formErrors.dni }}
+                        </div>
+                      </div>
+
+                      <div class="col-sm-6 col-md-3">
+                        <label for="res-menu-type" class="form-label small fw-semibold mb-1">
+                          Menú habitual <span class="text-danger">*</span>
+                        </label>
+                        <select
+                          id="res-menu-type"
+                          v-model="menuTypeId"
+                          class="form-select form-select-sm"
+                          :class="{ 'is-invalid': formErrors.menuTypeId }"
+                          :disabled="savingResident"
+                          required
+                        >
+                          <option value="" disabled>Seleccionar...</option>
+                          <option v-for="m in menuTypes" :key="m.id" :value="m.id">
+                            {{ m.name }}
+                          </option>
+                        </select>
+                        <div v-if="formErrors.menuTypeId" class="invalid-feedback d-block small">
+                          {{ formErrors.menuTypeId }}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-3">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline-secondary"
+                        :disabled="savingResident"
+                        @click="cancelResidentForm"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        class="btn btn-sm btn-primary"
+                        :disabled="savingResident"
+                      >
+                        <span
+                          v-if="savingResident"
+                          class="spinner-border spinner-border-sm me-1"
+                        ></span>
+                        {{ editingResident ? 'Guardar Cambios' : 'Crear Residente' }}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <!-- Confirmación inline para dar de baja a un residente -->
+              <div
+                v-if="residentToDelete"
+                class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 mb-2 small"
+              >
+                <div>
+                  ¿Confirmás dar de baja la ficha del residente
+                  <strong
+                    >{{ residentToDelete.last_name }}, {{ residentToDelete.first_name }}</strong
+                  >
+                  (DNI {{ residentToDelete.dni }})?
+                </div>
+                <div class="d-flex gap-2">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary py-0"
+                    :disabled="deletingResident"
+                    @click="residentToDelete = null"
+                  >
+                    Cancelar
                   </button>
                   <button
                     type="button"
-                    class="btn btn-outline-secondary btn-sm"
-                    :disabled="loading || excludedIds.size === residents.length"
-                    @click="excludeAll"
+                    class="btn btn-sm btn-danger py-0"
+                    :disabled="deletingResident"
+                    @click="confirmDeleteResident"
                   >
-                    Excluir todos
+                    <span
+                      v-if="deletingResident"
+                      class="spinner-border spinner-border-sm me-1"
+                    ></span>
+                    Confirmar baja
                   </button>
                 </div>
               </div>
@@ -395,14 +744,37 @@ function handleConfirm() {
                       >
                         Excluido
                       </span>
+
+                      <div class="btn-group btn-group-sm ms-1" @click.stop>
+                        <button
+                          type="button"
+                          class="btn btn-outline-primary btn-sm py-0 px-2"
+                          title="Editar ficha del residente"
+                          aria-label="Editar ficha del residente"
+                          :disabled="loading || savingResident || deletingResident"
+                          @click.stop="openEditResident(r)"
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-outline-danger btn-sm py-0 px-2"
+                          title="Dar de baja al residente"
+                          aria-label="Dar de baja al residente"
+                          :disabled="loading || savingResident || deletingResident"
+                          @click.stop="promptDeleteResident(r)"
+                        >
+                          &times;
+                        </button>
+                      </div>
                     </div>
                   </li>
                 </ul>
               </div>
 
               <div class="form-text small text-muted mt-2">
-                Desmarcá a los residentes que se encuentren de guardia saliente, licencia o no deban
-                recibir vianda en este período.
+                Podés dar de alta o editar fichas de residentes, o desmarcar a quienes se encuentren
+                de licencia o no deban recibir almuerzo en este período.
               </div>
             </div>
           </template>
@@ -425,7 +797,7 @@ function handleConfirm() {
             <button
               type="button"
               class="btn btn-sm btn-outline-secondary"
-              :disabled="loading"
+              :disabled="loading || savingResident || deletingResident"
               @click="handleClose"
             >
               Cancelar
@@ -433,7 +805,9 @@ function handleConfirm() {
             <button
               type="button"
               class="btn btn-sm btn-primary"
-              :disabled="!startDate || loading || includedCount === 0"
+              :disabled="
+                !startDate || loading || includedCount === 0 || savingResident || deletingResident
+              "
               @click="handleConfirm"
             >
               <span

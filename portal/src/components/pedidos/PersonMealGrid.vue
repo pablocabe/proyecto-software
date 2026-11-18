@@ -39,6 +39,14 @@ function isChecked(mealId, personId) {
   return list.includes(personId);
 }
 
+function isResident(p) {
+  return p?.personnel_type?.name?.toLowerCase() === 'residente' || p?.is_resident === true;
+}
+
+function isLunchMeal(meal) {
+  return meal?.name?.toLowerCase() === 'almuerzo' || Number(meal?.id) === 2;
+}
+
 function isRegular(mealId, personId) {
   return props.estimates[mealId]?.regulars?.has(personId) || false;
 }
@@ -95,9 +103,7 @@ function toggleAllForPerson(personId) {
         <tr v-for="p in personnelList" :key="p.id">
           <td>
             <div class="fw-semibold">{{ p.last_name }}, {{ p.first_name }}</div>
-            <span v-if="p.personnel_type?.name === 'Residente'" class="badge badge-role">
-              Residente rotativo
-            </span>
+            <span v-if="isResident(p)" class="badge badge-role"> Residente rotativo </span>
             <span v-else class="badge badge-neutral small"> Personal Fijo </span>
           </td>
           <td class="text-muted small">{{ p.dni }}</td>
@@ -119,6 +125,11 @@ function toggleAllForPerson(personId) {
                 class="form-check-input cursor-pointer"
                 :checked="isChecked(m.id, p.id)"
                 :disabled="disabled"
+                :title="
+                  isResident(p) && isLunchMeal(m)
+                    ? 'El almuerzo de residentes suele generarlo Servicio de Alimentación'
+                    : ''
+                "
                 @change="onToggle(m.id, p.id)"
               />
               <span v-if="isChecked(m.id, p.id)" class="mt-1" style="font-size: 0.7rem">
@@ -135,14 +146,18 @@ function toggleAllForPerson(personId) {
             <button
               type="button"
               class="btn btn-outline-secondary btn-sm me-1"
-              title="Marcar todas las comidas para esta persona"
+              :title="
+                isResident(p)
+                  ? 'Marcar desayuno, merienda y cena (el almuerzo lo genera Alimentación)'
+                  : 'Marcar todas las comidas para esta persona'
+              "
               :disabled="disabled"
               @click="toggleAllForPerson(p.id)"
             >
-              4 comidas
+              {{ isResident(p) ? '3 comidas' : '4 comidas' }}
             </button>
             <button
-              v-if="p.personnel_type?.name === 'Residente'"
+              v-if="isResident(p)"
               type="button"
               class="btn btn-outline-danger btn-sm"
               title="Quitar residente del pedido"

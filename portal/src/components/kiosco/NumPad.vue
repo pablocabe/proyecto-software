@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { isValidDni } from '@/utils/personnelValidation.js';
 
 const props = defineProps({
   modelValue: {
@@ -24,10 +25,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'search']);
 
-const isValid = computed(() => {
-  const len = props.modelValue.length;
-  return len === 7 || len === 8;
-});
+const isValid = computed(() => isValidDni(props.modelValue));
 
 function append(num) {
   if (props.modelValue.length < 8) {

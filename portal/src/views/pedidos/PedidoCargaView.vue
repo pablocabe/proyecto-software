@@ -295,12 +295,20 @@ function handleToggleMeal({ mealId, personId }) {
   selectedMeals.value[mealId] = list;
 }
 
-// Acción masiva: marcar/desmarcar comida para todos
+// Acción masiva: marcar/desmarcar comida para todos (en Almuerzo excluye residentes rotativos)
 function handleSelectAllMeal(mealId) {
   fieldErrors.value.meals = '';
   const currentList = selectedMeals.value[mealId] || [];
-  const allIds = personnelList.value.map((p) => p.id);
-  const allSelected = allIds.every((id) => currentList.includes(id));
+  const mealObj = mealHours.value.find((m) => m.id === mealId);
+  const isLunch = mealObj?.name?.toLowerCase() === 'almuerzo' || Number(mealId) === 2;
+  const targetPeople = isLunch
+    ? personnelList.value.filter(
+        (p) => !(p.personnel_type?.name?.toLowerCase() === 'residente' || p.is_resident === true),
+      )
+    : personnelList.value;
+  const allIds = targetPeople.map((p) => p.id);
+  const allSelected =
+    allIds.length > 0 ? allIds.every((id) => currentList.includes(id)) : currentList.length > 0;
 
   if (allSelected) {
     selectedMeals.value[mealId] = [];
@@ -314,18 +322,24 @@ function handleSelectAllMeal(mealId) {
   }
 }
 
-// Acción masiva: marcar/desmarcar las 4 comidas para una persona
+// Acción masiva: marcar/desmarcar comidas para una persona (3 comidas sin almuerzo en residentes)
 function handleSelectAllPerson(personId) {
   fieldErrors.value.meals = '';
-  const ids = mealHours.value.map((m) => m.id);
-  const hasAll = ids.every((mId) => (selectedMeals.value[mId] || []).includes(personId));
+  const person = personnelList.value.find((p) => p.id === personId);
+  const isRes =
+    person?.personnel_type?.name?.toLowerCase() === 'residente' || person?.is_resident === true;
+  const targetIds = mealHours.value
+    .filter((m) => !(isRes && (m.name?.toLowerCase() === 'almuerzo' || Number(m.id) === 2)))
+    .map((m) => m.id);
+  const hasAll = targetIds.every((mId) => (selectedMeals.value[mId] || []).includes(personId));
 
-  ids.forEach((mId) => {
+  mealHours.value.forEach((m) => {
+    const mId = m.id;
     const list = [...(selectedMeals.value[mId] || [])];
     const idx = list.indexOf(personId);
     if (hasAll) {
       if (idx >= 0) list.splice(idx, 1);
-    } else {
+    } else if (targetIds.includes(mId)) {
       if (idx < 0) list.push(personId);
     }
     selectedMeals.value[mId] = list;
@@ -526,7 +540,7 @@ async function handleSubmit() {
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>
         <h1 class="h3 mb-0">
-          {{ isEditing ? `Modificar Pedido #${editingOrderId}` : 'Carga de Pedidos de Comida' }}
+          {{ isEditing ? 'Modificar Pedido de Comida' : 'Carga de Pedidos de Comida' }}
         </h1>
         <div class="text-muted small">
           Sector a cargo:
