@@ -24,7 +24,7 @@ from core.services.quota_service import QuotaService
 
 from core.validators.quota_validator import QuotaFormDTO
 
-from web.helpers.api_errors import api_error, body_validation_error
+from web.helpers.api_errors import api_error, body_validation_error, read_json_object
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
@@ -180,12 +180,12 @@ def get_quota(quota_id: int):
 def create_quota():
     """Crea un nuevo cupo."""
 
-    payload = request.get_json(silent=True)
-
-    if payload is None:
-        return api_error("invalid_json", "Se esperaba un cuerpo JSON.", 400)
-    if not isinstance(payload, dict):
-        return api_error("bad_request", "Los datos enviados no son válidos.", 400)
+    payload, error = read_json_object(
+        invalid_json_message="Se esperaba un cuerpo JSON.",
+        not_object_message="Los datos enviados no son válidos.",
+    )
+    if error is not None:
+        return error
 
     # Validación del DTO (capa 1) — 422 si cantidad <= 0 o datos inválidos
     try:
@@ -217,12 +217,12 @@ def create_quota():
 def update_quota(quota_id: int):
     """Modifica un cupo existente."""
 
-    payload = request.get_json(silent=True)
-
-    if payload is None:
-        return api_error("invalid_json", "Se esperaba un cuerpo JSON.", 400)
-    if not isinstance(payload, dict):
-        return api_error("bad_request", "Los datos enviados no son válidos.", 400)
+    payload, error = read_json_object(
+        invalid_json_message="Se esperaba un cuerpo JSON.",
+        not_object_message="Los datos enviados no son válidos.",
+    )
+    if error is not None:
+        return error
 
     # 1. Verificar si el cupo existe (404 si no existe)
     try:

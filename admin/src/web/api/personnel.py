@@ -22,7 +22,7 @@ from core.services.personnel_service import (
 )
 from core.services.sector_service import SectorNotFoundError
 from core.validators.personnel_validator import PersonnelFormDTO
-from web.helpers.api_errors import api_error, body_validation_error
+from web.helpers.api_errors import api_error, body_validation_error, read_json_object
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required
 
@@ -156,15 +156,11 @@ def get_personnel(person_id: int):
 @api_permission_required("personnel_new")
 def create_personnel():
     """Crea una persona a partir del JSON recibido."""
-    payload = request.get_json(silent=True)
-    if payload is None:
-        return api_error(
-            "invalid_json",
-            "Se esperaba un cuerpo JSON con los datos de la persona.",
-            400,
-        )
-    if not isinstance(payload, dict):
-        return api_error("validation_error", "Datos de entrada inválidos.", 422)
+    payload, error = read_json_object(
+        invalid_json_message="Se esperaba un cuerpo JSON con los datos de la persona.",
+    )
+    if error is not None:
+        return error
     payload.setdefault("is_active", True)
 
     try:
@@ -197,15 +193,11 @@ def update_personnel(person_id: int):
     except PersonnelForbiddenError:
         return api_error("forbidden", "No tenés permisos para modificar esta persona.", 403)
 
-    payload = request.get_json(silent=True)
-    if payload is None:
-        return api_error(
-            "invalid_json",
-            "Se esperaba un cuerpo JSON con los datos de la persona.",
-            400,
-        )
-    if not isinstance(payload, dict):
-        return api_error("validation_error", "Datos de entrada inválidos.", 422)
+    payload, error = read_json_object(
+        invalid_json_message="Se esperaba un cuerpo JSON con los datos de la persona.",
+    )
+    if error is not None:
+        return error
     payload.setdefault("is_active", existing.is_active)
 
     try:

@@ -23,6 +23,7 @@ from web.helpers.api_errors import (
     api_error,
     body_validation_error,
     query_validation_error,
+    read_json_object,
 )
 from web.helpers.api_pagination import clip_per_page, paginated_json
 from web.helpers.jwt_auth import api_permission_required, role_name_of
@@ -38,16 +39,6 @@ def _cutoff_error(dates: list[date]):
         400,
         {"dates": [day.isoformat() for day in dates]},
     )
-
-
-def _json_object_or_error():
-    """Lee el body JSON; exige un objeto. Devuelve (body, error_response)."""
-    body = request.get_json(silent=True)
-    if body is None:
-        return None, api_error("invalid_json", "No se enviaron datos JSON válidos.", 400)
-    if not isinstance(body, dict):
-        return None, api_error("bad_request", "Datos de entrada inválidos.", 400)
-    return body, None
 
 
 def _order_domain_error(exc: Exception):
@@ -148,7 +139,7 @@ def list_requests():
 @api_permission_required("order_new")
 def create_request():
     """POST /api/requests — crear uno o más pedidos atómicos (uno por fecha) con sus viandas."""
-    body, error = _json_object_or_error()
+    body, error = read_json_object()
     if error is not None:
         return error
 
@@ -239,7 +230,7 @@ def get_request(request_id):
 @api_permission_required("order_update")
 def update_request(request_id):
     """PUT /api/requests/{request_id} — modificar viandas de un pedido Confirmado."""
-    body, error = _json_object_or_error()
+    body, error = read_json_object()
     if error is not None:
         return error
 

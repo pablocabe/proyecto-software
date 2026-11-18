@@ -10,7 +10,7 @@ Reutiliza AuthService / LoginDTO / GoogleLoginDTO. Emite JWT (no sesión Flask).
 
 import logging
 
-from flask import Blueprint, current_app, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify
 from pydantic import ValidationError
 
 from core.constants.roles import (
@@ -22,7 +22,7 @@ from core.constants.roles import (
 from core.services.auth_service import AuthError, AuthService
 from core.services.user_service import UserService
 from core.validators.auth_validators import GoogleLoginDTO, LoginDTO
-from web.helpers.api_errors import api_error, body_validation_error
+from web.helpers.api_errors import api_error, body_validation_error, read_json_object
 from web.helpers.jwt_auth import (
     api_auth_required,
     create_access_token,
@@ -60,25 +60,19 @@ def login():
 
     No emite token para el rol Administrador: ese usuario entra por Flask.
     """
-    body = request.get_json(silent=True)
-    if body is None:
-        logger.warning("Login API rechazado: cuerpo no es JSON")
-        return api_error(
-            "invalid_json",
-            "Se esperaba un cuerpo JSON con email y password.",
-            400,
-        )
-    if not isinstance(body, dict):
-        logger.warning("Login API rechazado: el cuerpo JSON no es un objeto")
-        return api_error("validation_error", "Datos de entrada inválidos.", 422)
+    body, error = read_json_object(
+        invalid_json_message="Se esperaba un cuerpo JSON con email y password.",
+    )
+    if error is not None:
+        logger.warning("Login API rechazado: cuerpo JSON inválido o ausente")
+        return error
 
     try:
         data = LoginDTO(**body)
     except ValidationError as error:
-        email = body.get("email") if isinstance(body, dict) else None
         logger.warning(
             "Login API rechazado: validación email=%s",
-            safe_email(email),
+            safe_email(body.get("email")),
         )
         return body_validation_error(error)
 
@@ -131,17 +125,12 @@ def login():
 @auth_api_bp.post("/google")
 def login_google():
     """Inicia sesión con un ID token de Google Identity Services y emite un JWT Bearer."""
-    body = request.get_json(silent=True)
-    if body is None:
-        logger.warning("Login Google API rechazado: cuerpo no es JSON")
-        return api_error(
-            "invalid_json",
-            "Se esperaba un cuerpo JSON con el id_token de Google.",
-            400,
-        )
-    if not isinstance(body, dict):
-        logger.warning("Login Google API rechazado: el cuerpo JSON no es un objeto")
-        return api_error("validation_error", "Datos de entrada inválidos.", 422)
+    body, error = read_json_object(
+        invalid_json_message="Se esperaba un cuerpo JSON con el id_token de Google.",
+    )
+    if error is not None:
+        logger.warning("Login Google API rechazado: cuerpo JSON inválido o ausente")
+        return error
 
     try:
         data = GoogleLoginDTO(**body)

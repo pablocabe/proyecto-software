@@ -14,7 +14,7 @@ Si este proceso se maneja de forma ingenua (con bucles anidados que consulten la
 ## 2. Estrategia de Solución Implementada
 
 ### A. Capa Web: DTOs y Validación Temprana
-Se utiliza **Pydantic** como validador de entrada (Input DTO). Antes de que el flujo llegue a los servicios del sistema, Pydantic garantiza que la estructura del JSON es correcta, los tipos de datos son precisos y no faltan campos obligatorios. Un JSON que se pudo leer y no cumple ese contrato se rechaza con `HTTP 422` (`validation_error`). El cuerpo que no se puede leer como JSON responde `400` (`invalid_json`).
+Se utiliza **Pydantic** como validador de entrada (Input DTO). Antes de que el flujo llegue a los servicios del sistema, el controlador exige un objeto JSON (`read_json_object`) y Pydantic garantiza que la estructura, los tipos y los campos obligatorios cumplen el contrato. El cuerpo ausente, ilegible o `null` responde `400` (`invalid_json`); un JSON válido que no es un objeto `{...}` (array, string, etc.) responde `400` (`bad_request`); un objeto que no cumple el DTO responde `HTTP 422` (`validation_error`).
 
 ### B. Estrategia de Duplicados: "Todo o Nada" (Transaccional)
 Se optó por una política transaccional estricta. Al recibir el lote de datos, el servicio extrae todos los IDs y hace **1 sola consulta masiva** a la base de datos para verificar si alguna de las combinaciones (Persona + Fecha + Comida) ya existe. 
