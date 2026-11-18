@@ -22,7 +22,7 @@ from core.services.personnel_service import (
 )
 from core.services.sector_service import SectorNotFoundError
 from core.validators.personnel_validator import PersonnelFormDTO
-from web.helpers.api_errors import body_validation_error
+from web.helpers.api_errors import api_error, body_validation_error
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required
 
@@ -33,38 +33,30 @@ _SORT_FIELDS = frozenset({"name", "dni", "created_at"})
 _ESTADOS = frozenset({"activo", "inactivo", "todos"})
 
 
-def _error(code: str, message: str, status: int = 400, fields: dict | None = None):
-    """Respuesta de error JSON uniforme de la API de personal."""
-    payload = {"error": {"code": code, "message": message}}
-    if fields is not None:
-        payload["error"]["fields"] = fields
-    return jsonify(payload), status
-
-
 def _business_error(error: PersonnelValidationError):
     """Traduce error de negocio de personal a 409/422."""
     if error.errors.get("dni") == "jefe_other_sector":
-        return _error(
+        return api_error(
             "jefe_other_sector",
             "No podés agregar a esta persona porque es jefe de otro sector.",
             409,
             {"dni": ["jefe_other_sector"]},
         )
     if error.errors.get("dni") == "jefe_same_sector":
-        return _error(
+        return api_error(
             "jefe_same_sector",
             "Esta persona ya es jefe de este sector.",
             409,
             {"dni": ["jefe_same_sector"]},
         )
     if error.errors.get("dni") == "dni_taken":
-        return _error(
+        return api_error(
             "dni_taken",
             "Ya existe una persona con ese DNI.",
             409,
             {"dni": ["dni_taken"]},
         )
-    return _error(
+    return api_error(
         "validation_error",
         "Datos de entrada inválidos.",
         422,
@@ -113,11 +105,11 @@ def list_personnel():
         personnel_type_id = parse_int(request.args.get("personnel_type_id"))
         page, per_page = parse_page_args()
     except ValueError:
-        return _error("bad_request", "Parámetros de filtro o paginación inválidos.", 400)
+        return api_error("bad_request", "Parámetros de filtro o paginación inválidos.", 400)
 
     estado = (request.args.get("estado") or "activo").strip().lower()
     if estado not in _ESTADOS:
-        return _error("bad_request", "Parámetro 'estado' inválido.", 400)
+        return api_error("bad_request", "Parámetro 'estado' inválido.", 400)
     is_active = True if estado == "activo" else (False if estado == "inactivo" else None)
 
     sort_by = (request.args.get("sort_by") or "name").strip().lower()
@@ -141,7 +133,7 @@ def list_personnel():
         )
         return paginated_json([_person_dict(p) for p in items], total, page, per_page)
     except PersonnelForbiddenError:
-        return _error("forbidden", "No tenés permisos para esta operación.", 403)
+        return api_error("forbidden", "No tenés permisos para esta operación.", 403)
     except PersonnelValidationError as error:
         return _business_error(error)
 
@@ -154,9 +146,9 @@ def get_personnel(person_id: int):
         person = PersonnelService.get_for_actor(g.api_user, person_id)
         return jsonify(_person_dict(person)), 200
     except PersonnelNotFoundError:
-        return _error("not_found", "La persona no existe.", 404)
+        return api_error("not_found", "La persona no existe.", 404)
     except PersonnelForbiddenError:
-        return _error("forbidden", "No tenés permisos para ver esta persona.", 403)
+        return api_error("forbidden", "No tenés permisos para ver esta persona.", 403)
 
 
 @personnel_api_bp.post("")
@@ -166,9 +158,13 @@ def create_personnel():
     """Crea una persona a partir del JSON recibido."""
     payload = request.get_json(silent=True)
     if payload is None:
-        return _error("invalid_json", "Se esperaba un cuerpo JSON con los datos de la persona.")
+        return api_error(
+            "invalid_json",
+            "Se esperaba un cuerpo JSON con los datos de la persona.",
+            400,
+        )
     if not isinstance(payload, dict):
-        return _error("validation_error", "Datos de entrada inválidos.", 422)
+        return api_error("validation_error", "Datos de entrada inválidos.", 422)
     payload.setdefault("is_active", True)
 
     try:
@@ -184,7 +180,7 @@ def create_personnel():
     except ValidationError as error:
         return body_validation_error(error)
     except PersonnelForbiddenError:
-        return _error("forbidden", "No tenés permisos para crear esta persona.", 403)
+        return api_error("forbidden", "No tenés permisos para crear esta persona.", 403)
     except PersonnelValidationError as error:
         return _business_error(error)
 
@@ -197,15 +193,19 @@ def update_personnel(person_id: int):
         # Mismo alcance que GET: el Jefe no distingue existencia fuera de su vista.
         existing = PersonnelService.get_for_actor(g.api_user, person_id)
     except PersonnelNotFoundError:
-        return _error("not_found", "La persona no existe.", 404)
+        return api_error("not_found", "La persona no existe.", 404)
     except PersonnelForbiddenError:
-        return _error("forbidden", "No tenés permisos para modificar esta persona.", 403)
+        return api_error("forbidden", "No tenés permisos para modificar esta persona.", 403)
 
     payload = request.get_json(silent=True)
     if payload is None:
-        return _error("invalid_json", "Se esperaba un cuerpo JSON con los datos de la persona.")
+        return api_error(
+            "invalid_json",
+            "Se esperaba un cuerpo JSON con los datos de la persona.",
+            400,
+        )
     if not isinstance(payload, dict):
-        return _error("validation_error", "Datos de entrada inválidos.", 422)
+        return api_error("validation_error", "Datos de entrada inválidos.", 422)
     payload.setdefault("is_active", existing.is_active)
 
     try:
@@ -215,7 +215,7 @@ def update_personnel(person_id: int):
     except ValidationError as error:
         return body_validation_error(error)
     except PersonnelForbiddenError:
-        return _error("forbidden", "No tenés permisos para modificar esta persona.", 403)
+        return api_error("forbidden", "No tenés permisos para modificar esta persona.", 403)
     except PersonnelValidationError as error:
         return _business_error(error)
 
@@ -228,9 +228,9 @@ def delete_personnel(person_id: int):
         PersonnelService.destroy_for_actor(g.api_user, person_id)
         return "", 204
     except PersonnelNotFoundError:
-        return _error("not_found", "La persona no existe.", 404)
+        return api_error("not_found", "La persona no existe.", 404)
     except PersonnelForbiddenError:
-        return _error("forbidden", "No tenés permisos para eliminar esta persona.", 403)
+        return api_error("forbidden", "No tenés permisos para eliminar esta persona.", 403)
 
 
 @sector_personnel_api_bp.get("/<int:sector_id>/personnel")
@@ -240,7 +240,7 @@ def list_sector_personnel(sector_id: int):
     try:
         page, per_page = parse_page_args()
     except ValueError:
-        return _error("bad_request", "Parámetros de paginación inválidos.", 400)
+        return api_error("bad_request", "Parámetros de paginación inválidos.", 400)
 
     try:
         items, total = PersonnelService.list_by_sector_for_actor(
@@ -261,6 +261,6 @@ def list_sector_personnel(sector_id: int):
         )
         return paginated_json([_person_dict(p) for p in items], total, page, per_page)
     except SectorNotFoundError:
-        return _error("not_found", "El sector no existe.", 404)
+        return api_error("not_found", "El sector no existe.", 404)
     except PersonnelForbiddenError:
-        return _error("forbidden", "No tenés permisos para ver el personal de este sector.", 403)
+        return api_error("forbidden", "No tenés permisos para ver el personal de este sector.", 403)
