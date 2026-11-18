@@ -73,13 +73,25 @@ const availableMealTypes = computed(() => {
   return props.mealTypes.filter((m) => !occupiedMealIdsForSector.value.has(m.id));
 });
 
+const editingMealTypes = computed(() => {
+  if (!isEditing.value) return availableMealTypes.value;
+  const currentMeal = props.mealTypes.find((m) => m.id === Number(editMealTypeId.value));
+  const options = [...availableMealTypes.value];
+  if (currentMeal && !options.some((m) => m.id === currentMeal.id)) {
+    options.unshift(currentMeal);
+  }
+  return options;
+});
+
 async function fetchSectorQuotas(targetSectorId) {
   if (!targetSectorId) {
     sectorQuotas.value = [];
     return;
   }
   try {
-    const parsed = readPaginated(await listQuotas({ sectorId: Number(targetSectorId) }));
+    const parsed = readPaginated(
+      await listQuotas({ sectorId: Number(targetSectorId), perPage: 20 }),
+    );
     sectorQuotas.value = parsed.items;
     if (!isEditing.value) {
       selectedMealTypeIds.value = availableMealTypes.value.map((m) => m.id);
@@ -286,7 +298,7 @@ function handleConfirm() {
               :disabled="loading"
               required
             >
-              <option v-for="m in availableMealTypes" :key="m.id" :value="m.id">
+              <option v-for="m in editingMealTypes" :key="m.id" :value="m.id">
                 {{ m.name }}
               </option>
             </select>
@@ -334,7 +346,9 @@ function handleConfirm() {
                 <div
                   class="card h-100 border transition-all"
                   :class="
-                    selectedMealTypeIds.includes(m.id) ? 'border-primary shadow-sm' : 'opacity-75'
+                    selectedMealTypeIds.includes(m.id)
+                      ? 'border-primary shadow-sm bg-body-tertiary'
+                      : 'border-secondary-subtle'
                   "
                   style="cursor: pointer"
                   @click="toggleMeal(m.id)"
@@ -409,7 +423,7 @@ function handleConfirm() {
               !sectorId ||
               Boolean(amountError) ||
               loading ||
-              (!isEditing && availableMealTypes.length === 0)
+              (!isEditing && (availableMealTypes.length === 0 || selectedMealTypeIds.length === 0))
             "
             @click="handleConfirm"
           >

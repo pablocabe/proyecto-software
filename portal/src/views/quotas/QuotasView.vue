@@ -20,7 +20,11 @@ const configStore = useConfigurationStore();
 const isLoading = ref(false);
 const loadError = ref('');
 const quotas = ref([]);
-const sectors = ref([]);
+const allSectors = ref([]);
+const sectors = computed(() => allSectors.value.filter((s) => s.is_active !== false));
+const sectorNames = computed(() =>
+  Object.fromEntries(allSectors.value.map((sec) => [sec.id, sec.name])),
+);
 const selectedSectorId = ref('');
 const selectedMealTypeId = ref('');
 
@@ -46,11 +50,23 @@ const showDeleteDialog = ref(false);
 const quotaToDelete = ref(null);
 const deletePending = ref(false);
 
+const isFiltered = computed(() => Boolean(selectedSectorId.value || selectedMealTypeId.value));
+
+const deleteConfirmMessage = computed(() => {
+  if (!quotaToDelete.value) return '';
+  const mealName = mealNames.value[quotaToDelete.value.meal_type_id] || 'esta comida';
+  const sectorName =
+    quotaToDelete.value.sector_name ||
+    sectorNames.value[quotaToDelete.value.sector_id] ||
+    'este sector';
+  return `¿Está seguro de que desea eliminar el cupo de ${mealName} para ${sectorName}?`;
+});
+
 async function loadSectors() {
   try {
-    sectors.value = await listSectors();
+    allSectors.value = await listSectors({ status: 'todos' });
   } catch {
-    sectors.value = [];
+    allSectors.value = [];
   }
 }
 
@@ -252,6 +268,7 @@ onMounted(async () => {
             <button
               type="button"
               class="btn btn-sm btn-outline-secondary w-100"
+              :disabled="!isFiltered"
               @click="
                 selectedSectorId = '';
                 selectedMealTypeId = '';
@@ -282,11 +299,27 @@ onMounted(async () => {
 
     <EmptyState
       v-else-if="quotas.length === 0"
-      title="No hay cupos registrados"
-      description="No se encontraron cupos para los filtros seleccionados."
+      :title="isFiltered ? 'No se encontraron cupos' : 'No hay cupos registrados'"
+      :description="
+        isFiltered
+          ? 'No hay cupos que coincidan con los filtros aplicados. Intente ajustar o restablecer la búsqueda.'
+          : 'Todavía no se han configurado límites de cupos por sector.'
+      "
     >
       <template #action>
-        <button type="button" class="btn btn-sm btn-primary mt-2" @click="openCreateModal">
+        <button
+          v-if="isFiltered"
+          type="button"
+          class="btn btn-sm btn-outline-secondary mt-2"
+          @click="
+            selectedSectorId = '';
+            selectedMealTypeId = '';
+            handleFilter();
+          "
+        >
+          Limpiar Filtros
+        </button>
+        <button v-else type="button" class="btn btn-sm btn-primary mt-2" @click="openCreateModal">
           Crear Primer Cupo
         </button>
       </template>
@@ -296,6 +329,7 @@ onMounted(async () => {
       <QuotasTable
         :quotas="quotas"
         :meal-names="mealNames"
+        :sector-names="sectorNames"
         @edit="openEditModal"
         @delete="promptDeleteQuota"
       />
@@ -331,7 +365,7 @@ onMounted(async () => {
     <ConfirmDialog
       v-if="showDeleteDialog"
       title="Eliminar Cupo"
-      :message="`¿Está seguro que desea eliminar el cupo de ${mealNames[quotaToDelete?.meal_type_id] || ''} para ${sectors.find((s) => s.id === quotaToDelete?.sector_id)?.name || 'este sector'}?`"
+      :message="deleteConfirmMessage"
       confirm-text="Eliminar"
       cancel-text="Cancelar"
       :pending="deletePending"
