@@ -7,6 +7,7 @@
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import { homeRouteName, roleAllowed } from '../utils/roles.js';
 import { ApiError } from '../services/api.js';
 import { useSessionStore } from '../stores/session.js';
 import { useTheme } from '../composables/useTheme.js';
@@ -36,28 +37,18 @@ function toggleDarkMode() {
 
 function redirectByRole() {
   const redirectPath = route.query.redirect;
-  let isAllowed = false;
 
   if (redirectPath) {
     const targetRoute = router.resolve(redirectPath);
-    if (targetRoute?.meta?.roles?.includes(session.user.role)) {
-      isAllowed = true;
+    if (roleAllowed(targetRoute?.meta?.roles, session.user.role)) {
+      router.replace({ path: redirectPath });
+      return;
     }
   }
 
-  if (isAllowed) {
-    router.replace({ path: redirectPath });
-  } else {
-    if (session.user.role === 'Jefe de Servicio') {
-      router.replace({ name: 'jefe-pedidos' });
-    } else if (
-      session.user.role === 'Servicio de Alimentación' ||
-      session.user.role === 'Servicio de Alimentacion'
-    ) {
-      router.replace({ name: 'alimentacion-autorizaciones' });
-    } else if (session.user.role === 'Sector Comedor') {
-      router.replace({ name: 'comedor-kiosco' });
-    }
+  const home = homeRouteName(session.user.role);
+  if (home) {
+    router.replace({ name: home });
   }
 }
 

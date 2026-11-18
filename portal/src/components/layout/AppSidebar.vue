@@ -1,27 +1,27 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+
+import { ROLE_ALIMENTACION, ROLE_JEFE, roleAllowed } from '../../utils/roles.js';
 import { useSessionStore } from '../../stores/session';
 
 const route = useRoute();
 const session = useSessionStore();
 
-//Lista de opciones
 const menuItems = [
-  { name: 'jefe-pedidos', label: 'Pedidos', roles: ['Jefe de Servicio'] },
-  { name: 'jefe-historial', label: 'Historial', roles: ['Jefe de Servicio'] },
+  { name: 'jefe-pedidos', label: 'Pedidos', roles: [ROLE_JEFE] },
+  { name: 'jefe-historial', label: 'Historial', roles: [ROLE_JEFE] },
   {
     name: 'alimentacion-autorizaciones',
     label: 'Autorizaciones',
-    roles: ['Servicio de Alimentación'],
+    roles: [ROLE_ALIMENTACION],
   },
-  { name: 'alimentacion-cupos', label: 'Cupos', roles: ['Servicio de Alimentación'] },
-  { name: 'alimentacion-reportes', label: 'Reportes', roles: ['Servicio de Alimentación'] },
+  { name: 'alimentacion-cupos', label: 'Cupos', roles: [ROLE_ALIMENTACION] },
+  { name: 'alimentacion-reportes', label: 'Reportes', roles: [ROLE_ALIMENTACION] },
 ];
 
-//Filtra las opciones según el rol
 const visibleItems = computed(() => {
-  return menuItems.filter((item) => item.roles.includes(session.user?.role));
+  return menuItems.filter((item) => roleAllowed(item.roles, session.user?.role));
 });
 </script>
 
