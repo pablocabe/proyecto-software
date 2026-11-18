@@ -1,4 +1,27 @@
 <script setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import ReportFilters from '../../components/reportes/ReportFilters.vue';
+import ReportKpis from '../../components/reportes/ReportKpis.vue';
+import ReportTable from '../../components/reportes/ReportTable.vue';
+
+import ComparisonChart from '../../components/reportes/charts/ComparisonChart.vue';
+import SectorChart from '../../components/reportes/charts/SectorChart.vue';
+import MenuChart from '../../components/reportes/charts/MenuChart.vue';
+import EvolutionChart from '../../components/reportes/charts/EvolutionChart.vue';
+
+import {
+  getRequestsSummary,
+  getAuthorizationsSummary,
+  getDeliveriesSummary,
+} from '../../modules/reportes/services/summariesApi.js';
+
+import { getMealTypes } from '../../modules/reportes/services/catalogsApi.js';
+import { downloadSummaryCsv } from '../../modules/reportes/services/summariesCsv.js';
+
+import { listSectors } from '../../services/sectors.js';
+import { getMenuTypes } from '../../services/quotas.js';
+
 const comparisonColumns = [
   { key: 'concept', label: 'Concepto' },
   { key: 'quantity', label: 'Cantidad' },
@@ -18,25 +41,7 @@ const comparisonRows = computed(() => [
     quantity: deliveriesSummary.value?.total_delivered ?? 0,
   },
 ]);
-import ReportKpis from '../../components/reportes/ReportKpis.vue';
-import {
-  getRequestsSummary,
-  getAuthorizationsSummary,
-  getDeliveriesSummary,
-} from '../../modules/reportes/services/summariesApi.js';
-import { reactive, ref } from 'vue';
-import ReportFilters from '../../components/reportes/ReportFilters.vue';
-import { onMounted } from 'vue';
-import { listSectors } from '../../services/sectors.js';
-import { getMenuTypes } from '../../services/quotas.js';
-import { getMealTypes } from '../../modules/reportes/services/catalogsApi.js';
-import ReportTable from '../../components/reportes/ReportTable.vue';
-import { computed } from 'vue';
-import ComparisonChart from '../../components/reportes/charts/ComparisonChart.vue';
-import SectorChart from '../../components/reportes/charts/SectorChart.vue';
-import MenuChart from '../../components/reportes/charts/MenuChart.vue';
-import EvolutionChart from '../../components/reportes/charts/EvolutionChart.vue';
-import { downloadSummaryCsv } from '../../modules/reportes/services/summariesCsv.js';
+
 const loading = ref(false);
 
 const filters = reactive({
@@ -46,6 +51,7 @@ const filters = reactive({
   mealTypeId: '',
   menuTypeId: '',
   condition: '',
+  status: '',
 });
 
 const sectors = ref([]);
@@ -151,11 +157,27 @@ const evolutionColumns = [
   { key: 'resident_lunches', label: 'Almuerzos residentes' },
 ];
 
+function formatPeriod(key) {
+  if (!key) return '';
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
+    const [year, month, day] = key.split('-');
+    return `${day}/${month}/${year}`;
+  }
+
+  if (/^\d{4}-\d{2}$/.test(key)) {
+    const [year, month] = key.split('-');
+    return `${month}/${year}`;
+  }
+
+  return key;
+}
+
 const evolutionRows = computed(() => {
   const groups = evolutionSummary.value?.groups || [];
 
   return groups.map((group) => ({
-    date: group.key,
+    date: formatPeriod(group.key),
     requested: group.requested,
     regular: group.regular,
     exception: group.exception,
@@ -164,11 +186,6 @@ const evolutionRows = computed(() => {
 });
 
 async function applyFilters() {
-  if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
-    reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
-    return;
-  }
-
   if (!filters.startDate || !filters.endDate) {
     reportsError.value = 'Tenés que seleccionar una fecha desde y una fecha hasta.';
     return;
@@ -189,6 +206,7 @@ async function applyFilters() {
     meal_type_id: filters.mealTypeId,
     menu_type_id: filters.menuTypeId,
     condition: filters.condition,
+    status: filters.status,
   };
 
   try {
@@ -227,6 +245,7 @@ async function loadEvolution() {
     meal_type_id: filters.mealTypeId,
     menu_type_id: filters.menuTypeId,
     condition: filters.condition,
+    status: filters.status,
     agrupamiento: evolutionGrouping.value,
   };
 
@@ -262,6 +281,7 @@ async function exportReport(type) {
     meal_type_id: filters.mealTypeId,
     menu_type_id: filters.menuTypeId,
     condition: filters.condition,
+    status: filters.status,
   };
 
   try {
@@ -277,6 +297,15 @@ function clearFilters() {
   Object.keys(filters).forEach((key) => {
     filters[key] = '';
   });
+
+  requestsSummary.value = null;
+  authorizationsSummary.value = null;
+  deliveriesSummary.value = null;
+  sectorSummary.value = null;
+  evolutionSummary.value = null;
+
+  reportsError.value = '';
+  evolutionGrouping.value = 'dia';
 }
 
 async function loadCatalogs() {
@@ -316,6 +345,7 @@ onMounted(() => {
       v-model:meal-type-id="filters.mealTypeId"
       v-model:menu-type-id="filters.menuTypeId"
       v-model:condition="filters.condition"
+      v-model:status="filters.status"
       :sectors="sectors"
       :meal-types="mealTypes"
       :menu-types="menuTypes"
@@ -324,129 +354,181 @@ onMounted(() => {
       @clear="clearFilters"
     />
 
+    <div class="d-flex justify-content-end mt-3">
+      <div class="dropdown">
+        <button
+          type="button"
+          class="btn btn-outline-secondary dropdown-toggle"
+          data-bs-toggle="dropdown"
+          aria-expanded="false"
+          :disabled="loading || exporting"
+        >
+          <span
+            v-if="exporting"
+            class="spinner-border spinner-border-sm me-2"
+            role="status"
+            aria-hidden="true"
+          ></span>
+          Exportar CSV
+        </button>
 
-    <div class="d-flex flex-wrap gap-2 mt-3">
-  <button
-    type="button"
-    class="btn btn-outline-primary"
-    :disabled="loading || exporting"
-    @click="exportReport('requests')"
-  >
-    Exportar pedidos CSV
-  </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+          <li>
+            <button
+              type="button"
+              class="dropdown-item py-2"
+              :disabled="exporting"
+              @click="exportReport('requests')"
+            >
+              <div class="fw-semibold">Resumen de pedidos</div>
+              <div class="small text-muted">Cantidades de viandas solicitadas</div>
+            </button>
+          </li>
 
-  <button
-    type="button"
-    class="btn btn-outline-primary"
-    :disabled="loading || exporting"
-    @click="exportReport('authorizations')"
-  >
-    Exportar autorizaciones CSV
-  </button>
+          <li>
+            <button
+              type="button"
+              class="dropdown-item py-2"
+              :disabled="exporting"
+              @click="exportReport('authorizations')"
+            >
+              <div class="fw-semibold">Resumen de autorizaciones</div>
+              <div class="small text-muted">Pedidos solicitados y autorizados</div>
+            </button>
+          </li>
 
-  <button
-    type="button"
-    class="btn btn-outline-primary"
-    :disabled="loading || exporting"
-    @click="exportReport('deliveries')"
-  >
-    Exportar entregas CSV
-  </button>
-</div>
-  </section>
+          <li>
+            <button
+              type="button"
+              class="dropdown-item py-2"
+              :disabled="exporting"
+              @click="exportReport('deliveries')"
+            >
+              <div class="fw-semibold">Resumen de entregas</div>
+              <div class="small text-muted">Viandas autorizadas y entregadas</div>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
 
-  <div v-if="reportsError" class="alert alert-danger" role="alert">
-    {{ reportsError }}
-  </div>
-
-  <ReportKpis
-    :requests="requestsSummary"
-    :authorizations="authorizationsSummary"
-    :deliveries="deliveriesSummary"
-    :loading="loading"
-  />
-
-  <ComparisonChart
-    v-if="requestsSummary && authorizationsSummary && deliveriesSummary"
-    :requests="requestsSummary"
-    :authorizations="authorizationsSummary"
-    :deliveries="deliveriesSummary"
-  />
-
-  <ReportTable
-    v-if="requestsSummary && authorizationsSummary && deliveriesSummary"
-    title="Resumen comparativo"
-    :columns="comparisonColumns"
-    :rows="comparisonRows"
-    :loading="loading"
-  />
-
-  <ReportTable
-    v-if="requestsSummary"
-    title="Pedidos por tipo de comida"
-    :columns="mealColumns"
-    :rows="mealRows"
-    :loading="loading"
-  />
-
-  <ReportTable
-    v-if="authorizationsSummary"
-    title="Autorizaciones por tipo de comida"
-    :columns="authorizationColumns"
-    :rows="authorizationRows"
-    :loading="loading"
-  />
-
-  <ReportTable
-    v-if="deliveriesSummary"
-    title="Entregas por tipo de comida"
-    :columns="deliveryColumns"
-    :rows="deliveryRows"
-    :loading="loading"
-  />
-
-  <SectorChart v-if="sectorSummary" :groups="sectorSummary.groups || []" />
-
-  <ReportTable
-    v-if="sectorSummary"
-    title="Pedidos por sector"
-    :columns="sectorColumns"
-    :rows="sectorRows"
-    :loading="loading"
-  />
-
-  <MenuChart v-if="requestsSummary" :by-menu="requestsSummary.by_menu || {}" />
-
-  <ReportTable
-    v-if="requestsSummary"
-    title="Pedidos por tipo de menú"
-    :columns="menuColumns"
-    :rows="menuRows"
-    :loading="loading"
-  />
-
-  <div v-if="evolutionSummary" class="mb-3">
-    <label for="evolution-grouping">Agrupar evolución por:</label>
-
-    <select
-      id="evolution-grouping"
-      v-model="evolutionGrouping"
-      class="form-select"
-      @change="loadEvolution"
+    <div
+      v-if="reportsError"
+      class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2"
+      role="alert"
     >
-      <option value="dia">Día</option>
-      <option value="semana">Semana</option>
-      <option value="mes">Mes</option>
-    </select>
-  </div>
+      <span>{{ reportsError }}</span>
 
-  <EvolutionChart v-if="evolutionSummary" :groups="evolutionSummary.groups || []" />
+      <button
+        v-if="filters.startDate && filters.endDate"
+        type="button"
+        class="btn btn-outline-danger btn-sm"
+        :disabled="loading || evolutionLoading || exporting"
+        @click="applyFilters"
+      >
+        Reintentar
+      </button>
+    </div>
 
-  <ReportTable
-    v-if="evolutionSummary"
-    title="Pedidos por período"
-    :columns="evolutionColumns"
-    :rows="evolutionRows"
-    :loading="evolutionLoading"
-  />
+    <div
+      v-if="requestsSummary?.total_requested === 0 && !loading"
+      class="alert alert-info mt-3"
+      role="status"
+    >
+      No se encontraron pedidos para los filtros seleccionados.
+    </div>
+
+    <ReportKpis
+      :requests="requestsSummary"
+      :authorizations="authorizationsSummary"
+      :deliveries="deliveriesSummary"
+      :loading="loading"
+    />
+
+    <template v-if="requestsSummary && requestsSummary.total_requested > 0">
+      <ComparisonChart
+        v-if="requestsSummary && authorizationsSummary && deliveriesSummary"
+        :requests="requestsSummary"
+        :authorizations="authorizationsSummary"
+        :deliveries="deliveriesSummary"
+      />
+
+      <ReportTable
+        v-if="requestsSummary && authorizationsSummary && deliveriesSummary"
+        title="Resumen comparativo"
+        :columns="comparisonColumns"
+        :rows="comparisonRows"
+        :loading="loading"
+      />
+
+      <ReportTable
+        v-if="requestsSummary"
+        title="Pedidos por tipo de comida"
+        :columns="mealColumns"
+        :rows="mealRows"
+        :loading="loading"
+      />
+
+      <ReportTable
+        v-if="authorizationsSummary"
+        title="Autorizaciones por tipo de comida"
+        :columns="authorizationColumns"
+        :rows="authorizationRows"
+        :loading="loading"
+      />
+
+      <ReportTable
+        v-if="deliveriesSummary"
+        title="Entregas por tipo de comida"
+        :columns="deliveryColumns"
+        :rows="deliveryRows"
+        :loading="loading"
+      />
+
+      <SectorChart v-if="sectorSummary" :groups="sectorSummary.groups || []" />
+
+      <ReportTable
+        v-if="sectorSummary"
+        title="Pedidos por sector"
+        :columns="sectorColumns"
+        :rows="sectorRows"
+        :loading="loading"
+      />
+
+      <MenuChart v-if="requestsSummary" :by-menu="requestsSummary.by_menu || {}" />
+
+      <ReportTable
+        v-if="requestsSummary"
+        title="Pedidos por tipo de menú"
+        :columns="menuColumns"
+        :rows="menuRows"
+        :loading="loading"
+      />
+
+      <div v-if="evolutionSummary" class="mb-3">
+        <label for="evolution-grouping">Agrupar evolución por:</label>
+
+        <select
+          id="evolution-grouping"
+          v-model="evolutionGrouping"
+          class="form-select"
+          @change="loadEvolution"
+        >
+          <option value="dia">Día</option>
+          <option value="semana">Semana</option>
+          <option value="mes">Mes</option>
+        </select>
+      </div>
+
+      <EvolutionChart v-if="evolutionSummary" :groups="evolutionSummary.groups || []" />
+
+      <ReportTable
+        v-if="evolutionSummary"
+        title="Pedidos por período"
+        :columns="evolutionColumns"
+        :rows="evolutionRows"
+        :loading="evolutionLoading"
+      />
+    </template>
+  </section>
 </template>

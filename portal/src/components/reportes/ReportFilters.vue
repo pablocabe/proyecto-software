@@ -6,6 +6,7 @@ defineProps({
   mealTypeId: { type: [String, Number], default: '' },
   menuTypeId: { type: [String, Number], default: '' },
   condition: { type: String, default: '' },
+  status: { type: String, default: '' },
   sectors: { type: Array, default: () => [] },
   mealTypes: { type: Array, default: () => [] },
   menuTypes: { type: Array, default: () => [] },
@@ -19,6 +20,7 @@ const emit = defineEmits([
   'update:mealTypeId',
   'update:menuTypeId',
   'update:condition',
+  'update:status',
   'apply',
   'clear',
 ]);
@@ -27,8 +29,6 @@ const emit = defineEmits([
 <template>
   <div class="card border-0 shadow-sm mb-4">
     <div class="card-body p-3 p-md-4">
-      <h2 class="h5 mb-3">Filtros de reportes</h2>
-
       <div class="row g-3">
         <div class="col-sm-6 col-lg-4">
           <label for="reportStartDate" class="form-label">Desde</label>
@@ -110,6 +110,22 @@ const emit = defineEmits([
             <option value="">Todas</option>
             <option value="Regular">Regular</option>
             <option value="Excepción">Excepción</option>
+          </select>
+        </div>
+
+        <div class="col-sm-6 col-lg-4">
+          <label for="reportStatus" class="form-label">Estado del pedido</label>
+          <select
+            id="reportStatus"
+            class="form-select"
+            :value="status"
+            @change="emit('update:status', $event.target.value)"
+          >
+            <option value="">Todos los estados</option>
+            <option value="Confirmado">Confirmado</option>
+            <option value="En Revisión">En Revisión</option>
+            <option value="Autorizado">Autorizado</option>
+            <option value="Rechazado">Rechazado</option>
           </select>
         </div>
       </div>
