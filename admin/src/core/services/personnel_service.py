@@ -524,7 +524,8 @@ class PersonnelService:
         existing = PersonnelRepository.get_by_dni(data.dni)
         if existing is not None and existing.id != person_id:
             if existing.user_id is not None:
-                return PersonnelService._jefe_conflict(existing.user, data.sector_id)
+                linked = UserRepository.get_by_id(existing.user_id)
+                return PersonnelService._jefe_conflict(linked, data.sector_id)
             return "dni_taken"
 
         user = UserRepository.get_by_dni(data.dni)
