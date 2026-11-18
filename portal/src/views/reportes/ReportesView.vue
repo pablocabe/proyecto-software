@@ -34,6 +34,7 @@ import ReportTable from '../../components/reportes/ReportTable.vue';
 import { computed } from 'vue';
 import ComparisonChart from '../../components/reportes/charts/ComparisonChart.vue';
 import SectorChart from '../../components/reportes/charts/SectorChart.vue';
+import MenuChart from '../../components/reportes/charts/MenuChart.vue';
 const loading = ref(false);
 
 const filters = reactive({
@@ -297,6 +298,11 @@ onMounted(() => {
     :columns="sectorColumns"
     :rows="sectorRows"
     :loading="loading"
+  />
+
+  <MenuChart
+    v-if="requestsSummary"
+    :by-menu="requestsSummary.by_menu || {}"
   />
 
   <ReportTable
