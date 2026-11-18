@@ -51,21 +51,3 @@ defineProps({
     </div>
   </section>
 </template>
-
-<style scoped>
-.report-table {
-  padding: 1rem;
-  margin-top: 1rem;
-  min-width: 0;
-}
-
-.report-table h2 {
-  font-size: 1.1rem;
-  margin-bottom: 1rem;
-}
-
-.report-table :deep(th),
-.report-table :deep(td) {
-  border-bottom-color: var(--bs-border-color);
-}
-</style>

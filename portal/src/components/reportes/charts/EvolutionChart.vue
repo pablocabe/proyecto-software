@@ -77,28 +77,3 @@ const chartOptions = {
     </div>
   </section>
 </template>
-
-<style scoped>
-.evolution-chart {
-  padding: 1rem;
-  margin-top: 1rem;
-  min-width: 0;
-}
-
-.evolution-chart h2 {
-  font-size: 1.1rem;
-  margin-bottom: 1rem;
-}
-
-.chart-container {
-  position: relative;
-  width: 100%;
-  height: 280px;
-}
-
-@media (min-width: 768px) {
-  .chart-container {
-    height: 320px;
-  }
-}
-</style>

@@ -70,28 +70,3 @@ const chartOptions = {
     </div>
   </section>
 </template>
-
-<style scoped>
-.sector-chart {
-  padding: 1rem;
-  margin-top: 1rem;
-  min-width: 0;
-}
-
-.sector-chart h2 {
-  font-size: 1.1rem;
-  margin-bottom: 1rem;
-}
-
-.chart-container {
-  position: relative;
-  height: 280px;
-  width: 100%;
-}
-
-@media (min-width: 768px) {
-  .chart-container {
-    height: 320px;
-  }
-}
-</style>
