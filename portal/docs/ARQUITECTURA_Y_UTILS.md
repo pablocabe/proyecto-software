@@ -57,7 +57,7 @@ portal/src/
   - `fetchAllPages(fetchPage, { maxPages })`: Recorre automáticamente todas las páginas de un endpoint paginado y concatena sus `items`.
   - `unwrapDataArray(payload)`: Devuelve siempre un `Array`, sin importar si la API respondió `[...]` directo o `{ data: [...] }`. **Usar siempre esta función en lugar de escribir `Array.isArray(res) ? res : res?.data || []` en las vistas.**
 
-### Servicios de Dominio (`personnel.js`, `quotas.js`, `sectors.js`, `requests.js`, `authorizations.js`, `deliveries.js`, `authorizedMeals.js`)
+### Servicios de Dominio (`personnel.js`, `quotas.js`, `sectors.js`, `requests.js`, `authorizations.js`, `summaries.js`, `deliveries.js`, `authorizedMeals.js`)
 
 - **`sectors.js`:**
   - `listSectors({ status = 'activo' })`: Trae todas las páginas de sectores. Si una tabla necesita resolver nombres de sectores históricos o inactivos, llamar `listSectors({ status: 'todos' })`.
@@ -66,6 +66,8 @@ portal/src/
   - `listMenuTypes()`: Devuelve el array normalizado de tipos de menú (`[{ id, name }]`).
 - **`personnel.js`:**
   - `getSectorPersonnel`, `searchPersonnel`, `listPersonnelTypes()`, `listActiveResidents()`, `createPersonnel`, `updatePersonnel`, `deletePersonnel`.
+- **`summaries.js`:**
+  - `getRequestsSummary`, `getAuthorizationsSummary`, `getDeliveriesSummary`, `getMealTypes()`, `downloadSummaryCsv(type, filters)`.
 
 ---
 

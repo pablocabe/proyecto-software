@@ -14,10 +14,9 @@ import {
   getRequestsSummary,
   getAuthorizationsSummary,
   getDeliveriesSummary,
-} from '../../modules/reportes/services/summariesApi.js';
-
-import { getMealTypes } from '../../modules/reportes/services/catalogsApi.js';
-import { downloadSummaryCsv } from '../../modules/reportes/services/summariesCsv.js';
+  getMealTypes,
+  downloadSummaryCsv,
+} from '../../services/summaries.js';
 
 import { listSectors } from '../../services/sectors.js';
 import { listMenuTypes } from '../../services/quotas.js';
