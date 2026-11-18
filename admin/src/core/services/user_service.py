@@ -212,18 +212,24 @@ class UserService:
         if existing_dni is not None and existing_dni.id != user_id:
             errors["dni"] = "dni_taken"
 
-        # Cruzar con tabla de personal: no se puede duplicar DNI de personal existente
+        role = RoleService.get(data.role_id)
+
+        # El DNI tampoco puede estar en `personnel`, salvo dos casos que no duplican:
+        # - la ficha ya está vinculada a este mismo usuario (edición);
+        # - la ficha está suelta y el usuario es Jefe: sync_user_as_personnel la vincula.
         from core.repositories.personnel_repository import PersonnelRepository
 
-        existing_person = PersonnelRepository.get_by_dni(data.dni)
-        if existing_person is not None:
-            if existing_person.user_id is not None and existing_person.user_id != user_id:
-                errors["dni"] = "dni_taken"
-            role = RoleService.get(data.role_id)
-            if role and role.name != ROLE_JEFE_DE_SERVICIO and existing_person.user_id != user_id:
+        person = PersonnelRepository.get_by_dni(data.dni)
+        if person is not None and "dni" not in errors:
+            own_ficha = user_id is not None and person.user_id == user_id
+            jefe_links_loose = (
+                person.user_id is None
+                and role is not None
+                and role.name == ROLE_JEFE_DE_SERVICIO
+            )
+            if not (own_ficha or jefe_links_loose):
                 errors["dni"] = "dni_taken"
 
-        role = RoleService.get(data.role_id)
         if role is None:
             errors["role_id"] = "role_not_found"
             return errors
