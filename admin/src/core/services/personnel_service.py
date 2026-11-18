@@ -486,31 +486,9 @@ class PersonnelService:
         """Valida DNI único y referencias (tipo, sector, menú); mapa campo→código."""
         errors = {}
 
-        # 1. Cruzar con usuarios: el DNI no puede existir en la tabla de usuarios
-        user = UserRepository.get_by_dni(data.dni)
-        if user is not None:
-            user_role = RoleService.get(user.role_id)
-            if user_role and user_role.name == ROLE_JEFE_DE_SERVICIO:
-                if user.sector_id is not None and user.sector_id != data.sector_id:
-                    errors["dni"] = "jefe_other_sector"
-                    return errors
-                if user.sector_id is not None and user.sector_id == data.sector_id:
-                    errors["dni"] = "jefe_same_sector"
-                    return errors
-            errors["dni"] = "dni_taken"
-            return errors
-
-        # 2. DNI único en la tabla de personal
-        existing = PersonnelRepository.get_by_dni(data.dni)
-        if existing is not None and existing.id != person_id:
-            if (
-                existing.user
-                and existing.user.sector_id
-                and existing.user.sector_id != data.sector_id
-            ):
-                errors["dni"] = "jefe_other_sector"
-                return errors
-            errors["dni"] = "dni_taken"
+        dni_error = PersonnelService._dni_conflict(data, person_id=person_id)
+        if dni_error:
+            errors["dni"] = dni_error
 
         pt = PersonnelTypeService.get(data.personnel_type_id)
         if pt is None:
@@ -531,6 +509,40 @@ class PersonnelService:
             errors["menu_type_id"] = "menu_type_not_found"
 
         return errors
+
+    @staticmethod
+    def _dni_conflict(data: PersonnelFormDTO, *, person_id: int | None = None) -> str | None:
+        """Código de conflicto si el DNI ya pertenece a otra persona del sistema.
+
+        Mira las dos tablas: `personnel` y `users`. En la edición, la propia ficha
+        (`person_id`) y el usuario vinculado a ella (`user_id`, el jefe espejado por
+        `sync_user_as_personnel`) no cuentan como conflicto.
+        """
+        current = PersonnelRepository.get_by_id(person_id) if person_id is not None else None
+        own_user_id = current.user_id if current is not None else None
+
+        existing = PersonnelRepository.get_by_dni(data.dni)
+        if existing is not None and existing.id != person_id:
+            if existing.user_id is not None:
+                return PersonnelService._jefe_conflict(existing.user, data.sector_id)
+            return "dni_taken"
+
+        user = UserRepository.get_by_dni(data.dni)
+        if user is not None and user.id != own_user_id:
+            return PersonnelService._jefe_conflict(user, data.sector_id)
+
+        return None
+
+    @staticmethod
+    def _jefe_conflict(user: User | None, sector_id: int | None) -> str:
+        """Si el DNI es de un jefe con sector, distingue este sector de otro."""
+        if user is not None and user.sector_id is not None:
+            role = RoleService.get(user.role_id)
+            if role and role.name == ROLE_JEFE_DE_SERVICIO:
+                if user.sector_id == sector_id:
+                    return "jefe_same_sector"
+                return "jefe_other_sector"
+        return "dni_taken"
 
     @staticmethod
     def _resolve_sector(personnel_type_id: int, sector_id: int | None) -> int | None:
