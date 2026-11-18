@@ -89,7 +89,7 @@ function close() {
         <div class="modal-header border-bottom pb-2">
           <div>
             <h5 id="pedidoDetailModalTitle" class="modal-title fw-bold mb-0">
-              Detalle del Pedido #{{ orderId }}
+              Detalle del Pedido
             </h5>
             <div v-if="order" class="small text-muted text-capitalize">
               {{ getDayName(order.load_date) }} {{ toDisplayDate(order.load_date) }}

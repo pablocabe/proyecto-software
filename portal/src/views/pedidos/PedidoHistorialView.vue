@@ -317,7 +317,6 @@ onMounted(async () => {
           <table class="table table-hover align-middle mb-0">
             <thead class="small">
               <tr>
-                <th scope="col" style="width: 70px">#ID</th>
                 <th scope="col">Fecha de Consumo</th>
                 <th scope="col">Estado</th>
                 <th scope="col">Viandas</th>
@@ -327,7 +326,6 @@ onMounted(async () => {
             </thead>
             <tbody>
               <tr v-for="order in orders" :key="order.id">
-                <td class="fw-bold text-muted">#{{ order.id }}</td>
                 <td>
                   <div class="fw-semibold text-capitalize">
                     {{ getDayName(order.load_date) }}
@@ -414,7 +412,7 @@ onMounted(async () => {
     <ConfirmDialog
       v-if="showDeleteDialog"
       title="Cancelar Pedido"
-      :message="`¿Estás seguro de que deseás cancelar el pedido #${orderToDelete?.id} para la fecha ${toDisplayDate(orderToDelete?.load_date)}? Esta acción liberará los cupos y eliminará el registro.`"
+      :message="`¿Estás seguro de que deseás cancelar el pedido para la fecha ${toDisplayDate(orderToDelete?.load_date)}? Esta acción liberará los cupos y eliminará el registro.`"
       confirm-text="Sí, cancelar pedido"
       cancel-text="Volver"
       :pending="deleting"
