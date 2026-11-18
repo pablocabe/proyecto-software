@@ -29,8 +29,6 @@ const emit = defineEmits([
 <template>
   <div class="card border-0 shadow-sm mb-4">
     <div class="card-body p-3 p-md-4">
-      <h2 class="h5 mb-3">Filtros de reportes</h2>
-
       <div class="row g-3">
         <div class="col-sm-6 col-lg-4">
           <label for="reportStartDate" class="form-label">Desde</label>
