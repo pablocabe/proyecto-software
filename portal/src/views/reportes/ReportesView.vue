@@ -36,6 +36,7 @@ import ComparisonChart from '../../components/reportes/charts/ComparisonChart.vu
 import SectorChart from '../../components/reportes/charts/SectorChart.vue';
 import MenuChart from '../../components/reportes/charts/MenuChart.vue';
 import EvolutionChart from '../../components/reportes/charts/EvolutionChart.vue';
+import { downloadSummaryCsv } from '../../modules/reportes/services/summariesCsv.js';
 const loading = ref(false);
 
 const filters = reactive({
@@ -238,6 +239,40 @@ async function loadEvolution() {
   }
 }
 
+const exporting = ref(false);
+
+async function exportReport(type) {
+  if (!filters.startDate || !filters.endDate) {
+    reportsError.value = 'Tenés que seleccionar ambas fechas para exportar.';
+    return;
+  }
+
+  if (filters.startDate > filters.endDate) {
+    reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
+    return;
+  }
+
+  exporting.value = true;
+  reportsError.value = '';
+
+  const params = {
+    start_date: filters.startDate,
+    end_date: filters.endDate,
+    sector_id: filters.sectorId,
+    meal_type_id: filters.mealTypeId,
+    menu_type_id: filters.menuTypeId,
+    condition: filters.condition,
+  };
+
+  try {
+    await downloadSummaryCsv(type, params);
+  } catch (error) {
+    reportsError.value = error.message || 'No se pudo exportar el reporte.';
+  } finally {
+    exporting.value = false;
+  }
+}
+
 function clearFilters() {
   Object.keys(filters).forEach((key) => {
     filters[key] = '';
@@ -288,6 +323,36 @@ onMounted(() => {
       @apply="applyFilters"
       @clear="clearFilters"
     />
+
+
+    <div class="d-flex flex-wrap gap-2 mt-3">
+  <button
+    type="button"
+    class="btn btn-outline-primary"
+    :disabled="loading || exporting"
+    @click="exportReport('requests')"
+  >
+    Exportar pedidos CSV
+  </button>
+
+  <button
+    type="button"
+    class="btn btn-outline-primary"
+    :disabled="loading || exporting"
+    @click="exportReport('authorizations')"
+  >
+    Exportar autorizaciones CSV
+  </button>
+
+  <button
+    type="button"
+    class="btn btn-outline-primary"
+    :disabled="loading || exporting"
+    @click="exportReport('deliveries')"
+  >
+    Exportar entregas CSV
+  </button>
+</div>
   </section>
 
   <div v-if="reportsError" class="alert alert-danger" role="alert">
