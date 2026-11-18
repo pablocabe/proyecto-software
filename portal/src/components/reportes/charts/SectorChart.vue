@@ -1,4 +1,3 @@
-
 <script setup>
 import { computed } from 'vue';
 import { Bar } from 'vue-chartjs';
@@ -40,6 +39,13 @@ const chartOptions = {
     },
   },
   scales: {
+    x: {
+      ticks: {
+        maxRotation: 45,
+        minRotation: 0,
+        autoSkip: true,
+      },
+    },
     y: {
       beginAtZero: true,
       ticks: {
@@ -51,14 +57,15 @@ const chartOptions = {
 </script>
 
 <template>
-  <section class="card sector-chart">
+  <section
+    class="card sector-chart"
+    aria-label="Gráfico de distribución de pedidos por sector. El detalle está en la tabla siguiente."
+  >
     <h2>Distribución de pedidos por sector</h2>
 
-    <p v-if="groups.length === 0">
-      No hay datos para los filtros seleccionados.
-    </p>
+    <p v-if="groups.length === 0">No hay datos para los filtros seleccionados.</p>
 
-    <div v-else class="chart-container">
+    <div v-else class="chart-container" role="img" aria-hidden="true">
       <Bar :data="chartData" :options="chartOptions" />
     </div>
   </section>
@@ -68,6 +75,7 @@ const chartOptions = {
 .sector-chart {
   padding: 1rem;
   margin-top: 1rem;
+  min-width: 0;
 }
 
 .sector-chart h2 {
@@ -77,7 +85,13 @@ const chartOptions = {
 
 .chart-container {
   position: relative;
-  height: 320px;
+  height: 280px;
   width: 100%;
+}
+
+@media (min-width: 768px) {
+  .chart-container {
+    height: 320px;
+  }
 }
 </style>

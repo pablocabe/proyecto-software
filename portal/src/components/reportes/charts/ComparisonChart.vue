@@ -63,10 +63,13 @@ const chartOptions = {
 </script>
 
 <template>
-  <section class="card comparison-chart">
+  <section
+    class="card comparison-chart"
+    aria-label="Gráfico de comparación entre comidas pedidas, autorizadas y entregadas. El detalle está en la tabla siguiente."
+  >
     <h2>Comparación de pedidos, autorizaciones y entregas</h2>
 
-    <div class="chart-container">
+    <div class="chart-container" role="img" aria-hidden="true">
       <Bar :data="chartData" :options="chartOptions" />
     </div>
   </section>
@@ -76,6 +79,7 @@ const chartOptions = {
 .comparison-chart {
   padding: 1rem;
   margin-top: 1rem;
+  min-width: 0;
 }
 
 .comparison-chart h2 {
@@ -85,7 +89,13 @@ const chartOptions = {
 
 .chart-container {
   position: relative;
-  height: 320px;
+  height: 280px;
   width: 100%;
+}
+
+@media (min-width: 768px) {
+  .chart-container {
+    height: 320px;
+  }
 }
 </style>

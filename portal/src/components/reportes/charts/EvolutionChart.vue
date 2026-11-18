@@ -11,6 +11,8 @@ import {
   Legend,
 } from 'chart.js';
 
+import { toDisplayPeriod } from '../../../utils/dates.js';
+
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
 
 const props = defineProps({
@@ -20,24 +22,8 @@ const props = defineProps({
   },
 });
 
-function formatPeriod(key) {
-  if (!key) return '';
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
-    const [year, month, day] = key.split('-');
-    return `${day}/${month}/${year}`;
-  }
-
-  if (/^\d{4}-\d{2}$/.test(key)) {
-    const [year, month] = key.split('-');
-    return `${month}/${year}`;
-  }
-
-  return key;
-}
-
 const chartData = computed(() => ({
-  labels: props.groups.map((group) => formatPeriod(group.key)),
+  labels: props.groups.map((group) => toDisplayPeriod(group.key)),
   datasets: [
     {
       label: 'Pedidos',
@@ -55,6 +41,13 @@ const chartOptions = {
   responsive: true,
   maintainAspectRatio: false,
   scales: {
+    x: {
+      ticks: {
+        maxRotation: 45,
+        minRotation: 0,
+        autoSkip: true,
+      },
+    },
     y: {
       beginAtZero: true,
       ticks: {
@@ -62,7 +55,6 @@ const chartOptions = {
       },
     },
   },
-
   plugins: {
     legend: {
       display: false,
@@ -72,12 +64,15 @@ const chartOptions = {
 </script>
 
 <template>
-  <section class="card evolution-chart">
+  <section
+    class="card evolution-chart"
+    aria-label="Gráfico de evolución de pedidos en el período. El detalle está en la tabla siguiente."
+  >
     <h2>Evolución de pedidos en el período</h2>
 
     <p v-if="groups.length === 0">No hay datos para los filtros seleccionados.</p>
 
-    <div v-else class="chart-container">
+    <div v-else class="chart-container" role="img" aria-hidden="true">
       <Line :data="chartData" :options="chartOptions" />
     </div>
   </section>
@@ -87,6 +82,7 @@ const chartOptions = {
 .evolution-chart {
   padding: 1rem;
   margin-top: 1rem;
+  min-width: 0;
 }
 
 .evolution-chart h2 {
@@ -97,6 +93,12 @@ const chartOptions = {
 .chart-container {
   position: relative;
   width: 100%;
-  height: 320px;
+  height: 280px;
+}
+
+@media (min-width: 768px) {
+  .chart-container {
+    height: 320px;
+  }
 }
 </style>

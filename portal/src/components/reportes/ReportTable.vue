@@ -1,4 +1,3 @@
-
 <script setup>
 defineProps({
   title: {
@@ -26,12 +25,13 @@ defineProps({
 
     <p v-if="loading">Cargando datos...</p>
 
-    <p v-else-if="rows.length === 0">
-      No hay datos para los filtros seleccionados.
-    </p>
+    <p v-else-if="rows.length === 0">No hay datos para los filtros seleccionados.</p>
 
-    <div v-else class="table-container">
-      <table>
+    <div v-else class="table-responsive">
+      <table class="table table-sm mb-0">
+        <caption class="visually-hidden">
+          {{ title }}
+        </caption>
         <thead>
           <tr>
             <th v-for="column in columns" :key="column.key" scope="col">
@@ -56,6 +56,7 @@ defineProps({
 .report-table {
   padding: 1rem;
   margin-top: 1rem;
+  min-width: 0;
 }
 
 .report-table h2 {
@@ -63,24 +64,8 @@ defineProps({
   margin-bottom: 1rem;
 }
 
-.table-container {
-  width: 100%;
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-
-th,
-td {
-  padding: 0.75rem;
-  border-bottom: 1px solid var(--border-color, #444);
-}
-
-th {
-  font-weight: 600;
+.report-table :deep(th),
+.report-table :deep(td) {
+  border-bottom-color: var(--bs-border-color);
 }
 </style>
