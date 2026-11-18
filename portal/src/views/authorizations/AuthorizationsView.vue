@@ -17,6 +17,7 @@ import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
 import { toDisplayDate } from '../../utils/dates.js';
+import { DEFAULT_MENU_TYPES } from '../../utils/catalogs.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 import { resolveMealHours } from '../../utils/mealHours.js';
 
@@ -57,11 +58,7 @@ const pagination = ref({
   totalPages: 1,
 });
 const sectors = ref([]);
-const menuTypes = ref([
-  { id: 1, name: 'General' },
-  { id: 2, name: 'Vegetariano' },
-  { id: 3, name: 'Celiaco' },
-]);
+const menuTypes = ref([...DEFAULT_MENU_TYPES]);
 const mealTypes = computed(() => resolveMealHours(configStore.mealHours));
 const activeDates = ref([]);
 

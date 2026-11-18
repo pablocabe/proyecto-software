@@ -9,6 +9,7 @@ import { listOrders, deleteOrder } from '../../services/requests.js';
 import { listMenuTypes } from '../../services/quotas.js';
 import { readPaginated } from '../../services/pagination.js';
 import { toDisplayDate, toDisplayDateTime, getDayName } from '../../utils/dates.js';
+import { ORDER_STATUS_OPTIONS } from '../../utils/catalogs.js';
 import { isOrderDateOpen } from '../../utils/cutoff.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 import { resolveMealHours } from '../../utils/mealHours.js';
@@ -42,6 +43,16 @@ const filterStartDate = ref('');
 const filterEndDate = ref('');
 const filterMealTypeId = ref('');
 const filterMenuTypeId = ref('');
+
+const hasActiveFilters = computed(() =>
+  Boolean(
+    filterStatus.value ||
+    filterStartDate.value ||
+    filterEndDate.value ||
+    filterMealTypeId.value ||
+    filterMenuTypeId.value,
+  ),
+);
 
 // Catálogos para filtros
 const menuTypes = ref([]);
@@ -202,10 +213,9 @@ onMounted(async () => {
             <label for="historial-estado" class="form-label small fw-semibold">Estado</label>
             <select id="historial-estado" v-model="filterStatus" class="form-select form-select-sm">
               <option value="">Todos los estados</option>
-              <option value="Confirmado">Confirmado</option>
-              <option value="En Revisión">En Revisión</option>
-              <option value="Autorizado">Autorizado</option>
-              <option value="Rechazado">Rechazado</option>
+              <option v-for="opt in ORDER_STATUS_OPTIONS" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
             </select>
           </div>
           <div class="col-md-2 col-6">
@@ -269,6 +279,7 @@ onMounted(async () => {
               type="button"
               class="btn btn-outline-secondary btn-sm flex-fill"
               style="min-width: 0"
+              :disabled="loading || !hasActiveFilters"
               @click="handleResetFilters"
             >
               Limpiar

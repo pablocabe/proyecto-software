@@ -9,6 +9,7 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js';
+import { DEFAULT_CHART_OPTIONS } from '../../../utils/catalogs.js';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
@@ -29,49 +30,23 @@ const chartData = computed(() => ({
     },
   ],
 }));
-
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false,
-    },
-  },
-  scales: {
-    y: {
-      beginAtZero: true,
-      ticks: {
-        precision: 0,
-      },
-    },
-  },
-};
 </script>
 
 <template>
-  <section class="card sector-chart">
-    <h2>Distribución de pedidos por sector</h2>
+  <section class="card border-0 shadow-sm mt-3 p-3">
+    <h2 class="h6 fw-bold mb-3">Distribución de pedidos por sector</h2>
 
-    <p v-if="groups.length === 0">No hay datos para los filtros seleccionados.</p>
+    <p v-if="groups.length === 0" class="text-muted small mb-0">
+      No hay datos para los filtros seleccionados.
+    </p>
 
     <div v-else class="chart-container">
-      <Bar :data="chartData" :options="chartOptions" />
+      <Bar :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
     </div>
   </section>
 </template>
 
 <style scoped>
-.sector-chart {
-  padding: 1rem;
-  margin-top: 1rem;
-}
-
-.sector-chart h2 {
-  font-size: 1.1rem;
-  margin-bottom: 1rem;
-}
-
 .chart-container {
   position: relative;
   height: 320px;

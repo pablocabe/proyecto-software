@@ -2,21 +2,27 @@
 import { onMounted, ref } from 'vue';
 import { getDeliveriesSummary } from '@/services/deliveries.js';
 import { getTodayApiDate } from '@/utils/dates.js';
+import { messageForApiError } from '@/utils/httpErrors.js';
 
 const emit = defineEmits(['close']);
 const summary = ref(null);
 const loading = ref(true);
 const errorMessage = ref('');
 
-onMounted(async () => {
+async function loadTotals() {
+  loading.value = true;
+  errorMessage.value = '';
   try {
     summary.value = await getDeliveriesSummary(getTodayApiDate());
   } catch (error) {
-    console.error('Error al cargar totales del día:', error);
-    errorMessage.value = 'No se pudieron cargar los totales del día.';
+    errorMessage.value = messageForApiError(error, 'No se pudieron cargar los totales del día.');
   } finally {
     loading.value = false;
   }
+}
+
+onMounted(() => {
+  loadTotals();
 });
 </script>
 
@@ -43,7 +49,12 @@ onMounted(async () => {
 
     <div class="p-4 flex-grow-1 overflow-auto">
       <p v-if="loading" class="text-muted mb-4">Calculando totales...</p>
-      <p v-else-if="errorMessage" class="text-danger mb-4">{{ errorMessage }}</p>
+      <div v-else-if="errorMessage" class="mb-4">
+        <p class="text-danger mb-2">{{ errorMessage }}</p>
+        <button type="button" class="btn btn-outline-primary btn-sm" @click="loadTotals">
+          Reintentar
+        </button>
+      </div>
       <div v-else-if="summary">
         <p class="text-muted mb-4">Resumen de viandas de hoy:</p>
 

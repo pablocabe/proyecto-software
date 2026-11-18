@@ -101,7 +101,17 @@ Ningún archivo dentro de `src/utils/` depende de componentes Vue ni realiza lla
   - `getTodayApiDate()`: Fecha actual en Argentina en formato `YYYY-MM-DD`.
   - `toDisplayDate(ymd)`: Formatea `YYYY-MM-DD` a `dd/mm/aaaa`.
   - `toDisplayDateTime(iso)`: Formatea un timestamp ISO a fecha y hora argentina legible.
+  - `formatPeriodKey(key)`: Formatea claves de período (`YYYY-MM-DD` a `dd/mm/aaaa` y `YYYY-MM` a `mm/aaaa`) para tablas y gráficos de evolución.
   - `isOrderDateOpen(targetDateStr, cutoffTimeStr)`: Verifica si una fecha de pedido sigue abierta según la hora de corte (`order_cutoff`).
+
+### `src/utils/catalogs.js` — Constantes de Catálogos, Filtros y Gráficos
+
+- **Responsabilidad:** Evitar hardcodear listas de menús por defecto, estados de pedido, condiciones o configuración base de Chart.js en múltiples componentes.
+- **Constantes que exporta:**
+  - `DEFAULT_MENU_TYPES`: Respaldo de tipos de menú (`General`, `Vegetariano`, `Celiaco`).
+  - `ORDER_CONDITION_OPTIONS`: Opciones de condición (`Regular`, `Excepción`).
+  - `ORDER_STATUS_OPTIONS`: Estados de pedido (`Confirmado`, `En Revisión`, `Autorizado`, `Rechazado`).
+  - `DEFAULT_CHART_OPTIONS`: Configuración base reutilizable para gráficos de `vue-chartjs`.
 
 ### `src/utils/httpErrors.js` — Mensajes de Error Amigables y Reintentos
 

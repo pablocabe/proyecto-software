@@ -2,7 +2,9 @@
 import { onMounted, ref } from 'vue';
 import { useKioskStore } from '@/stores/kiosk';
 import { getTurnDeliveries } from '@/services/deliveries.js';
+import { unwrapDataArray } from '@/services/pagination.js';
 import { getTodayApiDate, toDisplayTime } from '@/utils/dates.js';
+import { messageForApiError } from '@/utils/httpErrors.js';
 
 const emit = defineEmits(['close']);
 const kioskStore = useKioskStore();
@@ -10,24 +12,32 @@ const kioskStore = useKioskStore();
 const recentDeliveries = ref([]);
 const loading = ref(true);
 const errorMessage = ref('');
+const hasMealInProgress = ref(true);
 
-onMounted(async () => {
+async function loadTurnDeliveries() {
   const mealTypeId = kioskStore.mealInProgressId;
   if (!mealTypeId) {
+    hasMealInProgress.value = false;
     errorMessage.value = 'No hay comida en curso. Elegila desde el banner.';
     loading.value = false;
     return;
   }
 
+  hasMealInProgress.value = true;
+  loading.value = true;
+  errorMessage.value = '';
   try {
     const response = await getTurnDeliveries(getTodayApiDate(), mealTypeId);
-    recentDeliveries.value = response.data || [];
+    recentDeliveries.value = unwrapDataArray(response);
   } catch (error) {
-    console.error('Error al cargar entregas del turno:', error);
-    errorMessage.value = 'No se pudieron cargar las entregas del turno.';
+    errorMessage.value = messageForApiError(error, 'No se pudieron cargar las entregas del turno.');
   } finally {
     loading.value = false;
   }
+}
+
+onMounted(() => {
+  loadTurnDeliveries();
 });
 </script>
 
@@ -54,7 +64,17 @@ onMounted(async () => {
 
     <div class="p-4 flex-grow-1 overflow-auto">
       <p v-if="loading" class="text-muted mb-4">Cargando entregas...</p>
-      <p v-else-if="errorMessage" class="text-danger mb-4">{{ errorMessage }}</p>
+      <div v-else-if="errorMessage" class="mb-4">
+        <p class="text-danger mb-2">{{ errorMessage }}</p>
+        <button
+          v-if="hasMealInProgress"
+          type="button"
+          class="btn btn-outline-primary btn-sm"
+          @click="loadTurnDeliveries"
+        >
+          Reintentar
+        </button>
+      </div>
       <p v-else-if="recentDeliveries.length === 0" class="text-muted mb-4">
         Aún no hay viandas retiradas en este turno.
       </p>

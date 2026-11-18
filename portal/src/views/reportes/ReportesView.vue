@@ -17,9 +17,13 @@ import {
   getMealTypes,
   downloadSummaryCsv,
 } from '../../services/summaries.js';
-
 import { listSectors } from '../../services/sectors.js';
 import { listMenuTypes } from '../../services/quotas.js';
+import { useFeedbackStore } from '../../stores/feedback.js';
+import { formatPeriodKey } from '../../utils/dates.js';
+import { messageForApiError } from '../../utils/httpErrors.js';
+
+const feedback = useFeedbackStore();
 
 const comparisonColumns = [
   { key: 'concept', label: 'Concepto' },
@@ -42,6 +46,7 @@ const comparisonRows = computed(() => [
 ]);
 
 const loading = ref(false);
+const exporting = ref(false);
 
 const filters = reactive({
   startDate: '',
@@ -52,6 +57,8 @@ const filters = reactive({
   condition: '',
   status: '',
 });
+
+const hasActiveFilters = computed(() => Object.values(filters).some((v) => Boolean(v)));
 
 const sectors = ref([]);
 const mealTypes = ref([]);
@@ -64,6 +71,7 @@ const evolutionSummary = ref(null);
 const evolutionGrouping = ref('dia');
 const evolutionLoading = ref(false);
 const reportsError = ref('');
+
 const mealColumns = [
   { key: 'meal', label: 'Comida' },
   { key: 'requested', label: 'Pedidas' },
@@ -71,11 +79,7 @@ const mealColumns = [
 
 const mealRows = computed(() => {
   const byMeal = requestsSummary.value?.by_meal || {};
-
-  return Object.entries(byMeal).map(([meal, requested]) => ({
-    meal,
-    requested,
-  }));
+  return Object.entries(byMeal).map(([meal, requested]) => ({ meal, requested }));
 });
 
 const menuColumns = [
@@ -85,11 +89,7 @@ const menuColumns = [
 
 const menuRows = computed(() => {
   const byMenu = requestsSummary.value?.by_menu || {};
-
-  return Object.entries(byMenu).map(([menu, requested]) => ({
-    menu,
-    requested,
-  }));
+  return Object.entries(byMenu).map(([menu, requested]) => ({ menu, requested }));
 });
 
 const authorizationColumns = [
@@ -101,7 +101,6 @@ const authorizationColumns = [
 
 const authorizationRows = computed(() => {
   const byMeal = authorizationsSummary.value?.by_meal || {};
-
   return Object.entries(byMeal).map(([meal, data]) => ({
     meal,
     requested: data.requested,
@@ -119,7 +118,6 @@ const deliveryColumns = [
 
 const deliveryRows = computed(() => {
   const byMeal = deliveriesSummary.value?.by_meal || {};
-
   return Object.entries(byMeal).map(([meal, data]) => ({
     meal,
     authorized: data.authorized,
@@ -138,7 +136,6 @@ const sectorColumns = [
 
 const sectorRows = computed(() => {
   const groups = sectorSummary.value?.groups || [];
-
   return groups.map((group) => ({
     sector: group.key,
     requested: group.requested,
@@ -156,27 +153,10 @@ const evolutionColumns = [
   { key: 'resident_lunches', label: 'Almuerzos residentes' },
 ];
 
-function formatPeriod(key) {
-  if (!key) return '';
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
-    const [year, month, day] = key.split('-');
-    return `${day}/${month}/${year}`;
-  }
-
-  if (/^\d{4}-\d{2}$/.test(key)) {
-    const [year, month] = key.split('-');
-    return `${month}/${year}`;
-  }
-
-  return key;
-}
-
 const evolutionRows = computed(() => {
   const groups = evolutionSummary.value?.groups || [];
-
   return groups.map((group) => ({
-    date: formatPeriod(group.key),
+    date: formatPeriodKey(group.key),
     requested: group.requested,
     regular: group.regular,
     exception: group.exception,
@@ -184,21 +164,8 @@ const evolutionRows = computed(() => {
   }));
 });
 
-async function applyFilters() {
-  if (!filters.startDate || !filters.endDate) {
-    reportsError.value = 'Tenés que seleccionar una fecha desde y una fecha hasta.';
-    return;
-  }
-
-  if (filters.startDate > filters.endDate) {
-    reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
-    return;
-  }
-
-  loading.value = true;
-  reportsError.value = '';
-
-  const params = {
+function buildFilterParams(extra = {}) {
+  return {
     start_date: filters.startDate,
     end_date: filters.endDate,
     sector_id: filters.sectorId,
@@ -206,7 +173,30 @@ async function applyFilters() {
     menu_type_id: filters.menuTypeId,
     condition: filters.condition,
     status: filters.status,
+    ...extra,
   };
+}
+
+function validateDateRange(missingMessage) {
+  if (!filters.startDate || !filters.endDate) {
+    reportsError.value = missingMessage;
+    return false;
+  }
+  if (filters.startDate > filters.endDate) {
+    reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
+    return false;
+  }
+  return true;
+}
+
+async function applyFilters() {
+  if (!validateDateRange('Tenés que seleccionar una fecha desde y una fecha hasta.')) {
+    return;
+  }
+
+  loading.value = true;
+  reportsError.value = '';
+  const params = buildFilterParams();
 
   try {
     const [requests, authorizations, deliveries, sectorsReport, evolutionReport] =
@@ -224,69 +214,42 @@ async function applyFilters() {
     sectorSummary.value = sectorsReport;
     evolutionSummary.value = evolutionReport;
   } catch (error) {
-    reportsError.value = error.message || 'No se pudieron cargar los reportes.';
+    reportsError.value = messageForApiError(error, 'No se pudieron cargar los reportes.');
   } finally {
     loading.value = false;
   }
 }
 
 async function loadEvolution() {
-  if (!filters.startDate || !filters.endDate) {
-    return;
-  }
+  if (!filters.startDate || !filters.endDate) return;
 
   evolutionLoading.value = true;
-
-  const params = {
-    start_date: filters.startDate,
-    end_date: filters.endDate,
-    sector_id: filters.sectorId,
-    meal_type_id: filters.mealTypeId,
-    menu_type_id: filters.menuTypeId,
-    condition: filters.condition,
-    status: filters.status,
-    agrupamiento: evolutionGrouping.value,
-  };
-
   try {
-    evolutionSummary.value = await getRequestsSummary(params);
+    evolutionSummary.value = await getRequestsSummary(
+      buildFilterParams({ agrupamiento: evolutionGrouping.value }),
+    );
   } catch (error) {
-    reportsError.value = error.message || 'No se pudo cargar la evolución de pedidos.';
+    reportsError.value = messageForApiError(error, 'No se pudo cargar la evolución de pedidos.');
   } finally {
     evolutionLoading.value = false;
   }
 }
 
-const exporting = ref(false);
-
 async function exportReport(type) {
-  if (!filters.startDate || !filters.endDate) {
-    reportsError.value = 'Tenés que seleccionar ambas fechas para exportar.';
-    return;
-  }
-
-  if (filters.startDate > filters.endDate) {
-    reportsError.value = 'La fecha desde no puede ser posterior a la fecha hasta.';
+  if (!validateDateRange('Tenés que seleccionar ambas fechas para exportar.')) {
     return;
   }
 
   exporting.value = true;
   reportsError.value = '';
 
-  const params = {
-    start_date: filters.startDate,
-    end_date: filters.endDate,
-    sector_id: filters.sectorId,
-    meal_type_id: filters.mealTypeId,
-    menu_type_id: filters.menuTypeId,
-    condition: filters.condition,
-    status: filters.status,
-  };
-
   try {
-    await downloadSummaryCsv(type, params);
+    await downloadSummaryCsv(type, buildFilterParams());
+    feedback.success('Reporte CSV descargado con éxito.');
   } catch (error) {
-    reportsError.value = error.message || 'No se pudo exportar el reporte.';
+    const msg = messageForApiError(error, 'No se pudo exportar el reporte.');
+    reportsError.value = msg;
+    feedback.error(msg);
   } finally {
     exporting.value = false;
   }
@@ -319,7 +282,7 @@ async function loadCatalogs() {
     menuTypes.value = menusData;
     mealTypes.value = mealsData;
   } catch (error) {
-    console.error('Error al cargar los catálogos de reportes:', error);
+    feedback.error(messageForApiError(error, 'No se pudieron cargar los catálogos de filtros.'));
   }
 }
 
@@ -349,6 +312,7 @@ onMounted(() => {
       :meal-types="mealTypes"
       :menu-types="menuTypes"
       :loading="loading"
+      :has-active-filters="hasActiveFilters"
       @apply="applyFilters"
       @clear="clearFilters"
     />
@@ -413,7 +377,7 @@ onMounted(() => {
 
     <div
       v-if="reportsError"
-      class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2"
+      class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3"
       role="alert"
     >
       <span>{{ reportsError }}</span>
@@ -504,8 +468,10 @@ onMounted(() => {
         :loading="loading"
       />
 
-      <div v-if="evolutionSummary" class="mb-3">
-        <label for="evolution-grouping">Agrupar evolución por:</label>
+      <div v-if="evolutionSummary" class="mt-3 mb-2">
+        <label for="evolution-grouping" class="form-label small fw-semibold">
+          Agrupar evolución por:
+        </label>
 
         <select
           id="evolution-grouping"

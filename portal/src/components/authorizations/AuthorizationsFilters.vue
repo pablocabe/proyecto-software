@@ -1,4 +1,5 @@
 <script setup>
+import { DEFAULT_MENU_TYPES, ORDER_CONDITION_OPTIONS } from '../../utils/catalogs.js';
 import { toDisplayDate } from '../../utils/dates.js';
 import { DEFAULT_MEAL_HOURS } from '../../utils/mealHours.js';
 
@@ -49,11 +50,7 @@ defineProps({
   },
   menuTypes: {
     type: Array,
-    default: () => [
-      { id: 1, name: 'General' },
-      { id: 2, name: 'Vegetariano' },
-      { id: 3, name: 'Celiaco' },
-    ],
+    default: () => DEFAULT_MENU_TYPES,
   },
   activeDates: {
     type: Array,
@@ -236,8 +233,9 @@ const emit = defineEmits([
             "
           >
             <option value="">Todas</option>
-            <option value="Regular">Regular</option>
-            <option value="Excepción">Excepción</option>
+            <option v-for="opt in ORDER_CONDITION_OPTIONS" :key="opt.value" :value="opt.value">
+              {{ opt.label }}
+            </option>
           </select>
         </div>
 
