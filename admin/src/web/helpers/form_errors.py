@@ -136,7 +136,7 @@ def _frase_de_item(campo: str, tipo: str, ctx: dict | None = None) -> str:
         return "Revisá este campo."
     try:
         return plantilla.format(**ctx)
-    except KeyError, ValueError:
+    except (KeyError, ValueError):
         return plantilla
 
 
