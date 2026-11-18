@@ -1,6 +1,7 @@
 <!-- Modal para ver el detalle completo de un pedido -->
 <script setup>
-import { ref, watch, nextTick } from 'vue';
+import { ref, watch } from 'vue';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 import { getOrder } from '../../services/requests.js';
 import { toDisplayDate, getDayName } from '../../utils/dates.js';
 import { messageForApiError } from '../../utils/httpErrors.js';
@@ -20,15 +21,10 @@ const props = defineProps({
 
 const emit = defineEmits(['close']);
 
-const modalRef = ref(null);
+const { modalRef, focusModal } = useModalFocus();
 const loading = ref(false);
 const error = ref('');
 const order = ref(null);
-
-async function focusModal() {
-  await nextTick();
-  modalRef.value?.focus();
-}
 
 async function loadDetail(id) {
   if (!id) return;
@@ -88,9 +84,7 @@ function close() {
         <!-- Encabezado del modal -->
         <div class="modal-header border-bottom pb-2">
           <div>
-            <h5 id="pedidoDetailModalTitle" class="modal-title fw-bold mb-0">
-              Detalle del Pedido
-            </h5>
+            <h5 id="pedidoDetailModalTitle" class="modal-title fw-bold mb-0">Detalle del Pedido</h5>
             <div v-if="order" class="small text-muted text-capitalize">
               {{ getDayName(order.load_date) }} {{ toDisplayDate(order.load_date) }}
               <span v-if="order.sector_name"> &bull; Sector: {{ order.sector_name }}</span>

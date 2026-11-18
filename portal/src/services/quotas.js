@@ -1,5 +1,6 @@
 // Servicio para interactuar con los endpoints de Cupos (/api/quotas) y menús (/api/menu-types).
 import { apiRequest, buildQueryString } from './api.js';
+import { unwrapDataArray } from './pagination.js';
 
 /**
  * Lista cupos con filtros opcionales (sector, tipo de comida) y paginación.
@@ -108,4 +109,12 @@ export async function getSectorQuotas() {
  */
 export async function getMenuTypes() {
   return await apiRequest('/api/menu-types');
+}
+
+/**
+ * Obtiene el listado normalizado en array de tipos de menú disponibles.
+ * @return {Promise<Array<{id: number, name: string}>>}
+ */
+export async function listMenuTypes() {
+  return unwrapDataArray(await getMenuTypes());
 }

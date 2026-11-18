@@ -1,4 +1,3 @@
-
 <script setup>
 defineProps({
   title: {
@@ -26,9 +25,7 @@ defineProps({
 
     <p v-if="loading">Cargando datos...</p>
 
-    <p v-else-if="rows.length === 0">
-      No hay datos para los filtros seleccionados.
-    </p>
+    <p v-else-if="rows.length === 0">No hay datos para los filtros seleccionados.</p>
 
     <div v-else class="table-container">
       <table>

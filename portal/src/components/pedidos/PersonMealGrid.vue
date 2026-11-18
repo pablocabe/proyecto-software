@@ -1,6 +1,7 @@
 <!-- Grilla interactiva de personas y asignación de las 4 comidas -->
 <script setup>
-import { DEFAULT_MEAL_HOURS } from '../../utils/mealHours.js';
+import { DEFAULT_MEAL_HOURS, isLunchMeal } from '../../utils/mealHours.js';
+import { isResidentPerson as isResident } from '../../utils/personnelValidation.js';
 
 const props = defineProps({
   personnelList: {
@@ -37,14 +38,6 @@ const emit = defineEmits([
 function isChecked(mealId, personId) {
   const list = props.selectedMeals[mealId] || [];
   return list.includes(personId);
-}
-
-function isResident(p) {
-  return p?.personnel_type?.name?.toLowerCase() === 'residente' || p?.is_resident === true;
-}
-
-function isLunchMeal(meal) {
-  return meal?.name?.toLowerCase() === 'almuerzo' || Number(meal?.id) === 2;
 }
 
 function isRegular(mealId, personId) {

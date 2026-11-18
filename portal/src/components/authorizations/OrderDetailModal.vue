@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch } from 'vue';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 import { getTodayApiDate, toDisplayDate } from '../../utils/dates.js';
 
 const props = defineProps({
@@ -27,20 +28,8 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'confirm', 'reject', 'clear-error']);
 
-const modalRef = ref(null);
+const { modalRef } = useModalFocus(() => props.show);
 const decisions = ref({});
-
-async function focusModal() {
-  await nextTick();
-  modalRef.value?.focus();
-}
-
-watch(
-  () => props.show,
-  (isOpen) => {
-    if (isOpen) focusModal();
-  },
-);
 
 // Resuelve de forma infalible el ID del pedido
 const orderId = computed(() => {

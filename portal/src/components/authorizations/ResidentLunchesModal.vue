@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch } from 'vue';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 import {
   listActiveResidents,
   listPersonnelTypes,
@@ -43,7 +44,7 @@ const emit = defineEmits(['close', 'confirm', 'reset-result']);
 
 const feedback = useFeedbackStore();
 
-const modalRef = ref(null);
+const { modalRef, focusModal } = useModalFocus();
 const todayStr = ref(getTodayApiDate());
 const startDate = ref(todayStr.value);
 const endDate = ref(todayStr.value);
@@ -69,11 +70,6 @@ const formErrors = ref(emptyPersonnelErrors());
 
 const residentToDelete = ref(null);
 const deletingResident = ref(false);
-
-async function focusModal() {
-  await nextTick();
-  modalRef.value?.focus();
-}
 
 watch(
   () => props.show,

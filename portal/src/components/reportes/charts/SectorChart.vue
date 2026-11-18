@@ -1,4 +1,3 @@
-
 <script setup>
 import { computed } from 'vue';
 import { Bar } from 'vue-chartjs';
@@ -54,9 +53,7 @@ const chartOptions = {
   <section class="card sector-chart">
     <h2>Distribución de pedidos por sector</h2>
 
-    <p v-if="groups.length === 0">
-      No hay datos para los filtros seleccionados.
-    </p>
+    <p v-if="groups.length === 0">No hay datos para los filtros seleccionados.</p>
 
     <div v-else class="chart-container">
       <Bar :data="chartData" :options="chartOptions" />

@@ -20,6 +20,19 @@ export function resolveMealHours(mealHours) {
 }
 
 /**
+ * Determina si un tipo de comida (objeto `{ id, name }` o ID numérico) corresponde a Almuerzo.
+ * @param {Object|number|string|null|undefined} mealOrId
+ * @return {boolean}
+ */
+export function isLunchMeal(mealOrId) {
+  if (mealOrId == null) return false;
+  if (typeof mealOrId === 'object') {
+    return (mealOrId.name || '').toLowerCase() === 'almuerzo' || Number(mealOrId.id) === 2;
+  }
+  return Number(mealOrId) === 2 || String(mealOrId).toLowerCase() === 'almuerzo';
+}
+
+/**
  * Comida en curso según la hora de Argentina.
  * Ventana [start, end] en HH:MM. Si ninguna aplica, null.
  *

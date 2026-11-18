@@ -1,29 +1,13 @@
-
-import { apiRequest } from '../../../services/api';
-
-function buildQuery(params = {}) {
-  const query = new URLSearchParams();
-
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== null && value !== undefined && value !== '') {
-      query.append(key, value);
-    }
-  });
-
-  return query.toString();
-}
+import { apiRequest, buildQueryString } from '../../../services/api.js';
 
 export function getRequestsSummary(params = {}) {
-  const query = buildQuery(params);
-  return apiRequest(`/api/summaries/requests${query ? `?${query}` : ''}`);
+  return apiRequest(`/api/summaries/requests${buildQueryString(params)}`);
 }
 
 export function getAuthorizationsSummary(params = {}) {
-  const query = buildQuery(params);
-  return apiRequest(`/api/summaries/authorizations${query ? `?${query}` : ''}`);
+  return apiRequest(`/api/summaries/authorizations${buildQueryString(params)}`);
 }
 
 export function getDeliveriesSummary(params = {}) {
-  const query = buildQuery(params);
-  return apiRequest(`/api/summaries/deliveries${query ? `?${query}` : ''}`);
+  return apiRequest(`/api/summaries/deliveries${buildQueryString(params)}`);
 }

@@ -6,7 +6,7 @@ import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { listOrders, deleteOrder } from '../../services/requests.js';
-import { getMenuTypes } from '../../services/quotas.js';
+import { listMenuTypes } from '../../services/quotas.js';
 import { readPaginated } from '../../services/pagination.js';
 import { toDisplayDate, toDisplayDateTime, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen } from '../../utils/cutoff.js';
@@ -166,8 +166,7 @@ function formatMealsSummary(totalsByMeal) {
 
 onMounted(async () => {
   try {
-    const res = await getMenuTypes();
-    menuTypes.value = Array.isArray(res) ? res : res?.data || [];
+    menuTypes.value = await listMenuTypes();
   } catch (err) {
     console.error('Error cargando tipos de menú:', err);
   }

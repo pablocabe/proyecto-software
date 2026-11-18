@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch } from 'vue';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 
 const props = defineProps({
   show: {
@@ -31,13 +32,8 @@ const reason = defineModel('reason', {
   default: '',
 });
 
-const modalRef = ref(null);
+const { modalRef, focusModal } = useModalFocus();
 const touched = ref(false);
-
-async function focusModal() {
-  await nextTick();
-  modalRef.value?.focus();
-}
 
 watch(
   () => props.show,

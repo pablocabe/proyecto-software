@@ -1,6 +1,8 @@
 <!-- Modal para buscar e incorporar médicos Residentes al pedido -->
 <script setup>
-import { ref, watch, nextTick } from 'vue';
+import { ref } from 'vue';
+import { useModalFocus } from '../../composables/useModalFocus.js';
+import { unwrapDataArray } from '../../services/pagination.js';
 import { searchPersonnel } from '../../services/personnel.js';
 
 const props = defineProps({
@@ -20,23 +22,11 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'add-resident']);
 
-const modalRef = ref(null);
+const { modalRef } = useModalFocus(() => props.show);
 const query = ref('');
 const loading = ref(false);
 const results = ref([]);
 const errorMessage = ref('');
-
-async function focusModal() {
-  await nextTick();
-  modalRef.value?.focus();
-}
-
-watch(
-  () => props.show,
-  (isOpen) => {
-    if (isOpen) focusModal();
-  },
-);
 
 async function performSearch() {
   if (!query.value.trim()) {
@@ -50,7 +40,7 @@ async function performSearch() {
       query: query.value,
       personnelTypeId: props.residenteTypeId,
     });
-    results.value = Array.isArray(res.data) ? res.data : [];
+    results.value = unwrapDataArray(res);
   } catch {
     errorMessage.value = 'No se pudo buscar personal. Intentá de nuevo.';
   } finally {

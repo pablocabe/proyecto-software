@@ -12,7 +12,7 @@ import {
   downloadAuthorizationsSummaryCsv,
 } from '../../services/authorizations.js';
 import { readPaginated } from '../../services/pagination.js';
-import { getMenuTypes } from '../../services/quotas.js';
+import { listMenuTypes } from '../../services/quotas.js';
 import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
@@ -466,8 +466,7 @@ onMounted(async () => {
     sectors.value = [];
   }
   try {
-    const resMenus = await getMenuTypes();
-    const list = Array.isArray(resMenus) ? resMenus : resMenus?.data || [];
+    const list = await listMenuTypes();
     if (list.length > 0) {
       menuTypes.value = list;
     }

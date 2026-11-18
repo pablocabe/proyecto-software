@@ -20,7 +20,7 @@ import { getMealTypes } from '../../modules/reportes/services/catalogsApi.js';
 import { downloadSummaryCsv } from '../../modules/reportes/services/summariesCsv.js';
 
 import { listSectors } from '../../services/sectors.js';
-import { getMenuTypes } from '../../services/quotas.js';
+import { listMenuTypes } from '../../services/quotas.js';
 
 const comparisonColumns = [
   { key: 'concept', label: 'Concepto' },
@@ -310,14 +310,14 @@ function clearFilters() {
 
 async function loadCatalogs() {
   try {
-    const [sectorsData, menusResponse, mealsData] = await Promise.all([
+    const [sectorsData, menusData, mealsData] = await Promise.all([
       listSectors(),
-      getMenuTypes(),
+      listMenuTypes(),
       getMealTypes(),
     ]);
 
     sectors.value = sectorsData;
-    menuTypes.value = Array.isArray(menusResponse) ? menusResponse : menusResponse.data || [];
+    menuTypes.value = menusData;
     mealTypes.value = mealsData;
   } catch (error) {
     console.error('Error al cargar los catálogos de reportes:', error);

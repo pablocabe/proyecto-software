@@ -31,3 +31,14 @@ export async function fetchAllPages(fetchPage, { maxPages } = {}) {
 
   return items;
 }
+
+/**
+ * Normaliza respuestas de catálogo o listado que pueden venir como array directo o en `{ data: [...] }`.
+ * @param {unknown} payload
+ * @return {Array}
+ */
+export function unwrapDataArray(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+}

@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch } from 'vue';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 import { readPaginated } from '../../services/pagination.js';
 import { listQuotas } from '../../services/quotas.js';
 
@@ -36,17 +37,12 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'confirm', 'clear-error']);
 
-const modalRef = ref(null);
+const { modalRef, focusModal } = useModalFocus();
 const sectorId = ref('');
 const selectedMealTypeIds = ref([]);
 const editMealTypeId = ref(1);
 const amount = ref(10);
 const sectorQuotas = ref([]);
-
-async function focusModal() {
-  await nextTick();
-  modalRef.value?.focus();
-}
 
 const isEditing = computed(() => Boolean(props.quota && props.quota.id));
 

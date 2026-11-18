@@ -1,6 +1,7 @@
 <!-- Modal para Alta y Edición de Personal Fijo del sector del Jefe -->
 <script setup>
-import { ref, watch, computed, nextTick } from 'vue';
+import { ref, watch, computed } from 'vue';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 import { createPersonnel, updatePersonnel } from '../../services/personnel.js';
 import {
   emptyPersonnelErrors,
@@ -33,13 +34,8 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'saved']);
 
-const modalRef = ref(null);
+const { modalRef, focusModal } = useModalFocus();
 const isEditing = computed(() => !!props.person?.id);
-
-async function focusModal() {
-  await nextTick();
-  modalRef.value?.focus();
-}
 
 // Campos del formulario
 const firstName = ref('');
