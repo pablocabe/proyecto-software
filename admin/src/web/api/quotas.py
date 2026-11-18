@@ -24,7 +24,7 @@ from core.services.quota_service import QuotaService
 
 from core.validators.quota_validator import QuotaFormDTO
 
-from web.helpers.api_errors import body_validation_error
+from web.helpers.api_errors import api_error, pydantic_error_fields
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required, role_name_of
 
@@ -58,25 +58,22 @@ def _quota_dict(quota) -> dict:
 
 
 def _business_validation_error(error: QuotaValidationError):
-    """Convierte los errores del servicio en una respuesta JSON."""
+    """Convierte los errores del servicio en una respuesta JSON según el estándar HTTP."""
     fields = {field: [code] for field, code in error.errors.items()}
 
-    status = 422
-
     if "quota_already_exists" in error.errors.values():
-        status = 409
+        return api_error(
+            "conflict",
+            "Ya existe otro cupo para el mismo sector y tipo de comida.",
+            409,
+            fields=fields,
+        )
 
-    return (
-        jsonify(
-            {
-                "error": {
-                    "code": "conflict" if status == 409 else "validation_error",
-                    "message": "No se pudo guardar el cupo.",
-                    "fields": fields,
-                }
-            }
-        ),
-        status,
+    return api_error(
+        "bad_request",
+        "No se pudo guardar el cupo. Datos inválidos o el sector está inactivo.",
+        400,
+        fields=fields,
     )
 
 
@@ -214,37 +211,22 @@ def create_quota():
     payload = request.get_json(silent=True)
 
     if payload is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "invalid_json",
-                        "message": "Se esperaba un cuerpo JSON.",
-                    }
-                }
-            ),
-            400,
-        )
+        return api_error("invalid_json", "Se esperaba un cuerpo JSON.", 400)
     if not isinstance(payload, dict):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "validation_error",
-                        "message": "Los datos enviados no son válidos.",
-                    }
-                }
-            ),
-            422,
-        )
+        return api_error("bad_request", "Los datos enviados no son válidos.", 400)
 
-    # Validación del DTO (capa 1)
+    # Validación del DTO (capa 1) — 400 si cantidad <= 0 o datos inválidos
     try:
         dto = QuotaFormDTO(**payload)
     except ValidationError as error:
-        return body_validation_error(error)
+        return api_error(
+            "bad_request",
+            "Los datos enviados no son válidos o la cantidad no es mayor que cero.",
+            400,
+            fields=pydantic_error_fields(error),
+        )
 
-    # Validación de negocio (capa 2)
+    # Validación de negocio (capa 2) — 400 si sector inactivo, 409 si duplicado
     try:
         quota = QuotaService.create(dto)
     except QuotaValidationError as error:
@@ -271,53 +253,44 @@ def update_quota(quota_id: int):
     payload = request.get_json(silent=True)
 
     if payload is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "invalid_json",
-                        "message": "Se esperaba un cuerpo JSON.",
-                    }
-                }
-            ),
-            400,
-        )
+        return api_error("invalid_json", "Se esperaba un cuerpo JSON.", 400)
     if not isinstance(payload, dict):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "validation_error",
-                        "message": "Los datos enviados no son válidos.",
-                    }
-                }
-            ),
-            422,
+        return api_error("bad_request", "Los datos enviados no son válidos.", 400)
+
+    # 1. Verificar si el cupo existe (404 si no existe)
+    try:
+        current_quota = QuotaService.get(quota_id)
+    except QuotaNotFoundError:
+        return api_error("not_found", "El cupo no existe.", 404)
+
+    # Completar sector_id y meal_type_id si vienen omitidos para permitir editar solo la cantidad
+    normalized_payload = dict(payload)
+    if "sector_id" not in normalized_payload and "sector" not in normalized_payload:
+        normalized_payload["sector_id"] = current_quota.sector_id
+    elif "sector_id" not in normalized_payload and "sector" in normalized_payload:
+        normalized_payload["sector_id"] = normalized_payload["sector"]
+
+    if "meal_type_id" not in normalized_payload and "meal_type" not in normalized_payload:
+        normalized_payload["meal_type_id"] = current_quota.meal_type_id
+    elif "meal_type_id" not in normalized_payload and "meal_type" in normalized_payload:
+        normalized_payload["meal_type_id"] = normalized_payload["meal_type"]
+
+    # 2. Validación del DTO (capa 1) — 400 si cantidad <= 0
+    try:
+        dto = QuotaFormDTO(**normalized_payload)
+    except ValidationError as error:
+        return api_error(
+            "bad_request",
+            "La cantidad debe ser mayor que cero.",
+            400,
+            fields=pydantic_error_fields(error),
         )
 
-    # Validación del DTO (capa 1)
-    try:
-        dto = QuotaFormDTO(**payload)
-    except ValidationError as error:
-        return body_validation_error(error)
-
-    # Validación de negocio (capa 2)
+    # 3. Validación de negocio (capa 2) — 400 si sector inactivo, 409 si duplicado
     try:
         quota = QuotaService.update(quota_id, dto)
-
     except QuotaNotFoundError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "El cupo no existe.",
-                    }
-                }
-            ),
-            404,
-        )
-
+        return api_error("not_found", "El cupo no existe.", 404)
     except QuotaValidationError as error:
         return _business_validation_error(error)
 

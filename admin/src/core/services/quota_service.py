@@ -134,14 +134,12 @@ class QuotaService:
         """Valida sector, tipo de comida y unicidad del cupo; mapa campo→código."""
         errors: dict[str, str] = {}
 
-        # Validar que el sector exista
+        # Validar que el sector exista y esté activo
         sector = SectorService.find_by_id(dto.sector_id)
 
         if sector is None:
             errors["sector_id"] = "sector_not_found"
-        elif (
-            current_quota is None or current_quota.sector_id != dto.sector_id
-        ) and not sector.is_active:
+        elif not sector.is_active:
             errors["sector_id"] = "sector_inactive"
 
         # Validar que exista el tipo de comida
