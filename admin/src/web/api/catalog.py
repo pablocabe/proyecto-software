@@ -14,6 +14,7 @@ from core.services.system_setting_service import (
     SettingNotFoundError,
     SystemSettingService,
 )
+from web.helpers.api_errors import api_error
 from web.helpers.jwt_auth import api_permission_required
 
 catalog_api_bp = Blueprint("api_catalog", __name__, url_prefix="/api")
@@ -55,16 +56,6 @@ def get_configuration():
     try:
         settings = SystemSettingService.get()
     except SettingNotFoundError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "No hay configuración del sistema.",
-                    }
-                }
-            ),
-            404,
-        )
+        return api_error("not_found", "No hay configuración del sistema.", 404)
 
     return jsonify(SystemSettingService.configuration_payload(settings)), 200

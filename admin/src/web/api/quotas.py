@@ -100,15 +100,9 @@ def list_quotas():
         meal_type_id = parse_int(request.args.get("meal_type_id"))
         page, per_page = parse_page_args()
     except ValueError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "bad_request",
-                        "message": "Parámetros de filtro o paginación inválidos.",
-                    }
-                }
-            ),
+        return api_error(
+            "bad_request",
+            "Parámetros de filtro o paginación inválidos.",
             400,
         )
 
@@ -130,15 +124,9 @@ def list_quotas():
             per_page=per_page,
         )
     except QuotaForbiddenError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "forbidden",
-                        "message": "No tenés permisos para consultar los cupos de otro sector.",
-                    }
-                }
-            ),
+        return api_error(
+            "forbidden",
+            "No tenés permisos para consultar los cupos de otro sector.",
             403,
         )
 
@@ -169,28 +157,12 @@ def get_quota(quota_id: int):
         )
 
     except QuotaNotFoundError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "El cupo no existe.",
-                    }
-                }
-            ),
-            404,
-        )
+        return api_error("not_found", "El cupo no existe.", 404)
 
     except QuotaForbiddenError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "forbidden",
-                        "message": "No tenés permisos para consultar este cupo.",
-                    }
-                }
-            ),
+        return api_error(
+            "forbidden",
+            "No tenés permisos para consultar este cupo.",
             403,
         )
 
@@ -301,16 +273,6 @@ def delete_quota(quota_id: int):
         QuotaService.destroy(quota_id)
 
     except QuotaNotFoundError:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": "not_found",
-                        "message": "El cupo no existe.",
-                    }
-                }
-            ),
-            404,
-        )
+        return api_error("not_found", "El cupo no existe.", 404)
 
     return "", 204

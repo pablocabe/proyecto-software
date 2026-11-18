@@ -2,11 +2,12 @@
 
 import os
 
-from flask import Flask, jsonify, redirect, render_template, url_for
+from flask import Flask, redirect, render_template, url_for
 from flask_cors import CORS
 from flask_session import Session
 
 from .handlers import register_error_handlers
+from .helpers.api_errors import api_error
 from .helpers.jinja_filters import register_filters
 from .config import config
 from .logging_config import configure_logging, register_request_logging
@@ -118,17 +119,7 @@ def create_app(env="development", static_folder="../../static"):
 
         message = SystemSettingService.get_maintenance_message()
         if request.path.startswith("/api/"):
-            return (
-                jsonify(
-                    {
-                        "error": {
-                            "code": "maintenance",
-                            "message": message,
-                        }
-                    }
-                ),
-                503,
-            )
+            return api_error("maintenance", message, 503)
         return render_template("maintenance.html", message=message), 503
 
     @app.route("/")
