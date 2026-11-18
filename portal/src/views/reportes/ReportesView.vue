@@ -386,9 +386,25 @@ onMounted(() => {
     </div>
   </section>
 
-  <div v-if="reportsError" class="alert alert-danger" role="alert">
-    {{ reportsError }}
-  </div>
+
+<div
+  v-if="reportsError"
+  class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2"
+  role="alert"
+>
+  <span>{{ reportsError }}</span>
+
+  <button
+    v-if="filters.startDate && filters.endDate"
+    type="button"
+    class="btn btn-outline-danger btn-sm"
+    :disabled="loading || evolutionLoading || exporting"
+    @click="applyFilters"
+  >
+    Reintentar
+  </button>
+</div>
+
 
   <ReportKpis
     :requests="requestsSummary"
