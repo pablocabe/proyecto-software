@@ -10,6 +10,10 @@ defineProps({
     type: Object,
     default: () => Object.fromEntries(DEFAULT_MEAL_HOURS.map((m) => [m.id, m.name])),
   },
+  sectorNames: {
+    type: Object,
+    default: () => ({}),
+  },
 });
 
 const emit = defineEmits(['edit', 'delete']);
@@ -21,22 +25,22 @@ const emit = defineEmits(['edit', 'delete']);
       <table class="table table-hover align-middle mb-0">
         <thead class="border-bottom">
           <tr class="small text-secondary text-uppercase" style="letter-spacing: 0.5px">
-            <th scope="col" style="width: 80px">ID</th>
             <th scope="col">Sector</th>
             <th scope="col">Tipo de Comida</th>
-            <th scope="col" class="text-center" style="width: 180px">Cupo Regular</th>
+            <th scope="col" class="text-center" style="width: 200px">Cupo Regular</th>
             <th scope="col" class="text-end" style="width: 140px">Acciones</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="q in quotas" :key="q.id">
-            <td class="fw-semibold font-monospace small text-muted">#{{ q.id }}</td>
             <td>
-              <span class="fw-bold">{{ q.sector_name || `Sector #${q.sector_id}` }}</span>
+              <span class="fw-bold">{{
+                q.sector_name || sectorNames[q.sector_id] || 'Sector sin nombre'
+              }}</span>
             </td>
             <td>
               <span class="badge badge-meal">
-                {{ mealNames[q.meal_type_id] || `Comida #${q.meal_type_id}` }}
+                {{ mealNames[q.meal_type_id] || 'Comida' }}
               </span>
             </td>
             <td class="text-center">
