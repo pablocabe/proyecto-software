@@ -102,9 +102,7 @@ function handleConfirm() {
                 />
               </svg>
             </span>
-            <h5 id="rejectModalTitle" class="modal-title fw-bold mb-0">
-              Rechazar Pedido #{{ orderId }}
-            </h5>
+            <h5 id="rejectModalTitle" class="modal-title fw-bold mb-0">Rechazar Pedido</h5>
           </div>
           <button
             type="button"

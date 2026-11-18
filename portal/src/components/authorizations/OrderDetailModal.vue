@@ -222,9 +222,7 @@ function handleConfirm() {
             </span>
             <div>
               <div class="d-flex align-items-center gap-2 flex-wrap">
-                <h5 id="detailModalTitle" class="modal-title fw-bold mb-0">
-                  Revisión de Pedido #{{ orderId }}
-                </h5>
+                <h5 id="detailModalTitle" class="modal-title fw-bold mb-0">Revisión de Pedido</h5>
                 <span v-if="orderDetail?.sector_name" class="badge badge-role px-2 py-1">
                   {{ orderDetail.sector_name }}
                 </span>
@@ -541,7 +539,7 @@ function handleConfirm() {
                             </span>
                             <span
                               v-if="req.authorization?.is_delivered"
-                              class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 ms-1"
+                              class="badge badge-role border px-2 py-1 ms-1"
                             >
                               Entregada
                             </span>

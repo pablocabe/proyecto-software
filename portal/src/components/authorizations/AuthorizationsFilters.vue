@@ -136,8 +136,8 @@ const emit = defineEmits([
       </div>
 
       <!-- Filtros de Búsqueda -->
-      <div class="row g-3 align-items-end">
-        <div class="col-sm-6 col-lg-2">
+      <div class="row g-2 g-md-3 align-items-end">
+        <div class="col-6 col-sm-4 col-lg-2">
           <label for="filterStartDate" class="form-label small fw-semibold text-secondary">
             DESDE
           </label>
@@ -150,7 +150,7 @@ const emit = defineEmits([
           />
         </div>
 
-        <div class="col-sm-6 col-lg-2">
+        <div class="col-6 col-sm-4 col-lg-2">
           <label for="filterEndDate" class="form-label small fw-semibold text-secondary">
             HASTA
           </label>
@@ -164,7 +164,7 @@ const emit = defineEmits([
           />
         </div>
 
-        <div class="col-sm-6 col-lg-2">
+        <div class="col-12 col-sm-4 col-lg-2">
           <label for="filterSector" class="form-label small fw-semibold text-secondary">
             SECTOR
           </label>
@@ -184,7 +184,7 @@ const emit = defineEmits([
           </select>
         </div>
 
-        <div class="col-sm-6 col-lg-2">
+        <div class="col-6 col-sm-3 col-lg-2">
           <label for="filterMeal" class="form-label small fw-semibold text-secondary">
             COMIDA
           </label>
@@ -204,7 +204,7 @@ const emit = defineEmits([
           </select>
         </div>
 
-        <div class="col-sm-6 col-lg-2">
+        <div class="col-6 col-sm-3 col-lg-2">
           <label for="filterMenu" class="form-label small fw-semibold text-secondary"> MENÚ </label>
           <select
             id="filterMenu"
@@ -222,7 +222,7 @@ const emit = defineEmits([
           </select>
         </div>
 
-        <div class="col-sm-6 col-lg-1">
+        <div class="col-6 col-sm-3 col-lg-1" style="min-width: 125px">
           <label for="filterCondition" class="form-label small fw-semibold text-secondary">
             CONDICIÓN
           </label>
@@ -241,7 +241,7 @@ const emit = defineEmits([
           </select>
         </div>
 
-        <div class="col-sm-6 col-lg-1">
+        <div class="col-6 col-sm-3 col-lg-1" style="min-width: 140px">
           <label for="filterStatus" class="form-label small fw-semibold text-secondary">
             ESTADO
           </label>

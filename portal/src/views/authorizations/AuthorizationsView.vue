@@ -238,7 +238,7 @@ function promptConfirmAuthorizations(payload) {
   const targetId =
     payload.orderId || selectedOrderDetail.value?.order_id || selectedOrderDetail.value?.id;
   if (!targetId) {
-    feedback.error('No se pudo identificar el ID del pedido a autorizar.');
+    feedback.error('No se pudo identificar el pedido a autorizar.');
     return;
   }
 
@@ -263,11 +263,11 @@ function promptConfirmAuthorizations(payload) {
 
   if (authCount === 0 && currentStatus === 'Autorizado') {
     authConfirmTitle.value = 'Confirmar revocación total del pedido';
-    authConfirmMessage.value = `Estás por guardar 0 viandas autorizadas en el Pedido #${targetId}. El pedido pasará a estado Rechazado de forma definitiva y no podrá volver a corregirse. ¿Deseás continuar?`;
+    authConfirmMessage.value = `Estás por guardar 0 viandas autorizadas en este pedido. El pedido pasará a estado Rechazado de forma definitiva y no podrá volver a corregirse. ¿Deseás continuar?`;
     authConfirmText.value = 'Sí, dejar en 0 autorizadas';
   } else {
-    authConfirmTitle.value = `Confirmar autorización del Pedido #${targetId}`;
-    authConfirmMessage.value = `¿Confirmás autorizar ${authCount} de ${totalCount} viandas (${regCount} regulares y ${excCount} por excepción) para el Pedido #${targetId}?`;
+    authConfirmTitle.value = 'Confirmar autorización del pedido';
+    authConfirmMessage.value = `¿Confirmás autorizar ${authCount} de ${totalCount} viandas (${regCount} regulares y ${excCount} por excepción)?`;
     authConfirmText.value = 'Confirmar autorización';
   }
 
@@ -283,7 +283,7 @@ async function executeConfirmAuthorizations() {
   detailErrorMessage.value = '';
   try {
     await authorizeOrder(targetId, payload);
-    feedback.success(`Pedido #${targetId} actualizado exitosamente.`);
+    feedback.success('Pedido actualizado exitosamente.');
     showAuthConfirmDialog.value = false;
     pendingAuthPayload.value = null;
     showDetailModal.value = false;
@@ -326,7 +326,7 @@ async function handleConfirmReject(reason) {
   rejectFieldError.value = '';
   try {
     await rejectOrder(rejectingOrderId.value, reason);
-    feedback.success(`Pedido #${rejectingOrderId.value} rechazado correctamente.`);
+    feedback.success('Pedido rechazado correctamente.');
     showRejectModal.value = false;
     loadOrders(pagination.value.page);
     loadDates();

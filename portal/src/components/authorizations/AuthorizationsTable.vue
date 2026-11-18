@@ -37,7 +37,6 @@ function hasKeys(obj) {
       <table class="table table-hover align-middle mb-0">
         <thead class="border-bottom">
           <tr class="small text-secondary text-uppercase" style="letter-spacing: 0.5px">
-            <th scope="col" style="width: 80px">ID</th>
             <th scope="col">Fecha</th>
             <th scope="col">Sector</th>
             <th scope="col" class="text-center">Solicitadas</th>
@@ -49,7 +48,6 @@ function hasKeys(obj) {
         </thead>
         <tbody>
           <tr v-for="order in orders" :key="order.id">
-            <td class="fw-semibold font-monospace small text-muted">#{{ order.id }}</td>
             <td class="fw-medium">{{ toDisplayDate(order.load_date) }}</td>
             <td>
               <span class="fw-bold">{{ order.sector_name || 'Sector Desconocido' }}</span>
@@ -97,7 +95,7 @@ function hasKeys(obj) {
                   <span
                     v-for="(count, menu) in order.requested_by_menu"
                     :key="`req-menu-${menu}`"
-                    class="badge bg-white text-dark border"
+                    class="badge badge-neutral"
                   >
                     Menú {{ menu }}: {{ count }}
                   </span>
@@ -108,20 +106,20 @@ function hasKeys(obj) {
                   v-if="hasKeys(order.authorized_by_meal) || hasKeys(order.authorized_by_menu)"
                   class="small d-flex gap-1 flex-wrap align-items-center"
                 >
-                  <span class="text-success fw-semibold me-1" style="font-size: 0.7rem">
+                  <span class="text-secondary fw-semibold me-1" style="font-size: 0.7rem">
                     Autoriz.:
                   </span>
                   <span
                     v-for="(count, meal) in order.authorized_by_meal"
                     :key="`auth-meal-${meal}`"
-                    class="badge bg-success-subtle text-success border border-success-subtle"
+                    class="badge badge-status-authorized"
                   >
                     {{ meal }}: {{ count }}
                   </span>
                   <span
                     v-for="(count, menu) in order.authorized_by_menu"
                     :key="`auth-menu-${menu}`"
-                    class="badge bg-success-subtle text-success-emphasis border border-success-subtle"
+                    class="badge badge-neutral"
                   >
                     Menú {{ menu }}: {{ count }}
                   </span>
