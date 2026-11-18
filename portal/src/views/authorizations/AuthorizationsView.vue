@@ -407,7 +407,9 @@ async function handleDownloadCsv() {
   isDownloadingCsv.value = true;
   try {
     const currentStatus = filters.value.status;
-    const isNonAuthorizedFilter = currentStatus === 'confirmado' || currentStatus === 'rechazado';
+    const normalizedStatus = (currentStatus || '').toLowerCase().trim();
+    const isNonAuthorizedFilter =
+      normalizedStatus === 'confirmado' || normalizedStatus === 'rechazado';
     await downloadAuthorizedMealsCsv({
       startDate: startDate.value,
       endDate: endDate.value,
