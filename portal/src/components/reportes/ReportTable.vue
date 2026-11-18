@@ -20,40 +20,36 @@ defineProps({
 </script>
 
 <template>
-  <section class="card border-0 shadow-sm mt-3">
-    <div class="card-body p-3">
-      <h2 class="h6 fw-bold mb-3">{{ title }}</h2>
+  <section class="card report-table">
+    <h2>{{ title }}</h2>
 
-      <p v-if="loading" class="text-muted small mb-0">Cargando datos...</p>
+    <p v-if="loading">Cargando datos...</p>
 
-      <p v-else-if="rows.length === 0" class="text-muted small mb-0">
-        No hay datos para los filtros seleccionados.
-      </p>
+    <p v-else-if="rows.length === 0">No hay datos para los filtros seleccionados.</p>
 
-      <div v-else class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0">
-          <caption class="visually-hidden">
-            {{
-              title
-            }}
-          </caption>
-          <thead>
-            <tr class="small text-secondary text-uppercase">
-              <th v-for="column in columns" :key="column.key" scope="col">
-                {{ column.label }}
-              </th>
-            </tr>
-          </thead>
+    <div v-else class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <caption class="visually-hidden">
+          {{
+            title
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th v-for="column in columns" :key="column.key" scope="col">
+              {{ column.label }}
+            </th>
+          </tr>
+        </thead>
 
-          <tbody>
-            <tr v-for="(row, index) in rows" :key="index">
-              <td v-for="column in columns" :key="column.key">
-                {{ row[column.key] ?? '—' }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+        <tbody>
+          <tr v-for="(row, index) in rows" :key="index">
+            <td v-for="column in columns" :key="column.key">
+              {{ row[column.key] ?? '—' }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </section>
 </template>

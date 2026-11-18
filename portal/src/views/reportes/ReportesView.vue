@@ -548,39 +548,3 @@ onMounted(() => {
     </template>
   </section>
 </template>
-
-<style scoped>
-.reportes {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.reportes-export {
-  width: 100%;
-  min-width: 0;
-}
-
-.reportes-export__btn {
-  width: 100%;
-  min-width: 0;
-}
-
-.reportes-export__menu {
-  width: 100%;
-}
-
-@media (min-width: 576px) {
-  .reportes-export {
-    width: auto;
-  }
-
-  .reportes-export__btn {
-    width: auto;
-  }
-
-  .reportes-export__menu {
-    min-width: 18rem;
-    width: auto;
-  }
-}
-</style>

@@ -40,31 +40,15 @@ const chartData = computed(() => ({
 
 <template>
   <section
-    class="card border-0 shadow-sm mt-3 p-3"
+    class="card evolution-chart"
     aria-label="Gráfico de evolución de pedidos en el período. El detalle está en la tabla siguiente."
   >
-    <h2 class="h6 fw-bold mb-3">Evolución de pedidos en el período</h2>
+    <h2>Evolución de pedidos en el período</h2>
 
-    <p v-if="groups.length === 0" class="text-muted small mb-0">
-      No hay datos para los filtros seleccionados.
-    </p>
+    <p v-if="groups.length === 0">No hay datos para los filtros seleccionados.</p>
 
     <div v-else class="chart-container" role="img" aria-hidden="true">
       <Line :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
     </div>
   </section>
 </template>
-
-<style scoped>
-.chart-container {
-  position: relative;
-  width: 100%;
-  height: 280px;
-}
-
-@media (min-width: 768px) {
-  .chart-container {
-    height: 320px;
-  }
-}
-</style>

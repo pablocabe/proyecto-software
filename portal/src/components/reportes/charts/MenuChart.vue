@@ -34,31 +34,15 @@ const chartData = computed(() => ({
 
 <template>
   <section
-    class="card border-0 shadow-sm mt-3 p-3"
+    class="card menu-chart"
     aria-label="Gráfico de distribución de pedidos por tipo de menú. El detalle está en la tabla siguiente."
   >
-    <h2 class="h6 fw-bold mb-3">Distribución de pedidos por tipo de menú</h2>
+    <h2>Distribución de pedidos por tipo de menú</h2>
 
-    <p v-if="Object.keys(byMenu).length === 0" class="text-muted small mb-0">
-      No hay datos para los filtros seleccionados.
-    </p>
+    <p v-if="Object.keys(byMenu).length === 0">No hay datos para los filtros seleccionados.</p>
 
     <div v-else class="chart-container" role="img" aria-hidden="true">
       <Bar :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
     </div>
   </section>
 </template>
-
-<style scoped>
-.chart-container {
-  position: relative;
-  height: 280px;
-  width: 100%;
-}
-
-@media (min-width: 768px) {
-  .chart-container {
-    height: 320px;
-  }
-}
-</style>

@@ -861,6 +861,80 @@ hr {
 }
 
 /* ==========================================================================
+   Reportes (vista + charts + tablas)
+   ========================================================================== */
+
+.reportes {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.reportes-export {
+  width: 100%;
+  min-width: 0;
+}
+
+.reportes-export__btn {
+  width: 100%;
+  min-width: 0;
+}
+
+.reportes-export__menu {
+  width: 100%;
+}
+
+@media (min-width: 576px) {
+  .reportes-export {
+    width: auto;
+  }
+
+  .reportes-export__btn {
+    width: auto;
+  }
+
+  .reportes-export__menu {
+    min-width: 18rem;
+    width: auto;
+  }
+}
+
+.comparison-chart,
+.sector-chart,
+.menu-chart,
+.evolution-chart,
+.report-table {
+  padding: 1rem;
+  margin-top: 1rem;
+  min-width: 0;
+}
+
+.comparison-chart h2,
+.sector-chart h2,
+.menu-chart h2,
+.evolution-chart h2,
+.report-table h2 {
+  font-size: 1.1rem;
+  margin-bottom: 1rem;
+}
+
+.report-table th,
+.report-table td {
+  border-bottom-color: var(--bs-border-color);
+}
+
+.reportes .chart-container {
+  position: relative;
+  width: 100%;
+  height: 280px;
+}
+
+@media (min-width: 768px) {
+  .reportes .chart-container {
+    height: 320px;
+  }
+}
+
+/* ==========================================================================
    Adaptación Responsive:
    - < 767px (Móviles)
    - 768px – 1024px (Tablets)

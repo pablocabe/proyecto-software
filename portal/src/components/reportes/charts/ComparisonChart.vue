@@ -47,27 +47,13 @@ const chartData = computed(() => ({
 
 <template>
   <section
-    class="card border-0 shadow-sm mt-3 p-3"
+    class="card comparison-chart"
     aria-label="Gráfico de comparación entre comidas pedidas, autorizadas y entregadas. El detalle está en la tabla siguiente."
   >
-    <h2 class="h6 fw-bold mb-3">Comparación de pedidos, autorizaciones y entregas</h2>
+    <h2>Comparación de pedidos, autorizaciones y entregas</h2>
 
     <div class="chart-container" role="img" aria-hidden="true">
       <Bar :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
     </div>
   </section>
 </template>
-
-<style scoped>
-.chart-container {
-  position: relative;
-  height: 280px;
-  width: 100%;
-}
-
-@media (min-width: 768px) {
-  .chart-container {
-    height: 320px;
-  }
-}
-</style>
