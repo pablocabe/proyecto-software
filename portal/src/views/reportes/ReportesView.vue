@@ -33,6 +33,7 @@ import { getMealTypes } from '../../modules/reportes/services/catalogsApi.js';
 import ReportTable from '../../components/reportes/ReportTable.vue';
 import { computed } from 'vue';
 import ComparisonChart from '../../components/reportes/charts/ComparisonChart.vue';
+import SectorChart from '../../components/reportes/charts/SectorChart.vue';
 const loading = ref(false);
 
 const filters = reactive({
@@ -284,6 +285,11 @@ onMounted(() => {
     :rows="deliveryRows"
     :loading="loading"
   />
+
+  <SectorChart
+      v-if="sectorSummary"
+      :groups="sectorSummary.groups || []"
+    />
 
   <ReportTable
     v-if="sectorSummary"
