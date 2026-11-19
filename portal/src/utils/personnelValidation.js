@@ -25,6 +25,21 @@ export function isValidName(value) {
   return Boolean(trimmed) && NAME_REGEX.test(trimmed);
 }
 
+/**
+ * Determina si un registro de personal corresponde a un médico Residente.
+ * @param {Object|null|undefined} person
+ * @param {number|null} [residentTypeId=null]
+ * @return {boolean}
+ */
+export function isResidentPerson(person, residentTypeId = null) {
+  if (!person) return false;
+  if (residentTypeId != null && person.personnel_type?.id === residentTypeId) {
+    return true;
+  }
+  const typeName = (person.personnel_type?.name || '').toLowerCase();
+  return typeName === 'residente' || person.is_resident === true;
+}
+
 export const DNI_CONFLICT_MESSAGES = {
   dni_taken: 'Ya existe una persona registrada con este DNI.',
   jefe_other_sector: 'No podés agregar a esta persona porque es jefe de otro sector.',

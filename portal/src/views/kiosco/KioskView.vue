@@ -5,16 +5,17 @@ import { useKioskStore } from '@/stores/kiosk';
 import { useConfigurationStore } from '@/stores/configuration';
 import { isValidDni } from '@/utils/personnelValidation.js';
 
-import OfflineBanner from '@/components/kiosco/OfflineBanner.vue';
-import MealInProgressBanner from '@/components/kiosco/MealInProgressBanner.vue';
-import SearchDniPanel from '@/components/kiosco/SearchDniPanel.vue';
-import SearchNamePanel from '@/components/kiosco/SearchNamePanel.vue';
-import SearchSectorPanel from '@/components/kiosco/SearchSectorPanel.vue';
-import MealStatusCard from '@/components/kiosco/MealStatusCard.vue';
-import PickupPicker from '@/components/kiosco/PickupPicker.vue';
-import PersonResultRow from '@/components/kiosco/PersonResultRow.vue';
-import DeliverySummary from '@/components/kiosco/DeliverySummary.vue';
-import SuccessSplash from '@/components/kiosco/SuccessSplash.vue';
+import OfflineBanner from '@/components/kiosco/banners/OfflineBanner.vue';
+import MealInProgressBanner from '@/components/kiosco/banners/MealInProgressBanner.vue';
+import SearchDniPanel from '@/components/kiosco/search/SearchDniPanel.vue';
+import SearchNamePanel from '@/components/kiosco/search/SearchNamePanel.vue';
+import SearchSectorPanel from '@/components/kiosco/search/SearchSectorPanel.vue';
+import MealStatusCard from '@/components/kiosco/delivery/MealStatusCard.vue';
+import PickupPicker from '@/components/kiosco/delivery/PickupPicker.vue';
+import PersonResultRow from '@/components/kiosco/search/PersonResultRow.vue';
+import DeliverySummary from '@/components/kiosco/delivery/DeliverySummary.vue';
+import SuccessSplash from '@/components/kiosco/delivery/SuccessSplash.vue';
+import AppIcon from '@/components/ui/AppIcon.vue';
 
 const kioskStore = useKioskStore();
 const configStore = useConfigurationStore();
@@ -145,12 +146,12 @@ onUnmounted(() => {
       style="z-index: 1060; width: 90%; max-width: 500px"
     >
       <div
-        class="alert alert-danger shadow-lg d-flex align-items-center fs-5 fw-bold"
+        class="alert alert-danger shadow-lg d-flex align-items-center gap-3 fs-5 fw-bold"
         role="alert"
         style="animation: fadeInDown 0.3s ease-out"
       >
-        <span class="me-3 fs-3">⛔</span>
-        {{ errorMessage }}
+        <AppIcon name="exclamation-octagon" :size="28" class="flex-shrink-0" />
+        <span>{{ errorMessage }}</span>
       </div>
     </div>
 

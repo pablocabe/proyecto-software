@@ -9,6 +9,7 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js';
+import { DEFAULT_CHART_OPTIONS } from '../../../utils/catalogs.js';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
@@ -29,31 +30,6 @@ const chartData = computed(() => ({
     },
   ],
 }));
-
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false,
-    },
-  },
-  scales: {
-    x: {
-      ticks: {
-        maxRotation: 45,
-        minRotation: 0,
-        autoSkip: true,
-      },
-    },
-    y: {
-      beginAtZero: true,
-      ticks: {
-        precision: 0,
-      },
-    },
-  },
-};
 </script>
 
 <template>
@@ -66,7 +42,7 @@ const chartOptions = {
     <p v-if="groups.length === 0">No hay datos para los filtros seleccionados.</p>
 
     <div v-else class="chart-container" role="img" aria-hidden="true">
-      <Bar :data="chartData" :options="chartOptions" />
+      <Bar :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
     </div>
   </section>
 </template>

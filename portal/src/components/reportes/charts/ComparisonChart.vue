@@ -10,6 +10,7 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js';
+import { DEFAULT_CHART_OPTIONS } from '../../../utils/catalogs.js';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
@@ -42,24 +43,6 @@ const chartData = computed(() => ({
     },
   ],
 }));
-
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false,
-    },
-  },
-  scales: {
-    y: {
-      beginAtZero: true,
-      ticks: {
-        precision: 0,
-      },
-    },
-  },
-};
 </script>
 
 <template>
@@ -70,7 +53,7 @@ const chartOptions = {
     <h2>Comparación de pedidos, autorizaciones y entregas</h2>
 
     <div class="chart-container" role="img" aria-hidden="true">
-      <Bar :data="chartData" :options="chartOptions" />
+      <Bar :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
     </div>
   </section>
 </template>

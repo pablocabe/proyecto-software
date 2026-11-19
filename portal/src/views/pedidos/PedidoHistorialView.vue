@@ -6,15 +6,16 @@ import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { listOrders, deleteOrder } from '../../services/requests.js';
-import { getMenuTypes } from '../../services/quotas.js';
+import { listMenuTypes } from '../../services/quotas.js';
 import { readPaginated } from '../../services/pagination.js';
 import { toDisplayDate, toDisplayDateTime, getDayName } from '../../utils/dates.js';
+import { ORDER_STATUS_OPTIONS } from '../../utils/catalogs.js';
 import { isOrderDateOpen } from '../../utils/cutoff.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 import { resolveMealHours } from '../../utils/mealHours.js';
 
-import PedidoStatusBadge from '../../components/pedidos/PedidoStatusBadge.vue';
-import PedidoDetailModal from '../../components/pedidos/PedidoDetailModal.vue';
+import PedidoStatusBadge from '../../components/pedidos/history/PedidoStatusBadge.vue';
+import PedidoDetailModal from '../../components/pedidos/history/PedidoDetailModal.vue';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 import AppPagination from '../../components/ui/AppPagination.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
@@ -42,6 +43,16 @@ const filterStartDate = ref('');
 const filterEndDate = ref('');
 const filterMealTypeId = ref('');
 const filterMenuTypeId = ref('');
+
+const hasActiveFilters = computed(() =>
+  Boolean(
+    filterStatus.value ||
+    filterStartDate.value ||
+    filterEndDate.value ||
+    filterMealTypeId.value ||
+    filterMenuTypeId.value,
+  ),
+);
 
 // Catálogos para filtros
 const menuTypes = ref([]);
@@ -166,8 +177,7 @@ function formatMealsSummary(totalsByMeal) {
 
 onMounted(async () => {
   try {
-    const res = await getMenuTypes();
-    menuTypes.value = Array.isArray(res) ? res : res?.data || [];
+    menuTypes.value = await listMenuTypes();
   } catch (err) {
     console.error('Error cargando tipos de menú:', err);
   }
@@ -203,10 +213,9 @@ onMounted(async () => {
             <label for="historial-estado" class="form-label small fw-semibold">Estado</label>
             <select id="historial-estado" v-model="filterStatus" class="form-select form-select-sm">
               <option value="">Todos los estados</option>
-              <option value="Confirmado">Confirmado</option>
-              <option value="En Revisión">En Revisión</option>
-              <option value="Autorizado">Autorizado</option>
-              <option value="Rechazado">Rechazado</option>
+              <option v-for="opt in ORDER_STATUS_OPTIONS" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
             </select>
           </div>
           <div class="col-md-2 col-6">
@@ -270,6 +279,7 @@ onMounted(async () => {
               type="button"
               class="btn btn-outline-secondary btn-sm flex-fill"
               style="min-width: 0"
+              :disabled="loading || !hasActiveFilters"
               @click="handleResetFilters"
             >
               Limpiar

@@ -10,8 +10,8 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js';
-
-import { toDisplayPeriod } from '../../../utils/dates.js';
+import { DEFAULT_CHART_OPTIONS } from '../../../utils/catalogs.js';
+import { formatPeriodKey } from '../../../utils/dates.js';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
 
@@ -23,7 +23,7 @@ const props = defineProps({
 });
 
 const chartData = computed(() => ({
-  labels: props.groups.map((group) => toDisplayPeriod(group.key)),
+  labels: props.groups.map((group) => formatPeriodKey(group.key)),
   datasets: [
     {
       label: 'Pedidos',
@@ -36,31 +36,6 @@ const chartData = computed(() => ({
     },
   ],
 }));
-
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  scales: {
-    x: {
-      ticks: {
-        maxRotation: 45,
-        minRotation: 0,
-        autoSkip: true,
-      },
-    },
-    y: {
-      beginAtZero: true,
-      ticks: {
-        precision: 0,
-      },
-    },
-  },
-  plugins: {
-    legend: {
-      display: false,
-    },
-  },
-};
 </script>
 
 <template>
@@ -73,7 +48,7 @@ const chartOptions = {
     <p v-if="groups.length === 0">No hay datos para los filtros seleccionados.</p>
 
     <div v-else class="chart-container" role="img" aria-hidden="true">
-      <Line :data="chartData" :options="chartOptions" />
+      <Line :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
     </div>
   </section>
 </template>

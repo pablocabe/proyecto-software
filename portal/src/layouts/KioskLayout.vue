@@ -3,8 +3,9 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSessionStore } from '../stores/session';
 import { useTheme } from '../composables/useTheme.js';
-import TurnDeliveriesPanel from '../components/kiosco/TurnDeliveriesPanel.vue';
-import DayTotalsPanel from '../components/kiosco/DayTotalsPanel.vue';
+import TurnDeliveriesPanel from '../components/kiosco/panels/TurnDeliveriesPanel.vue';
+import DayTotalsPanel from '../components/kiosco/panels/DayTotalsPanel.vue';
+import AppIcon from '../components/ui/AppIcon.vue';
 
 const router = useRouter();
 const session = useSessionStore();
@@ -13,13 +14,8 @@ const { isDarkMode, toggleTheme } = useTheme();
 const activePanel = ref(null);
 
 const handleLogout = async () => {
-  try {
-    await session.logout();
-  } catch (error) {
-    console.error('Error al cerrar sesión:', error);
-  } finally {
-    router.push({ name: 'login' });
-  }
+  await session.logout();
+  router.push({ name: 'login' });
 };
 
 const toggleMenu = () => {
@@ -62,7 +58,7 @@ function openPanel(panel) {
             aria-label="Menú kiosco"
             style="width: 56px; height: 56px"
           >
-            <span class="fs-5" aria-hidden="true">⚙</span>
+            <AppIcon name="gear" :size="22" />
           </button>
           <ul
             class="dropdown-menu kiosk-menu mb-2"

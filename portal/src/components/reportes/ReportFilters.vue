@@ -1,4 +1,6 @@
 <script setup>
+import { ORDER_CONDITION_OPTIONS, ORDER_STATUS_OPTIONS } from '../../utils/catalogs.js';
+
 defineProps({
   startDate: { type: String, default: '' },
   endDate: { type: String, default: '' },
@@ -13,6 +15,7 @@ defineProps({
   mealTypes: { type: Array, default: () => [] },
   menuTypes: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
+  hasActiveFilters: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -125,8 +128,9 @@ const emit = defineEmits([
               @change="emit('update:condition', $event.target.value)"
             >
               <option value="">Todas</option>
-              <option value="Regular">Regular</option>
-              <option value="Excepción">Excepción</option>
+              <option v-for="opt in ORDER_CONDITION_OPTIONS" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
             </select>
           </div>
 
@@ -139,10 +143,9 @@ const emit = defineEmits([
               @change="emit('update:status', $event.target.value)"
             >
               <option value="">Todos los estados</option>
-              <option value="Confirmado">Confirmado</option>
-              <option value="En Revisión">En Revisión</option>
-              <option value="Autorizado">Autorizado</option>
-              <option value="Rechazado">Rechazado</option>
+              <option v-for="opt in ORDER_STATUS_OPTIONS" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
             </select>
           </div>
         </div>
@@ -152,7 +155,7 @@ const emit = defineEmits([
             type="button"
             class="btn btn-outline-secondary"
             style="min-width: 0"
-            :disabled="loading"
+            :disabled="loading || !hasActiveFilters"
             @click="emit('clear')"
           >
             Limpiar filtros

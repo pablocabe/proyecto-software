@@ -28,9 +28,11 @@ defineProps({
     <p v-else-if="rows.length === 0">No hay datos para los filtros seleccionados.</p>
 
     <div v-else class="table-responsive">
-      <table class="table table-sm mb-0">
+      <table class="table table-sm table-hover align-middle mb-0">
         <caption class="visually-hidden">
-          {{ title }}
+          {{
+            title
+          }}
         </caption>
         <thead>
           <tr>

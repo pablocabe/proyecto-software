@@ -143,3 +143,5 @@ export function toDisplayDateTime(isoStr) {
   if (!parts) return isoStr ? isoStr : '';
   return `${pad(parts.day)}/${pad(parts.month)}/${parts.year} ${pad(parts.hour)}:${pad(parts.minute)}`;
 }
+
+export const formatPeriodKey = toDisplayPeriod;

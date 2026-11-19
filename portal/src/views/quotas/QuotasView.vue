@@ -10,6 +10,7 @@ import { resolveMealHours } from '../../utils/mealHours.js';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
 import AppPagination from '../../components/ui/AppPagination.vue';
+import AppIcon from '../../components/ui/AppIcon.vue';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 import QuotasTable from '../../components/quotas/QuotasTable.vue';
 import QuotaFormModal from '../../components/quotas/QuotaFormModal.vue';
@@ -211,17 +212,7 @@ onMounted(async () => {
         class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2"
         @click="openCreateModal"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="14"
-          height="14"
-          fill="currentColor"
-          viewBox="0 0 16 16"
-        >
-          <path
-            d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"
-          />
-        </svg>
+        <AppIcon name="plus" :size="14" />
         Nuevo Cupo
       </button>
     </div>

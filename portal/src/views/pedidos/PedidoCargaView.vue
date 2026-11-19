@@ -8,24 +8,25 @@ import { useFeedbackStore } from '../../stores/feedback.js';
 import { createOrders, updateOrder, getOrder } from '../../services/requests.js';
 import {
   getSectorPersonnel,
-  getPersonnelTypes,
+  listPersonnelTypes,
   deletePersonnel,
   getPersonnel,
 } from '../../services/personnel.js';
-import { getSectorQuotas, getMenuTypes } from '../../services/quotas.js';
-import { fetchAllPages } from '../../services/pagination.js';
+import { getSectorQuotas, listMenuTypes } from '../../services/quotas.js';
+import { fetchAllPages, unwrapDataArray } from '../../services/pagination.js';
 import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
 import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
 import { estimateQuotaConditions, estimateMenuCounts } from '../../utils/quotaEstimate.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
-import { resolveMealHours } from '../../utils/mealHours.js';
+import { resolveMealHours, isLunchMeal } from '../../utils/mealHours.js';
+import { isResidentPerson } from '../../utils/personnelValidation.js';
 
-import CutoffBanner from '../../components/pedidos/CutoffBanner.vue';
-import QuotaSummary from '../../components/pedidos/QuotaSummary.vue';
-import ResidentSearch from '../../components/pedidos/ResidentSearch.vue';
-import PersonMealGrid from '../../components/pedidos/PersonMealGrid.vue';
-import PersonnelFixedForm from '../../components/pedidos/PersonnelFixedForm.vue';
-import OrderPreviewByDay from '../../components/pedidos/OrderPreviewByDay.vue';
+import CutoffBanner from '../../components/pedidos/entry/CutoffBanner.vue';
+import QuotaSummary from '../../components/pedidos/entry/QuotaSummary.vue';
+import ResidentSearch from '../../components/pedidos/entry/ResidentSearch.vue';
+import PersonMealGrid from '../../components/pedidos/entry/PersonMealGrid.vue';
+import PersonnelFixedForm from '../../components/pedidos/entry/PersonnelFixedForm.vue';
+import OrderPreviewByDay from '../../components/pedidos/entry/OrderPreviewByDay.vue';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
@@ -69,23 +70,22 @@ const startDate = ref('');
 const endDate = ref('');
 const excludedDates = ref([]); // array de strings YYYY-MM-DD
 
-// Viandas seleccionadas: { [mealId]: [personId1, personId2, ...] }
-// El orden del array respeta el orden en que fueron tildadas para el cupo
-const selectedMeals = ref({
-  1: [],
-  2: [],
-  3: [],
-  4: [],
-});
-
-// Conflictos 409 devueltos por la API
-const conflictDates = ref([]); // [{ date, request_id }]
-const residentConflict = ref(null);
-
 // Horario de corte
 const cutoffTime = computed(() => configStore.orderCutoff || '18:00');
 const minOrderDate = computed(() => getFirstAvailableDate(cutoffTime.value));
 const mealHours = computed(() => resolveMealHours(configStore.mealHours));
+
+function buildEmptySelectedMeals(meals = mealHours.value) {
+  return Object.fromEntries((meals || []).map((m) => [m.id, []]));
+}
+
+// Viandas seleccionadas: { [mealId]: [personId1, personId2, ...] }
+// El orden del array respeta el orden en que fueron tildadas para el cupo
+const selectedMeals = ref(buildEmptySelectedMeals());
+
+// Conflictos 409 devueltos por la API
+const conflictDates = ref([]); // [{ date, request_id }]
+const residentConflict = ref(null);
 
 // Cálculo de si la fecha seleccionada está abierta
 const isCurrentDateOpen = computed(() => {
@@ -148,14 +148,12 @@ async function loadInitialData() {
     const [personnelRes, quotasRes, typesRes, menusRes] = await Promise.allSettled([
       loadAllSectorPersonnel(sectorId),
       getSectorQuotas(),
-      getPersonnelTypes(),
-      getMenuTypes(),
+      listPersonnelTypes(),
+      listMenuTypes(),
     ]);
 
     if (personnelRes.status === 'fulfilled') {
-      const val = personnelRes.value;
-      const pData = Array.isArray(val) ? val : val?.data;
-      personnelList.value = Array.isArray(pData) ? pData : [];
+      personnelList.value = unwrapDataArray(personnelRes.value);
     } else {
       const reason = personnelRes.reason;
       const msg = messageForApiError(reason, 'No se pudo cargar el personal del sector.');
@@ -167,8 +165,7 @@ async function loadInitialData() {
     }
 
     if (quotasRes.status === 'fulfilled') {
-      const qVal = quotasRes.value;
-      quotas.value = Array.isArray(qVal) ? qVal : qVal?.data || [];
+      quotas.value = unwrapDataArray(quotasRes.value);
     } else if (isRetryableApiError(quotasRes.reason)) {
       loadError.value = messageForApiError(
         quotasRes.reason,
@@ -178,8 +175,7 @@ async function loadInitialData() {
     }
 
     if (typesRes.status === 'fulfilled') {
-      const tVal = typesRes.value?.data || typesRes.value || [];
-      const typesList = Array.isArray(tVal) ? tVal : [];
+      const typesList = typesRes.value;
       const resType = typesList.find((t) => t.name?.toLowerCase() === 'residente');
       if (resType) residenteTypeId.value = resType.id;
       const fType = typesList.find((t) => t.name?.toLowerCase() === 'personal fijo');
@@ -187,8 +183,7 @@ async function loadInitialData() {
     }
 
     if (menusRes.status === 'fulfilled') {
-      const mVal = menusRes.value?.data || menusRes.value || [];
-      menuTypes.value = Array.isArray(mVal) ? mVal : [];
+      menuTypes.value = menusRes.value;
     }
 
     // Si viene en modo edición (?edit=ID), precargar los datos del pedido
@@ -199,11 +194,14 @@ async function loadInitialData() {
           periodicity.value = 'diaria';
           singleDate.value = existing.load_date;
 
-          const loadedMeals = { 1: [], 2: [], 3: [], 4: [] };
+          const loadedMeals = buildEmptySelectedMeals();
           for (const req of existing.requests || []) {
             const mId = req.meal_type_id;
             const pId = req.personnel_id;
-            if (loadedMeals[mId] && !loadedMeals[mId].includes(pId)) {
+            if (!loadedMeals[mId]) {
+              loadedMeals[mId] = [];
+            }
+            if (!loadedMeals[mId].includes(pId)) {
               loadedMeals[mId].push(pId);
             }
             const exists = personnelList.value.some((p) => p.id === pId);
@@ -214,12 +212,7 @@ async function loadInitialData() {
               } catch {
                 // Fallback si falla la llamada puntual
               }
-              const pType = personData?.personnel_type?.name;
-              const isRes = pType
-                ? pType.toLowerCase() === 'residente'
-                : personData?.is_resident !== undefined
-                  ? Boolean(personData.is_resident)
-                  : true; // Fallback: quien no esté precargado del sector es comensal externo / residente
+              const isRes = personData ? isResidentPerson(personData) : true; // Fallback: quien no esté precargado del sector es comensal externo / residente
               personnelList.value.push({
                 id: pId,
                 first_name: personData?.first_name || req.personnel_first_name || '',
@@ -300,11 +293,9 @@ function handleSelectAllMeal(mealId) {
   fieldErrors.value.meals = '';
   const currentList = selectedMeals.value[mealId] || [];
   const mealObj = mealHours.value.find((m) => m.id === mealId);
-  const isLunch = mealObj?.name?.toLowerCase() === 'almuerzo' || Number(mealId) === 2;
+  const isLunch = isLunchMeal(mealObj || mealId);
   const targetPeople = isLunch
-    ? personnelList.value.filter(
-        (p) => !(p.personnel_type?.name?.toLowerCase() === 'residente' || p.is_resident === true),
-      )
+    ? personnelList.value.filter((p) => !isResidentPerson(p))
     : personnelList.value;
   const allIds = targetPeople.map((p) => p.id);
   const allSelected =
@@ -326,11 +317,8 @@ function handleSelectAllMeal(mealId) {
 function handleSelectAllPerson(personId) {
   fieldErrors.value.meals = '';
   const person = personnelList.value.find((p) => p.id === personId);
-  const isRes =
-    person?.personnel_type?.name?.toLowerCase() === 'residente' || person?.is_resident === true;
-  const targetIds = mealHours.value
-    .filter((m) => !(isRes && (m.name?.toLowerCase() === 'almuerzo' || Number(m.id) === 2)))
-    .map((m) => m.id);
+  const isRes = isResidentPerson(person);
+  const targetIds = mealHours.value.filter((m) => !(isRes && isLunchMeal(m))).map((m) => m.id);
   const hasAll = targetIds.every((mId) => (selectedMeals.value[mId] || []).includes(personId));
 
   mealHours.value.forEach((m) => {
@@ -370,9 +358,7 @@ async function reloadSectorPersonnelPreservingResidents() {
   const sectorId = sessionStore.user?.sector?.id;
   if (!sectorId) return;
 
-  const keptResidents = personnelList.value.filter(
-    (p) => p.personnel_type?.name === 'Residente' || p.is_resident === true,
-  );
+  const keptResidents = personnelList.value.filter((p) => isResidentPerson(p));
 
   const sectorPeople = await loadAllSectorPersonnel(sectorId);
   const byId = new Map(sectorPeople.map((p) => [p.id, p]));
@@ -540,7 +526,13 @@ async function handleSubmit() {
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>
         <h1 class="h3 mb-0">
-          {{ isEditing ? 'Modificar Pedido' : 'Carga de Pedidos de Comida' }}
+          {{
+            isEditing
+              ? singleDate
+                ? `Editar Pedido del ${toDisplayDate(singleDate)}`
+                : 'Editar Pedido'
+              : 'Carga de Pedidos de Comida'
+          }}
         </h1>
         <div class="text-muted small">
           Sector a cargo:
@@ -788,7 +780,7 @@ async function handleSubmit() {
       :show="showPersonnelModal"
       :person="personnelToEdit"
       :sector="sessionStore.user?.sector || { id: 0, name: '' }"
-      :personnel-type-id="fijoTypeId || 1"
+      :personnel-type-id="fijoTypeId"
       :menu-types="menuTypes"
       @close="showPersonnelModal = false"
       @saved="handlePersonnelSaved"

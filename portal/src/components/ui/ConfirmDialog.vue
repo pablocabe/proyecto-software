@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, nextTick } from 'vue';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 
 const props = defineProps({
   title: {
@@ -25,12 +25,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['confirm', 'cancel']);
-const modalRef = ref(null);
-
-onMounted(async () => {
-  await nextTick();
-  modalRef.value?.focus();
-});
+const { modalRef } = useModalFocus();
 
 function handleCancel() {
   if (props.pending) return;
