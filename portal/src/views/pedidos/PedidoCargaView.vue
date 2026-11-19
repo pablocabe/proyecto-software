@@ -727,12 +727,7 @@ async function handleSubmit() {
         No se pudieron cargar los cupos del sector. La estimación Regular/Excepción no está
         disponible hasta que se puedan obtener.
       </div>
-      <QuotaSummary
-        v-else
-        :meal-hours="mealHours"
-        :estimates="estimates"
-        :menu-counts="menuCounts"
-      />
+      <QuotaSummary :meal-hours="mealHours" :estimates="estimates" :menu-counts="menuCounts" />
 
       <!-- Grilla interactiva de comidas -->
       <PersonMealGrid
