@@ -15,6 +15,8 @@ defineProps({
   mealTypes: { type: Array, default: () => [] },
   menuTypes: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
+  /** Deshabilita Aplicar/Limpiar sin mostrar «Consultando...» (p. ej. evolución en curso). */
+  busy: { type: Boolean, default: false },
   hasActiveFilters: { type: Boolean, default: false },
 });
 
@@ -165,7 +167,7 @@ const emit = defineEmits([
               type="button"
               class="btn btn-outline-secondary"
               style="min-width: 0"
-              :disabled="loading || !hasActiveFilters"
+              :disabled="loading || busy || !hasActiveFilters"
               @click="emit('clear')"
             >
               Limpiar filtros
@@ -175,7 +177,7 @@ const emit = defineEmits([
               type="submit"
               class="btn btn-primary"
               style="min-width: 0"
-              :disabled="loading"
+              :disabled="loading || busy"
             >
               {{ loading ? 'Consultando...' : 'Aplicar filtros' }}
             </button>

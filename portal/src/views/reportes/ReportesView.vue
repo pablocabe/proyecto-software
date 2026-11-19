@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 
 import ReportFilters from '../../components/reportes/ReportFilters.vue';
 import ReportKpis from '../../components/reportes/ReportKpis.vue';
@@ -21,7 +21,7 @@ import { listSectors } from '../../services/sectors.js';
 import { listMenuTypes } from '../../services/quotas.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { formatPeriodKey } from '../../utils/dates.js';
-import { messageForApiError } from '../../utils/httpErrors.js';
+import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 
 const feedback = useFeedbackStore();
 
@@ -73,6 +73,7 @@ const sectors = ref([]);
 const mealTypes = ref([]);
 const menuTypes = ref([]);
 const catalogsError = ref('');
+const catalogsErrorRetryable = ref(false);
 const requestsSummary = ref(null);
 const authorizationsSummary = ref(null);
 const deliveriesSummary = ref(null);
@@ -81,6 +82,17 @@ const evolutionSummary = ref(null);
 const evolutionGrouping = ref('dia');
 const evolutionLoading = ref(false);
 const reportsError = ref('');
+const reportsErrorRetryable = ref(false);
+
+let applyReqSeq = 0;
+let evolutionReqSeq = 0;
+
+function invalidatePendingReports() {
+  applyReqSeq += 1;
+  evolutionReqSeq += 1;
+  loading.value = false;
+  evolutionLoading.value = false;
+}
 
 const mealColumns = [
   { key: 'meal', label: 'Comida' },
@@ -187,6 +199,13 @@ function clearDateErrors() {
   dateErrors.endDate = '';
 }
 
+watch(
+  () => [filters.startDate, filters.endDate],
+  () => {
+    clearDateErrors();
+  },
+);
+
 function validateDateRange() {
   clearDateErrors();
 
@@ -240,15 +259,36 @@ function buildFilterParams(source, extra = {}) {
   };
 }
 
-async function applyFilters() {
+function clearReportsError() {
   reportsError.value = '';
+  reportsErrorRetryable.value = false;
+}
+
+function setReportsError(error, fallback, { allowRetry = true } = {}) {
+  reportsError.value = messageForApiError(error, fallback);
+  reportsErrorRetryable.value = allowRetry && isRetryableApiError(error);
+}
+
+function retryReports() {
+  if (hasAppliedFilters.value && requestsSummary.value) {
+    return loadEvolution();
+  }
+  return applyFilters();
+}
+
+async function applyFilters() {
+  clearReportsError();
 
   if (!validateDateRange()) {
     focusFirstDateError();
     return;
   }
 
+  const seq = ++applyReqSeq;
+  evolutionReqSeq += 1;
+  evolutionLoading.value = false;
   loading.value = true;
+  clearSummaries();
   const params = buildFilterParams(filters);
 
   try {
@@ -261,6 +301,8 @@ async function applyFilters() {
         getRequestsSummary({ ...params, agrupamiento: evolutionGrouping.value }),
       ]);
 
+    if (seq !== applyReqSeq) return;
+
     requestsSummary.value = requests;
     authorizationsSummary.value = authorizations;
     deliveriesSummary.value = deliveries;
@@ -268,37 +310,47 @@ async function applyFilters() {
     evolutionSummary.value = evolutionReport;
     appliedFilters.value = snapshotFilters(filters);
   } catch (error) {
+    if (seq !== applyReqSeq) return;
     clearSummaries();
     appliedFilters.value = null;
-    reportsError.value = messageForApiError(error, 'No se pudieron cargar los reportes.');
+    setReportsError(error, 'No se pudieron cargar los reportes.');
   } finally {
-    loading.value = false;
+    if (seq === applyReqSeq) {
+      loading.value = false;
+    }
   }
 }
 
 async function loadEvolution() {
-  if (!appliedFilters.value) return;
+  if (!appliedFilters.value || loading.value) return;
 
+  const seq = ++evolutionReqSeq;
   evolutionLoading.value = true;
-  reportsError.value = '';
+  clearReportsError();
   try {
-    evolutionSummary.value = await getRequestsSummary(
+    const evolutionReport = await getRequestsSummary(
       buildFilterParams(appliedFilters.value, { agrupamiento: evolutionGrouping.value }),
     );
+    if (seq !== evolutionReqSeq) return;
+    evolutionSummary.value = evolutionReport;
   } catch (error) {
+    if (seq !== evolutionReqSeq) return;
     evolutionSummary.value = null;
-    reportsError.value = messageForApiError(error, 'No se pudo cargar la evolución de pedidos.');
+    setReportsError(error, 'No se pudo cargar la evolución de pedidos.');
   } finally {
-    evolutionLoading.value = false;
+    if (seq === evolutionReqSeq) {
+      evolutionLoading.value = false;
+    }
   }
 }
 
 async function exportReport(type) {
-  reportsError.value = '';
+  clearReportsError();
 
   if (!appliedFilters.value) {
     const msg = 'Aplicá los filtros antes de exportar el CSV.';
     reportsError.value = msg;
+    reportsErrorRetryable.value = false;
     feedback.error(msg);
     return;
   }
@@ -309,27 +361,29 @@ async function exportReport(type) {
     await downloadSummaryCsv(type, buildFilterParams(appliedFilters.value));
     feedback.success('Reporte CSV descargado con éxito.');
   } catch (error) {
-    const msg = messageForApiError(error, 'No se pudo exportar el reporte.');
-    reportsError.value = msg;
-    feedback.error(msg);
+    // Export: mensaje visible, sin botón Reintentar (se puede volver a elegir el CSV).
+    setReportsError(error, 'No se pudo exportar el reporte.', { allowRetry: false });
+    feedback.error(reportsError.value);
   } finally {
     exporting.value = false;
   }
 }
 
 function clearFilters() {
+  invalidatePendingReports();
   Object.keys(filters).forEach((key) => {
     filters[key] = '';
   });
   clearSummaries();
   appliedFilters.value = null;
   clearDateErrors();
-  reportsError.value = '';
+  clearReportsError();
   evolutionGrouping.value = 'dia';
 }
 
 async function loadCatalogs() {
   catalogsError.value = '';
+  catalogsErrorRetryable.value = false;
 
   try {
     const [sectorsData, menusData, mealsData] = await Promise.all([
@@ -349,6 +403,7 @@ async function loadCatalogs() {
       error,
       'No se pudieron cargar los catálogos de filtros.',
     );
+    catalogsErrorRetryable.value = isRetryableApiError(error);
   }
 }
 
@@ -373,6 +428,7 @@ onMounted(() => {
     >
       <span>{{ catalogsError }}</span>
       <button
+        v-if="catalogsErrorRetryable"
         type="button"
         class="btn btn-outline-warning btn-sm"
         style="min-width: 0"
@@ -396,6 +452,7 @@ onMounted(() => {
       :meal-types="mealTypes"
       :menu-types="menuTypes"
       :loading="loading"
+      :busy="evolutionLoading"
       :has-active-filters="hasActiveFilters"
       @apply="applyFilters"
       @clear="clearFilters"
@@ -410,7 +467,7 @@ onMounted(() => {
           data-bs-display="static"
           aria-expanded="false"
           aria-haspopup="true"
-          :disabled="loading || exporting || !hasAppliedFilters"
+          :disabled="loading || evolutionLoading || exporting || !hasAppliedFilters"
         >
           <span
             v-if="exporting"
@@ -433,7 +490,7 @@ onMounted(() => {
             <button
               type="button"
               class="dropdown-item py-2"
-              :disabled="exporting || !hasAppliedFilters"
+              :disabled="loading || evolutionLoading || exporting || !hasAppliedFilters"
               @click="exportReport('requests')"
             >
               <div class="fw-semibold">Resumen de pedidos</div>
@@ -444,7 +501,7 @@ onMounted(() => {
             <button
               type="button"
               class="dropdown-item py-2"
-              :disabled="exporting || !hasAppliedFilters"
+              :disabled="loading || evolutionLoading || exporting || !hasAppliedFilters"
               @click="exportReport('authorizations')"
             >
               <div class="fw-semibold">Resumen de autorizaciones</div>
@@ -455,7 +512,7 @@ onMounted(() => {
             <button
               type="button"
               class="dropdown-item py-2"
-              :disabled="exporting || !hasAppliedFilters"
+              :disabled="loading || evolutionLoading || exporting || !hasAppliedFilters"
               @click="exportReport('deliveries')"
             >
               <div class="fw-semibold">Resumen de entregas</div>
@@ -473,12 +530,12 @@ onMounted(() => {
     >
       <span>{{ reportsError }}</span>
       <button
-        v-if="filters.startDate && filters.endDate"
+        v-if="reportsErrorRetryable"
         type="button"
         class="btn btn-outline-danger btn-sm"
         style="min-width: 0"
         :disabled="loading || evolutionLoading || exporting"
-        @click="applyFilters"
+        @click="retryReports"
       >
         Reintentar
       </button>
@@ -559,7 +616,7 @@ onMounted(() => {
         :loading="loading"
       />
 
-      <div v-if="evolutionSummary" class="mt-3 mb-2">
+      <div class="mt-3 mb-2">
         <label for="evolution-grouping" class="form-label small fw-semibold">
           Agrupar evolución por:
         </label>
@@ -580,7 +637,6 @@ onMounted(() => {
       <EvolutionChart v-if="evolutionSummary" :groups="evolutionSummary.groups || []" />
 
       <ReportTable
-        v-if="evolutionSummary"
         title="Pedidos por período"
         :columns="evolutionColumns"
         :rows="evolutionRows"
