@@ -11,7 +11,7 @@ from core.constants.authorizations import (
     AUTHORIZATION_STATUS_RECHAZADA,
     AUTHORIZATION_STATUSES,
 )
-from core.utils.dates import parse_iso_datetime, parse_optional_date
+from core.utils.dates import parse_iso_datetime, parse_optional_date, today_ar
 
 
 class AuthorizationItemDTO(BaseModel):
@@ -184,7 +184,7 @@ class ResidentLunchesDTO(BaseModel):
                 "date_range_invalid",
                 "end_date cannot be earlier than start_date",
             )
-        today = date.today()
+        today = today_ar()
         if self.start_date < today or self.end_date < today:
             raise PydanticCustomError(
                 "date_in_past",

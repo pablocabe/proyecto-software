@@ -1,12 +1,25 @@
 """Utilidades para parseo y formateo de fechas."""
 
 from datetime import datetime, date, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from core.constants.orders import (
     PERIODICITY_DAILY,
     PERIODICITY_MONTHLY,
     PERIODICITY_WEEKLY,
 )
+
+ZONA_AR = ZoneInfo("America/Argentina/Buenos_Aires")
+
+
+def today_ar() -> date:
+    """Retorna la fecha actual en la zona horaria de Argentina."""
+    return datetime.now(ZONA_AR).date()
+
+
+def now_ar() -> datetime:
+    """Retorna la fecha y hora actual en la zona horaria de Argentina."""
+    return datetime.now(ZONA_AR)
 
 
 def parse_optional_date(date_string: str | None, default: date | None = None) -> date | None:

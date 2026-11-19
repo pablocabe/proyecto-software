@@ -74,7 +74,9 @@ def _normalize_quota_payload(payload: dict, current_quota=None) -> dict:
 
 
 def _business_validation_error(error: QuotaValidationError):
-    """Convierte los errores del servicio en una respuesta JSON según el estándar REST del proyecto."""
+    """Convierte los errores del servicio en una respuesta JSON según el estándar REST
+    del proyecto.
+    """
     fields = {field: [code] for field, code in error.errors.items()}
     codes = set(error.errors.values())
 

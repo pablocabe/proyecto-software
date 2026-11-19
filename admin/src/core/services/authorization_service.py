@@ -38,6 +38,7 @@ from core.utils.dates import (
     next_monotonic_utc,
     parse_iso_datetime,
     same_instant_ms,
+    today_ar,
 )
 from core.validators.authorization_validator import AuthorizationItemDTO
 
@@ -81,7 +82,7 @@ class AuthorizationService:
     @staticmethod
     def _is_past_order(order: Order) -> bool:
         """Determina si un pedido corresponde a un día anterior a la fecha actual."""
-        today = date.today()
+        today = today_ar()
         if order.load_date < today:
             return True
         if order.requests and any(r.meal_date < today for r in order.requests):
@@ -216,7 +217,7 @@ class AuthorizationService:
         """
         order = OrderService.get_with_full_details(order_id)
         if not order:
-            raise AuthorizationNotFoundError(f"El pedido con ID {order_id} no existe.")
+            raise AuthorizationNotFoundError("El pedido solicitado no existe.")
 
         totals = AuthorizationService.calculate_order_totals(order)
 
@@ -300,7 +301,7 @@ class AuthorizationService:
 
         order = OrderService.get_with_full_details(order_id)
         if not order:
-            raise AuthorizationNotFoundError(f"El pedido con ID {order_id} no existe.")
+            raise AuthorizationNotFoundError("El pedido solicitado no existe.")
 
         current_status = OrderService.get_order_status(order)
         if order.rejection_reason or current_status == ORDER_STATUS_RECHAZADO:
@@ -348,7 +349,7 @@ class AuthorizationService:
                 raise AuthorizationBadRequestError(
                     {
                         "request_detail_id": (
-                            f"La solicitud {req_id} no pertenece al pedido ID {order_id}."
+                            "La solicitud indicada no pertenece al pedido en revisión."
                         )
                     }
                 )
@@ -432,7 +433,7 @@ class AuthorizationService:
 
         order = OrderService.get_with_full_details(order_id)
         if not order:
-            raise AuthorizationNotFoundError(f"El pedido con ID {order_id} no existe.")
+            raise AuthorizationNotFoundError("El pedido solicitado no existe.")
 
         if AuthorizationService._is_past_order(order):
             raise AuthorizationConflictError(
@@ -752,9 +753,9 @@ class AuthorizationService:
         try:
             PersonnelService.get(person_id)
         except PersonnelNotFoundError:
-            raise AuthorizationNotFoundError(f"La persona con ID {person_id} no existe.")
+            raise AuthorizationNotFoundError("La persona solicitada no existe.")
 
-        target_date = meal_date or date.today()
+        target_date = meal_date or today_ar()
         results, _total = AuthorizationService.get_authorized_meals(
             person_id=person_id,
             pending_only=True,
@@ -840,7 +841,7 @@ class AuthorizationService:
         """
         AuthorizationService._validate_authorizer(authorizer_id, "authorization_update")
 
-        today = date.today()
+        today = today_ar()
         if end_date < start_date:
             raise AuthorizationBadRequestError("El rango de fechas es inválido.")
         if start_date < today or end_date < today:

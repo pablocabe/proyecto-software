@@ -537,15 +537,9 @@ class SummaryService:
         """Métricas del JSON → columnas CSV en español."""
         if isinstance(source, dict):
             return {
-                "pedidas": source.get(
-                    "requested", source.get("total_requested", "")
-                ),
-                "autorizadas": source.get(
-                    "authorized", source.get("total_authorized", "")
-                ),
-                "entregadas": source.get(
-                    "delivered", source.get("total_delivered", "")
-                ),
+                "pedidas": source.get("requested", source.get("total_requested", "")),
+                "autorizadas": source.get("authorized", source.get("total_authorized", "")),
+                "entregadas": source.get("delivered", source.get("total_delivered", "")),
                 "diferencia": source.get("difference", ""),
                 "regulares": source.get("regular", ""),
                 "excepciones": source.get("exception", ""),
@@ -563,7 +557,10 @@ class SummaryService:
 
     @staticmethod
     def csv_table(summary: dict[str, Any]) -> tuple[list[str], list[dict[str, Any]]]:
-        """Las mismas cifras del JSON, en filas con encabezados en español. La primera es el total."""
+        """Las mismas cifras del JSON, en filas con encabezados en español.
+
+        La primera fila es el total.
+        """
         fields = [
             "agrupamiento",
             "tipo",
