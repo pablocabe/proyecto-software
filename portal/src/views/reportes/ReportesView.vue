@@ -405,21 +405,36 @@ async function loadCatalogs() {
   catalogsError.value = '';
   catalogsErrorRetryable.value = false;
 
-  try {
-    const [sectorsData, menusData] = await Promise.all([listSectors(), listMenuTypes()]);
+  const [sectorsResult, menusResult] = await Promise.allSettled([
+    listSectors({ status: 'todos' }),
+    listMenuTypes(),
+  ]);
 
-    sectors.value = sectorsData;
-    menuTypes.value = menusData;
-  } catch (error) {
-    sectors.value = [];
-    menuTypes.value = [];
-    const msg = messageForApiError(error, 'No se pudieron cargar los catálogos de filtros.');
-    if (isRetryableApiError(error)) {
-      catalogsError.value = msg;
-      catalogsErrorRetryable.value = true;
-    } else {
-      feedback.error(msg);
-    }
+  sectors.value = sectorsResult.status === 'fulfilled' ? sectorsResult.value : [];
+  menuTypes.value = menusResult.status === 'fulfilled' ? menusResult.value : [];
+
+  const failed = [];
+
+  if (sectorsResult.status === 'rejected') {
+    failed.push({ name: 'sectores', error: sectorsResult.reason });
+  }
+
+  if (menusResult.status === 'rejected') {
+    failed.push({ name: 'tipos de menú', error: menusResult.reason });
+  }
+
+  if (failed.length === 0) {
+    return;
+  }
+
+  const message = `No se pudieron cargar: ${failed.map((item) => item.name).join(' y ')}.`;
+  const retryable = failed.some((item) => isRetryableApiError(item.error));
+
+  if (retryable) {
+    catalogsError.value = message;
+    catalogsErrorRetryable.value = true;
+  } else {
+    feedback.error(message);
   }
 }
 
