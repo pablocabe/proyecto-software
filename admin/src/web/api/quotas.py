@@ -58,7 +58,7 @@ def _quota_dict(quota) -> dict:
 
 
 def _business_validation_error(error: QuotaValidationError):
-    """Convierte los errores del servicio en una respuesta JSON según el estándar REST del proyecto."""
+    """Convierte errores del servicio en JSON según el estándar REST del proyecto."""
     fields = {field: [code] for field, code in error.errors.items()}
 
     if "quota_already_exists" in error.errors.values():

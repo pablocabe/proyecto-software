@@ -220,7 +220,8 @@ class RequestDetailService:
                 sector = SectorService.find_by_id(sector_id)
                 sector_name = sector.name if sector else f"ID {sector_id}"
                 raise OrderBadRequestError(
-                    f"No hay cupo configurado para la comida '{meal_name}' en el sector '{sector_name}'. "
+                    f"No hay cupo configurado para la comida '{meal_name}' "
+                    f"en el sector '{sector_name}'. "
                     "Configurá un cupo antes de realizar el pedido."
                 )
 

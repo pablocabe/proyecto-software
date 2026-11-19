@@ -345,10 +345,7 @@ function handleConfirm() {
               </div>
             </div>
 
-            <div
-              v-if="quotasFetching"
-              class="text-muted small py-2"
-            >
+            <div v-if="quotasFetching" class="text-muted small py-2">
               Cargando cupos del sector…
             </div>
 
@@ -413,9 +410,7 @@ function handleConfirm() {
               class="form-control"
               :class="{ 'is-invalid': Boolean(amountError) }"
               placeholder="Ej: 15"
-              :disabled="
-                loading || !canUseMeals || (!isEditing && availableMealTypes.length === 0)
-              "
+              :disabled="loading || !canUseMeals || (!isEditing && availableMealTypes.length === 0)"
               aria-describedby="quotaAmountFeedback quotaAmountHelp"
               required
             />

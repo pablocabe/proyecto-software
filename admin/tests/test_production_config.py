@@ -1,6 +1,5 @@
 """Pruebas del principio Fail-Fast en la configuración de producción (§devolución docente)."""
 
-import os
 import pytest
 from web import create_app
 from web.config import ProductionConfig
@@ -94,5 +93,3 @@ def test_production_succeeds_with_vault_config_system_secret_key(monkeypatch):
 
     app = create_app("production")
     assert app.config["SECRET_KEY"] == valid_secret
-
-
