@@ -245,6 +245,8 @@ async function loadInitialData() {
         }
         feedback.error(messageForApiError(err, 'No se pudo cargar el pedido para edición.'));
       }
+    } else {
+      selectedMeals.value = buildEmptySelectedMeals();
     }
   } catch (error) {
     const msg = messageForApiError(error, 'Error al cargar datos del sector.');
@@ -261,6 +263,20 @@ async function loadInitialData() {
 onMounted(() => {
   loadInitialData();
 });
+
+watch(
+  () => route.query.edit,
+  (newVal, oldVal) => {
+    if (newVal !== oldVal) {
+      conflictDates.value = [];
+      residentConflict.value = null;
+      if (!newVal) {
+        singleDate.value = getFirstAvailableDate(cutoffTime.value);
+      }
+      loadInitialData();
+    }
+  },
+);
 
 // Cuando cambia la periodicidad, ajustamos las fechas por defecto
 watch(periodicity, (newVal) => {
