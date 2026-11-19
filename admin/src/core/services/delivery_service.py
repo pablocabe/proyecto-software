@@ -19,12 +19,12 @@ from core.exceptions.delivery import (
 )
 from core.models.delivery import Delivery
 from core.models.request_detail import RequestDetail
-from core.repositories.authorization_repository import AuthorizationRepository
 from core.repositories.delivery_repository import DeliveryRepository
+from core.services.authorization_service import AuthorizationService
 from core.services.request_detail_service import RequestDetailService
 from core.services.user_service import UserService
 from core.constants.authorizations import AUTHORIZATION_STATUS_AUTORIZADA
-from core.utils.dates import format_api_date, format_iso_datetime
+from core.utils.dates import format_api_date, format_iso_datetime, today_ar
 
 
 class DeliveryService:
@@ -114,7 +114,7 @@ class DeliveryService:
             person = included_people[pickup_person_id]
             if person is not None:
                 return f"{person.first_name} {person.last_name} (DNI {person.dni})"[:100]
-            return f"ID {pickup_person_id}"
+            return "Comensal registrado"
 
         if pickup_person:
             if pickup_dni:
@@ -160,7 +160,7 @@ class DeliveryService:
         if not user or not user.is_active:
             raise DeliveryForbiddenError("El usuario operador no existe o se encuentra inactivo.")
 
-        today = date.today()
+        today = today_ar()
         target_date = meal_date or today
         if meal_date is not None and meal_date != today:
             raise DeliveryValidationError("Solo se pueden registrar entregas para la fecha actual.")
@@ -172,7 +172,7 @@ class DeliveryService:
             for rid in request_detail_ids:
                 req = RequestDetailService.get_by_id(rid)
                 if not req:
-                    raise DeliveryValidationError(f"La solicitud con ID {rid} no existe.")
+                    raise DeliveryValidationError("La solicitud indicada no existe.")
                 details_to_deliver.append(req)
         elif person_ids:
             if not meal_type_id:
@@ -183,8 +183,8 @@ class DeliveryService:
                 req = RequestDetailService.find_by_person_date_meal(pid, target_date, meal_type_id)
                 if not req:
                     raise DeliveryValidationError(
-                        f"No se encontró solicitud para la persona ID {pid} en la fecha "
-                        f"{format_api_date(target_date)} y comida {meal_type_id}."
+                        f"No se encontró solicitud para la persona en la fecha "
+                        f"{format_api_date(target_date)} y comida seleccionada."
                     )
                 details_to_deliver.append(req)
         else:
@@ -207,7 +207,7 @@ class DeliveryService:
             person_name = (
                 f"{req.personnel.first_name} {req.personnel.last_name}"
                 if req.personnel
-                else f"ID {req.personnel_id}"
+                else "Comensal"
             )
 
             # 1. Validar que la comida sea de la fecha actual
@@ -220,7 +220,7 @@ class DeliveryService:
             # 2. Validar que tenga autorización y que esté 'Autorizada' (enunciado: HTTP 400)
             if not auth or auth.status != AUTHORIZATION_STATUS_AUTORIZADA:
                 raise DeliveryBadRequestError(
-                    f"La vianda de '{person_name}' (solicitud #{req.id}) no cuenta con "
+                    f"La vianda de '{person_name}' no cuenta con "
                     "autorización vigente para esta fecha."
                 )
 
@@ -228,8 +228,8 @@ class DeliveryService:
             existing_delivery = DeliveryRepository.get_by_authorization_id(auth.id)
             if existing_delivery is not None or auth.delivery is not None:
                 raise DeliveryConflictError(
-                    f"La comida autorizada para '{person_name}' (solicitud #{req.id}) ya fue "
-                    "entregada previamente."
+                    f"La comida autorizada para '{person_name}' ya fue " "entregada previamente.",
+                    fields={"request_detail_id": [req.id]},
                 )
 
             delivery = Delivery(
@@ -260,7 +260,7 @@ class DeliveryService:
         """Obtiene el detalle completo de una entrega."""
         delivery = DeliveryRepository.get_by_id(delivery_id)
         if not delivery:
-            raise DeliveryNotFoundError(f"La entrega con ID {delivery_id} no existe.")
+            raise DeliveryNotFoundError("La entrega solicitada no existe.")
         return DeliveryService._serialize_delivery(delivery)
 
     @staticmethod
@@ -293,9 +293,9 @@ class DeliveryService:
 
         Discriminado por tipo de comida y tipo de menú.
         """
-        the_date = target_date or date.today()
+        the_date = target_date or today_ar()
 
-        authorized_meals, _total = AuthorizationRepository.get_authorized_meals(
+        authorized_meals, _total = AuthorizationService.get_authorized_meals(
             specific_date=the_date,
             meal_type_id=meal_type_id,
             sector_id=sector_id,
@@ -307,10 +307,10 @@ class DeliveryService:
         total_authorized = len(authorized_meals)
         total_delivered = 0
 
-        for req in authorized_meals:
-            meal_name = req.meal_type.type if req.meal_type else str(req.meal_type_id)
-            menu_name = req.menu_type.name if req.menu_type else str(req.menu_type_id)
-            is_delivered = req.authorization.delivery is not None
+        for item in authorized_meals:
+            meal_name = item.get("meal_type") or str(item.get("meal_type_id"))
+            menu_name = item.get("menu_type") or str(item.get("menu_type_id"))
+            is_delivered = bool(item.get("is_delivered"))
 
             if meal_name not in by_meal:
                 by_meal[meal_name] = {"authorized": 0, "delivered": 0}

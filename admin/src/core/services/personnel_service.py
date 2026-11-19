@@ -19,7 +19,6 @@ from core.exceptions.personnel import (
 from core.models.personnel import Personnel
 from core.models.user import User
 from core.repositories.personnel_repository import PersonnelRepository
-from core.repositories.user_repository import UserRepository
 from core.services.menu_type_service import MenuTypeService
 from core.services.personnel_type_service import PersonnelTypeService
 from core.services.role_service import RoleService
@@ -42,6 +41,11 @@ class PersonnelService:
     def get_by_ids(personnel_ids: set[int]) -> list[Personnel]:
         """Lista las personas cuyos ids están en el conjunto."""
         return PersonnelRepository.get_by_ids(personnel_ids)
+
+    @staticmethod
+    def find_by_dni(dni: str) -> Personnel | None:
+        """Obtiene una persona por DNI a través de su repositorio."""
+        return PersonnelRepository.get_by_dni(dni)
 
     @staticmethod
     def list_active_residents() -> list[Personnel]:
@@ -521,14 +525,16 @@ class PersonnelService:
         current = PersonnelRepository.get_by_id(person_id) if person_id is not None else None
         own_user_id = current.user_id if current is not None else None
 
+        from core.services.user_service import UserService
+
         existing = PersonnelRepository.get_by_dni(data.dni)
         if existing is not None and existing.id != person_id:
             if existing.user_id is not None:
-                linked = UserRepository.get_by_id(existing.user_id)
+                linked = UserService.find_by_id(existing.user_id)
                 return PersonnelService._jefe_conflict(linked, data.sector_id)
             return "dni_taken"
 
-        user = UserRepository.get_by_dni(data.dni)
+        user = UserService.find_by_dni(data.dni)
         if user is not None and user.id != own_user_id:
             return PersonnelService._jefe_conflict(user, data.sector_id)
 
