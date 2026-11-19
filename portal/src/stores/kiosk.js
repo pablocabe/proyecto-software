@@ -40,16 +40,34 @@ export const useKioskStore = defineStore('kiosk', () => {
     }, durationMs);
   }
 
-  // 409: "... (solicitud #123) ...". Saca ese ítem y agrega el nombre de comida si falta.
+  // 409: Conflicto por comida ya entregada. Saca ese ítem del carrito y agrega el nombre de comida.
   function handleDeliveryConflict(error) {
     let msg = messageForApiError(error, 'Esa vianda ya fue entregada.');
-    const match = msg.match(/solicitud\s*#(\d+)/i);
-    if (match) {
-      const rid = Number(match[1]);
+
+    // 1. Extraer ID estructurado desde fields (API REST estándar del proyecto)
+    let rid = null;
+    const fieldId = error?.fields?.request_detail_id;
+    if (Array.isArray(fieldId) && fieldId.length > 0) {
+      rid = Number(fieldId[0]);
+    } else if (typeof fieldId === 'number' || typeof fieldId === 'string') {
+      rid = Number(fieldId);
+    }
+
+    // 2. Fallback regex en caso de mensajes históricos
+    if (rid == null) {
+      const match = msg.match(/solicitud\s*#(\d+)/i);
+      if (match) {
+        rid = Number(match[1]);
+      }
+    }
+
+    if (rid != null) {
       const item = cart.value.find((entry) => entry.request_detail_id === rid);
       if (item) {
         cart.value = cart.value.filter((entry) => entry.request_detail_id !== rid);
-        if (!msg.includes(item.mealName)) msg = `${msg} (${item.mealName})`;
+        if (!msg.includes(item.mealName)) {
+          msg = `${msg} (${item.mealName})`;
+        }
       }
     }
     setErrorMessage(msg, 8000);
