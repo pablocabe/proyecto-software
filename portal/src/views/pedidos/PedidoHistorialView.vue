@@ -59,7 +59,7 @@ const menuTypes = ref([]);
 const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 
 // Horario de corte
-const cutoffTime = computed(() => configStore.orderCutoff || '18:00');
+const cutoffTime = computed(() => configStore.orderCutoff);
 
 // Modal de detalle
 const selectedOrderId = ref(null);

@@ -1,11 +1,12 @@
 <!-- Banner informativo del horario de corte de pedidos -->
 <script setup>
 import { computed } from 'vue';
+import { DEFAULT_ORDER_CUTOFF } from '../../../utils/cutoff.js';
 
 const props = defineProps({
   cutoffTime: {
     type: String,
-    default: '18:00',
+    default: DEFAULT_ORDER_CUTOFF,
   },
   isOpen: {
     type: Boolean,
@@ -33,8 +34,7 @@ const bannerClass = computed(() => {
         cargar ni modificar pedidos para este día.
       </div>
       <div v-else class="small text-muted">
-        A las {{ cutoffTime }}:00 en punto la fecha sigue abierta. Recuerde confirmar antes del
-        cierre.
+        A las {{ cutoffTime }} en punto la fecha sigue abierta. Recuerde confirmar antes del cierre.
       </div>
     </div>
   </div>

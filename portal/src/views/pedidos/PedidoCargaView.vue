@@ -73,7 +73,7 @@ const endDate = ref('');
 const excludedDates = ref([]); // array de strings YYYY-MM-DD
 
 // Horario de corte
-const cutoffTime = computed(() => configStore.orderCutoff || '18:00');
+const cutoffTime = computed(() => configStore.orderCutoff);
 const minOrderDate = computed(() => getFirstAvailableDate(cutoffTime.value));
 const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 
