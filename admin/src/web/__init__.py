@@ -94,6 +94,10 @@ def create_app(env="development", static_folder="../../static"):
         endpoint = request.endpoint
         if endpoint is None or endpoint == "static":
             return None
+        # Preflight CORS: no es operación de negocio. Si OPTIONS recibe 503, el
+        # browser reporta error CORS en lugar del mantenimiento real.
+        if request.method == "OPTIONS":
+            return None
         # Login y logout tienen que seguir disponibles en mantenimiento.
         # El perfil es una pantalla autenticada y sí queda bloqueada.
         if endpoint in ("auth.login", "auth.logout"):

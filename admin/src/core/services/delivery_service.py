@@ -7,8 +7,10 @@ Reglas de negocio (Enunciado §9 y Sector Comedor):
 - Permite registrar la entrega de una o varias comidas en la misma operación atómica.
 """
 
-from datetime import datetime, timezone, date
+from datetime import date, datetime, timezone
 from typing import Any
+
+from sqlalchemy.exc import IntegrityError
 
 from core.exceptions.delivery import (
     DeliveryBadRequestError,
@@ -243,6 +245,11 @@ class DeliveryService:
         try:
             DeliveryRepository.save_all_with_flush(deliveries_to_create)
             DeliveryRepository.commit()
+        except IntegrityError:
+            DeliveryRepository.rollback()
+            raise DeliveryConflictError(
+                "Una o más comidas autorizadas ya fueron entregadas previamente."
+            )
         except Exception:
             DeliveryRepository.rollback()
             raise

@@ -84,6 +84,8 @@ export const useKioskStore = defineStore('kiosk', () => {
 
   function reset() {
     step.value = 'search';
+    mealInProgressId.value = null;
+    manualMealOverride.value = false;
     cart.value = [];
     pickup.value = { mode: 'included', personId: null, dni: '', name: '' };
     currentPerson.value = null;

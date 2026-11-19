@@ -13,6 +13,7 @@ from ..helpers.auth import (
     clear_session,
     current_user_id,
     establish_session,
+    is_private_app_user,
     login_required,
     refresh_session_if_stale,
     safe_next,
@@ -27,6 +28,11 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 _AUTH_MESSAGES = {
     "invalid_credentials": "Email o contraseña incorrectos.",
     "user_blocked": "Tu usuario está bloqueado. Contactá a un administrador.",
+    "role_not_allowed": (
+        "Esta aplicación es solo para Administradores. "
+        "Si sos Jefe de Servicio, Servicio de Alimentación o Sector Comedor, "
+        "ingresá por el portal."
+    ),
 }
 
 
@@ -68,6 +74,20 @@ def login():
                 safe_email(data.email),
             )
             flash(_AUTH_MESSAGES.get(error.code, "No se pudo iniciar sesión."), "error")
+            return render_template(
+                "auth/login.html",
+                form={"email": form_data["email"], "password": ""},
+                errores={},
+                next=next_url or "",
+            )
+
+        # Espejo del portal: allá no entra Administrador; acá solo Administrador.
+        if not is_private_app_user(user):
+            logger.warning(
+                "Login rechazado: role_not_allowed email=%s",
+                safe_email(data.email),
+            )
+            flash(_AUTH_MESSAGES["role_not_allowed"], "error")
             return render_template(
                 "auth/login.html",
                 form={"email": form_data["email"], "password": ""},

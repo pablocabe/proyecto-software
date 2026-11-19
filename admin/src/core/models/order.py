@@ -3,7 +3,7 @@
 from datetime import date, datetime, timezone
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Date, DateTime, Integer, ForeignKey, String, func
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from core.database import BaseModel
@@ -18,6 +18,9 @@ class Order(BaseModel):
     """Pedido de comidas de un sector."""
 
     __tablename__ = "orders"
+    __table_args__ = (
+        UniqueConstraint("sector_id", "load_date", name="uq_orders_sector_load_date"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
 
