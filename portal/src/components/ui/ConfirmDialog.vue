@@ -35,6 +35,11 @@ function handleCancel() {
   if (props.pending) return;
   emit('cancel');
 }
+
+function handleConfirm() {
+  if (props.pending) return;
+  emit('confirm');
+}
 </script>
 
 <template>
@@ -79,7 +84,7 @@ function handleCancel() {
             class="btn"
             :class="`btn-${confirmVariant}`"
             :disabled="pending"
-            @click="emit('confirm')"
+            @click="handleConfirm"
           >
             <span
               v-if="pending"

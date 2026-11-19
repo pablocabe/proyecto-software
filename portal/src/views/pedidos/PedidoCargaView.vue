@@ -293,7 +293,7 @@ function handleSelectAllMeal(mealId) {
   fieldErrors.value.meals = '';
   const currentList = selectedMeals.value[mealId] || [];
   const mealObj = mealHours.value.find((m) => m.id === mealId);
-  const isLunch = isLunchMeal(mealObj || mealId);
+  const isLunch = isLunchMeal(mealObj);
   const targetPeople = isLunch
     ? personnelList.value.filter((p) => !isResidentPerson(p))
     : personnelList.value;
@@ -443,6 +443,7 @@ watch([singleDate, startDate, endDate, periodicity], () => {
 
 // Envío del pedido a la API
 async function handleSubmit() {
+  if (submitting.value) return;
   conflictDates.value = [];
   residentConflict.value = null;
   fieldErrors.value = { meals: '', period: '' };

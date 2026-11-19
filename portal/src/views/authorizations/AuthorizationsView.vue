@@ -272,7 +272,7 @@ function promptConfirmAuthorizations(payload) {
 }
 
 async function executeConfirmAuthorizations() {
-  if (!pendingAuthPayload.value) return;
+  if (isDetailSubmitting.value || !pendingAuthPayload.value) return;
   const payload = pendingAuthPayload.value;
   const targetId = payload.orderId;
 
@@ -318,6 +318,7 @@ function openRejectFromDetail(orderId) {
 }
 
 async function handleConfirmReject(reason) {
+  if (isRejectSubmitting.value) return;
   isRejectSubmitting.value = true;
   rejectErrorMessage.value = '';
   rejectFieldError.value = '';
@@ -364,7 +365,7 @@ function promptGenerateResidentLunches(payload) {
 }
 
 async function executeGenerateResidentLunches() {
-  if (!pendingResidentPayload.value) return;
+  if (isResidentSubmitting.value || !pendingResidentPayload.value) return;
   const { startDate: sDate, endDate: eDate, excludedPersonIds = [] } = pendingResidentPayload.value;
 
   isResidentSubmitting.value = true;
@@ -406,7 +407,10 @@ async function handleDownloadCsv() {
     const currentStatus = filters.value.status;
     const normalizedStatus = (currentStatus || '').toLowerCase().trim();
     const isNonAuthorizedFilter =
-      normalizedStatus === 'confirmado' || normalizedStatus === 'rechazado';
+      normalizedStatus === 'confirmado' ||
+      normalizedStatus === 'rechazado' ||
+      normalizedStatus === 'en revisión' ||
+      normalizedStatus === 'en revision';
     await downloadAuthorizedMealsCsv({
       startDate: startDate.value,
       endDate: endDate.value,
