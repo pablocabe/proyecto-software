@@ -49,6 +49,8 @@ const showResidentModal = ref(false);
 // Datos maestros
 const personnelList = ref([]);
 const quotas = ref([]);
+/** true solo si getSectorQuotas respondió OK (distingue “sin cupos” de “falló la carga”). */
+const quotasLoaded = ref(false);
 const residenteTypeId = ref(null);
 const fijoTypeId = ref(null);
 const menuTypes = ref([]);
@@ -109,8 +111,9 @@ const targetDays = computed(() => {
   return range.filter((d) => !excludedDates.value.includes(d));
 });
 
-// Estimación en vivo de cupos regulares vs excepciones
+// Estimación en vivo de cupos regulares vs excepciones (no estimar si falló la carga)
 const estimates = computed(() => {
+  if (!quotasLoaded.value) return {};
   return estimateQuotaConditions(selectedMeals.value, quotas.value);
 });
 
@@ -135,6 +138,7 @@ async function loadInitialData() {
 
   loading.value = true;
   loadError.value = '';
+  quotasLoaded.value = false;
 
   // Fecha inicial por defecto: primera fecha abierta
   const firstOpen = getFirstAvailableDate(cutoffTime.value);
@@ -166,12 +170,18 @@ async function loadInitialData() {
 
     if (quotasRes.status === 'fulfilled') {
       quotas.value = unwrapDataArray(quotasRes.value);
-    } else if (isRetryableApiError(quotasRes.reason)) {
-      loadError.value = messageForApiError(
+      quotasLoaded.value = true;
+    } else {
+      quotas.value = [];
+      const msg = messageForApiError(
         quotasRes.reason,
         'No se pudieron cargar los cupos del sector.',
       );
-      return;
+      if (isRetryableApiError(quotasRes.reason)) {
+        loadError.value = msg;
+        return;
+      }
+      feedback.error(msg);
     }
 
     if (typesRes.status === 'fulfilled') {
@@ -713,7 +723,16 @@ async function handleSubmit() {
       </div>
 
       <!-- Resumen de Cupos y Estimaciones en vivo -->
-      <QuotaSummary :meal-hours="mealHours" :estimates="estimates" :menu-counts="menuCounts" />
+      <div v-if="!quotasLoaded" class="alert alert-warning py-2 small mb-3">
+        No se pudieron cargar los cupos del sector. La estimación Regular/Excepción no está
+        disponible hasta que se puedan obtener.
+      </div>
+      <QuotaSummary
+        v-else
+        :meal-hours="mealHours"
+        :estimates="estimates"
+        :menu-counts="menuCounts"
+      />
 
       <!-- Grilla interactiva de comidas -->
       <PersonMealGrid
