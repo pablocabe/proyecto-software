@@ -463,12 +463,10 @@ onMounted(async () => {
     sectors.value = [];
   }
   try {
-    const list = await listMenuTypes();
-    if (list.length > 0) {
-      menuTypes.value = list;
-    }
-  } catch {
-    // Mantiene los tipos de menú por defecto si falla la consulta
+    menuTypes.value = await listMenuTypes();
+  } catch (err) {
+    menuTypes.value = [];
+    feedback.error(messageForApiError(err, 'No se pudieron cargar los tipos de menú.'));
   }
   loadOrders(1);
   loadDates();
