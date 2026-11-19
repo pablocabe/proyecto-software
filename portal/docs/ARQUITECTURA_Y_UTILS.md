@@ -67,7 +67,9 @@ portal/src/
 - **`personnel.js`:**
   - `getSectorPersonnel`, `searchPersonnel`, `listPersonnelTypes()`, `listActiveResidents()`, `createPersonnel`, `updatePersonnel`, `deletePersonnel`.
 - **`summaries.js`:**
-  - `getRequestsSummary`, `getAuthorizationsSummary`, `getDeliveriesSummary`, `downloadSummaryCsv(type, filters)`.
+  - `getReportsOverview(params)`: panel de `/reportes` (un solo HTTP → pedidos + autorizaciones + entregas + sector + evolución).
+  - `getRequestsSummary`, `getAuthorizationsSummary`, `getDeliveriesSummary`: endpoints sueltos (CSV, cambio de agrupamiento de evolución).
+  - `downloadSummaryCsv(type, filters)`.
   - Tipos de comida del filtro: usar `resolveMealHours(configStore.mealHours)` (igual que autorizaciones/cupos), no un fetch aparte.
 
 ---

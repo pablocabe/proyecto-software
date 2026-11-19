@@ -17,6 +17,7 @@ from web.helpers.jwt_auth import api_permission_required, role_name_of
 summaries_api_bp = Blueprint("api_summaries", __name__, url_prefix="/api/summaries")
 
 _VALID_AGRUPAMIENTOS = frozenset({"dia", "semana", "mes", "sector", "comida", "menu", "condicion"})
+_EVOLUTION_AGRUPAMIENTOS = frozenset({"dia", "semana", "mes"})
 
 
 def _parse_agrupamiento():
@@ -156,6 +157,44 @@ def _summary_query():
         formato,
         None,
     )
+
+
+@summaries_api_bp.route("/overview", methods=["GET"])
+@api_permission_required("summary_delivery_index")
+def get_summaries_overview():
+    """GET /api/summaries/overview — panel de reportes en un solo _select.
+
+    Solo Alimentación. ``agrupamiento`` acá es solo la evolución (dia|semana|mes).
+    """
+    try:
+        sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
+    except ValueError:
+        return api_error("bad_request", "Parámetro sector_id inválido.", 400)
+
+    filters, formato, error = _summary_query()
+    if error is not None:
+        return error
+    if formato == "csv":
+        return api_error(
+            "bad_request",
+            "El overview no exporta CSV. Usá /requests, /authorizations o /deliveries.",
+            400,
+        )
+
+    evolution_grouping = filters.pop("agrupamiento") or "dia"
+    if evolution_grouping not in _EVOLUTION_AGRUPAMIENTOS:
+        return api_error(
+            "bad_request",
+            "Agrupamiento de evolución inválido. Usá dia, semana o mes.",
+            400,
+        )
+
+    overview = SummaryService.get_overview(
+        sector_id=sector_id,
+        evolution_grouping=evolution_grouping,
+        **filters,
+    )
+    return jsonify(overview), 200
 
 
 @summaries_api_bp.route("/requests", methods=["GET"])

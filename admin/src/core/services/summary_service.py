@@ -196,34 +196,19 @@ class SummaryService:
         ]
 
     @staticmethod
-    def get_requests_summary(
+    def _build_requests_summary(
+        rows: list[RequestDetail],
         *,
-        sector_id: int | None = None,
-        start_date: date | None = None,
-        end_date: date | None = None,
-        meal_type_id: int | None = None,
-        menu_type_id: int | None = None,
         agrupamiento: str | None = None,
-        condition: str | None = None,
-        status: str | None = None,
     ) -> dict[str, Any]:
-        """GET /api/summaries/requests — totales de viandas pedidas."""
-        requests = SummaryService._select(
-            sector_id=sector_id,
-            start_date=start_date,
-            end_date=end_date,
-            meal_type_id=meal_type_id,
-            menu_type_id=menu_type_id,
-            condition=condition,
-            status=status,
-        )
+        """Arma el JSON de pedidos a partir de viandas ya filtradas."""
         totals = {"regular": 0, "exception": 0, "resident_lunches": 0}
 
         if agrupamiento is None:
             by_meal: dict[str, int] = {}
             by_menu: dict[str, int] = {}
 
-            for row in requests:
+            for row in rows:
                 meal_name = SummaryService._meal_label(row)
                 menu_name = SummaryService._menu_label(row)
                 by_meal[meal_name] = by_meal.get(meal_name, 0) + 1
@@ -231,14 +216,14 @@ class SummaryService:
                 SummaryService._bump(totals, row)
 
             return {
-                "total_requested": len(requests),
+                "total_requested": len(rows),
                 **totals,
                 "by_meal": by_meal,
                 "by_menu": by_menu,
             }
 
         groups_map: dict[str, dict[str, int]] = {}
-        for row in requests:
+        for row in rows:
             key = SummaryService._group_key(row, agrupamiento)
             bucket = groups_map.setdefault(
                 key,
@@ -250,42 +235,27 @@ class SummaryService:
 
         return {
             "agrupamiento": agrupamiento,
-            "total_requested": len(requests),
+            "total_requested": len(rows),
             **totals,
             "groups": [{"key": key, **groups_map[key]} for key in sorted(groups_map)],
         }
 
     @staticmethod
-    def get_authorizations_summary(
+    def _build_authorizations_summary(
+        rows: list[RequestDetail],
         *,
-        sector_id: int | None = None,
-        start_date: date | None = None,
-        end_date: date | None = None,
-        meal_type_id: int | None = None,
-        menu_type_id: int | None = None,
         agrupamiento: str | None = None,
-        condition: str | None = None,
-        status: str | None = None,
     ) -> dict[str, Any]:
-        """GET /api/summaries/authorizations — pedidos vs. autorizados con diferencia."""
-        requests = SummaryService._select(
-            sector_id=sector_id,
-            start_date=start_date,
-            end_date=end_date,
-            meal_type_id=meal_type_id,
-            menu_type_id=menu_type_id,
-            condition=condition,
-            status=status,
-        )
+        """Arma el JSON de autorizaciones a partir de viandas ya filtradas."""
         totals = {"regular": 0, "exception": 0, "resident_lunches": 0}
-        total_requested = len(requests)
+        total_requested = len(rows)
         total_authorized = 0
 
         if agrupamiento is None:
             by_meal: dict[str, dict[str, int]] = {}
             by_menu: dict[str, dict[str, int]] = {}
 
-            for row in requests:
+            for row in rows:
                 meal_name = SummaryService._meal_label(row)
                 menu_name = SummaryService._menu_label(row)
                 is_authorized = SummaryService._is_authorized(row)
@@ -327,7 +297,7 @@ class SummaryService:
             }
 
         groups_map: dict[str, dict[str, int]] = {}
-        for row in requests:
+        for row in rows:
             key = SummaryService._group_key(row, agrupamiento)
             bucket = groups_map.setdefault(
                 key,
@@ -360,41 +330,26 @@ class SummaryService:
         }
 
     @staticmethod
-    def get_deliveries_summary(
+    def _build_deliveries_summary(
+        rows: list[RequestDetail],
         *,
-        sector_id: int | None = None,
-        start_date: date | None = None,
-        end_date: date | None = None,
-        meal_type_id: int | None = None,
-        menu_type_id: int | None = None,
         agrupamiento: str | None = None,
-        condition: str | None = None,
-        status: str | None = None,
     ) -> dict[str, Any]:
-        """GET /api/summaries/deliveries — autorizados vs. entregados con diferencia.
+        """Arma el JSON de entregas a partir de viandas ya filtradas.
 
         El universo es lo autorizado. Regulares, excepciones y almuerzos de
         Residentes se cuentan dentro de ese universo.
         """
-        requests = SummaryService._select(
-            sector_id=sector_id,
-            start_date=start_date,
-            end_date=end_date,
-            meal_type_id=meal_type_id,
-            menu_type_id=menu_type_id,
-            condition=condition,
-            status=status,
-        )
-        authorized_requests = [row for row in requests if SummaryService._is_authorized(row)]
+        authorized_rows = [row for row in rows if SummaryService._is_authorized(row)]
         totals = {"regular": 0, "exception": 0, "resident_lunches": 0}
-        total_authorized = len(authorized_requests)
+        total_authorized = len(authorized_rows)
         total_delivered = 0
 
         if agrupamiento is None:
             by_meal: dict[str, dict[str, int]] = {}
             by_menu: dict[str, dict[str, int]] = {}
 
-            for row in authorized_requests:
+            for row in authorized_rows:
                 meal_name = SummaryService._meal_label(row)
                 menu_name = SummaryService._menu_label(row)
                 is_delivered = row.authorization.delivery is not None
@@ -436,7 +391,7 @@ class SummaryService:
             }
 
         groups_map: dict[str, dict[str, int]] = {}
-        for row in authorized_requests:
+        for row in authorized_rows:
             key = SummaryService._group_key(row, agrupamiento)
             bucket = groups_map.setdefault(
                 key,
@@ -466,6 +421,115 @@ class SummaryService:
             "difference": total_authorized - total_delivered,
             **totals,
             "groups": [{"key": key, **groups_map[key]} for key in sorted(groups_map)],
+        }
+
+    @staticmethod
+    def get_requests_summary(
+        *,
+        sector_id: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        meal_type_id: int | None = None,
+        menu_type_id: int | None = None,
+        agrupamiento: str | None = None,
+        condition: str | None = None,
+        status: str | None = None,
+    ) -> dict[str, Any]:
+        """GET /api/summaries/requests — totales de viandas pedidas."""
+        rows = SummaryService._select(
+            sector_id=sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            meal_type_id=meal_type_id,
+            menu_type_id=menu_type_id,
+            condition=condition,
+            status=status,
+        )
+        return SummaryService._build_requests_summary(rows, agrupamiento=agrupamiento)
+
+    @staticmethod
+    def get_authorizations_summary(
+        *,
+        sector_id: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        meal_type_id: int | None = None,
+        menu_type_id: int | None = None,
+        agrupamiento: str | None = None,
+        condition: str | None = None,
+        status: str | None = None,
+    ) -> dict[str, Any]:
+        """GET /api/summaries/authorizations — pedidos vs. autorizados con diferencia."""
+        rows = SummaryService._select(
+            sector_id=sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            meal_type_id=meal_type_id,
+            menu_type_id=menu_type_id,
+            condition=condition,
+            status=status,
+        )
+        return SummaryService._build_authorizations_summary(rows, agrupamiento=agrupamiento)
+
+    @staticmethod
+    def get_deliveries_summary(
+        *,
+        sector_id: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        meal_type_id: int | None = None,
+        menu_type_id: int | None = None,
+        agrupamiento: str | None = None,
+        condition: str | None = None,
+        status: str | None = None,
+    ) -> dict[str, Any]:
+        """GET /api/summaries/deliveries — autorizados vs. entregados con diferencia."""
+        rows = SummaryService._select(
+            sector_id=sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            meal_type_id=meal_type_id,
+            menu_type_id=menu_type_id,
+            condition=condition,
+            status=status,
+        )
+        return SummaryService._build_deliveries_summary(rows, agrupamiento=agrupamiento)
+
+    @staticmethod
+    def get_overview(
+        *,
+        sector_id: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        meal_type_id: int | None = None,
+        menu_type_id: int | None = None,
+        condition: str | None = None,
+        status: str | None = None,
+        evolution_grouping: str = "dia",
+    ) -> dict[str, Any]:
+        """Un solo _select para el panel de reportes del portal.
+
+        Devuelve pedidos, autorizaciones, entregas, pedidos por sector y
+        evolución temporal. Con 0 pedidos, sector/evolución salen vacíos
+        sin volver a consultar la base.
+        """
+        rows = SummaryService._select(
+            sector_id=sector_id,
+            start_date=start_date,
+            end_date=end_date,
+            meal_type_id=meal_type_id,
+            menu_type_id=menu_type_id,
+            condition=condition,
+            status=status,
+        )
+        return {
+            "requests": SummaryService._build_requests_summary(rows),
+            "authorizations": SummaryService._build_authorizations_summary(rows),
+            "deliveries": SummaryService._build_deliveries_summary(rows),
+            "by_sector": SummaryService._build_requests_summary(rows, agrupamiento="sector"),
+            "evolution": SummaryService._build_requests_summary(
+                rows, agrupamiento=evolution_grouping
+            ),
         }
 
     @staticmethod

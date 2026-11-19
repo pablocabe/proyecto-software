@@ -15,8 +15,7 @@ import EmptyState from '../../components/layout/EmptyState.vue';
 
 import {
   getRequestsSummary,
-  getAuthorizationsSummary,
-  getDeliveriesSummary,
+  getReportsOverview,
   downloadSummaryCsv,
 } from '../../services/summaries.js';
 import { listSectors } from '../../services/sectors.js';
@@ -281,22 +280,18 @@ async function applyFilters() {
   const params = buildFilterParams(filters);
 
   try {
-    const [requests, authorizations, deliveries, sectorsReport, evolutionReport] =
-      await Promise.all([
-        getRequestsSummary(params),
-        getAuthorizationsSummary(params),
-        getDeliveriesSummary(params),
-        getRequestsSummary({ ...params, agrupamiento: 'sector' }),
-        getRequestsSummary({ ...params, agrupamiento: evolutionGrouping.value }),
-      ]);
+    const overview = await getReportsOverview({
+      ...params,
+      agrupamiento: evolutionGrouping.value,
+    });
 
     if (seq !== applyReqSeq) return;
 
-    requestsSummary.value = requests;
-    authorizationsSummary.value = authorizations;
-    deliveriesSummary.value = deliveries;
-    sectorSummary.value = sectorsReport;
-    evolutionSummary.value = evolutionReport;
+    requestsSummary.value = overview.requests;
+    authorizationsSummary.value = overview.authorizations;
+    deliveriesSummary.value = overview.deliveries;
+    sectorSummary.value = overview.by_sector;
+    evolutionSummary.value = overview.evolution;
     appliedFilters.value = snapshotFilters(filters);
   } catch (error) {
     if (seq !== applyReqSeq) return;
