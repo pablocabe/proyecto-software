@@ -90,8 +90,8 @@ def login():
             401,
         )
 
-    # No va en AuthService.authenticate: ese método también lo usa el login
-    # de Flask, y el Administrador tiene que seguir entrando a la aplicación privada.
+    # El filtro de rol queda en la capa web: Flask exige Administrador;
+    # acá solo los tres roles del portal.
     role_name = role_name_of(user)
     if role_name not in _PORTAL_ROLES:
         logger.warning(

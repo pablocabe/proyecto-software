@@ -6,7 +6,9 @@ from urllib.parse import urlparse
 
 from flask import abort, flash, jsonify, redirect, request, session, url_for
 
+from core.constants.roles import ROLE_ADMINISTRADOR
 from core.services.auth_service import AuthService
+from core.services.role_service import RoleService
 
 from .http import wants_json
 
@@ -14,6 +16,11 @@ from .http import wants_json
 SESSION_USER_ID = "user_id"
 SESSION_USER_NAME = "user_name"
 SESSION_PERMISSIONS = "permissions"
+
+def is_private_app_user(user) -> bool:
+    """True si el usuario puede operar la app privada (solo Administrador)."""
+    role = RoleService.get(user.role_id)
+    return role is not None and role.name == ROLE_ADMINISTRADOR
 
 
 def safe_next(raw: str | None) -> str | None:
@@ -70,7 +77,7 @@ def has_permission(permission: str) -> bool:
 
 
 def refresh_session_if_stale() -> bool:
-    """Si el usuario de sesión fue bloqueado o borrado, limpia y devuelve False.
+    """Si el usuario de sesión fue bloqueado, borrado o no es Administrador, limpia.
 
     También sincroniza nombre y permisos desde la BD (p. ej. tras un seed nuevo),
     para que el menú lateral refleje permisos sin forzar un re-login.
@@ -79,7 +86,7 @@ def refresh_session_if_stale() -> bool:
     if user_id is None:
         return False
     user = AuthService.get_active_user(user_id)
-    if user is None:
+    if user is None or not is_private_app_user(user):
         clear_session()
         return False
     session[SESSION_USER_NAME] = f"{user.first_name} {user.last_name}"
