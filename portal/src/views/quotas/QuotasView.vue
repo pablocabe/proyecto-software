@@ -10,6 +10,7 @@ import { resolveMealHours } from '../../utils/mealHours.js';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
 import AppPagination from '../../components/ui/AppPagination.vue';
+import AppIcon from '../../components/ui/AppIcon.vue';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 import QuotasTable from '../../components/quotas/QuotasTable.vue';
 import QuotaFormModal from '../../components/quotas/QuotaFormModal.vue';
@@ -20,7 +21,11 @@ const configStore = useConfigurationStore();
 const isLoading = ref(false);
 const loadError = ref('');
 const quotas = ref([]);
-const sectors = ref([]);
+const allSectors = ref([]);
+const sectors = computed(() => allSectors.value.filter((s) => s.is_active !== false));
+const sectorNames = computed(() =>
+  Object.fromEntries(allSectors.value.map((sec) => [sec.id, sec.name])),
+);
 const selectedSectorId = ref('');
 const selectedMealTypeId = ref('');
 
@@ -46,15 +51,30 @@ const showDeleteDialog = ref(false);
 const quotaToDelete = ref(null);
 const deletePending = ref(false);
 
+const isFiltered = computed(() => Boolean(selectedSectorId.value || selectedMealTypeId.value));
+
+const deleteConfirmMessage = computed(() => {
+  if (!quotaToDelete.value) return '';
+  const mealName = mealNames.value[quotaToDelete.value.meal_type_id] || 'esta comida';
+  const sectorName =
+    quotaToDelete.value.sector_name ||
+    sectorNames.value[quotaToDelete.value.sector_id] ||
+    'este sector';
+  return `¿Está seguro de que desea eliminar el cupo de ${mealName} para ${sectorName}?`;
+});
+
 async function loadSectors() {
   try {
-    sectors.value = await listSectors();
+    allSectors.value = await listSectors({ status: 'todos' });
   } catch {
-    sectors.value = [];
+    allSectors.value = [];
   }
 }
 
+let quotasReqSeq = 0;
+
 async function loadQuotas(targetPage = 1) {
+  const seq = ++quotasReqSeq;
   isLoading.value = true;
   loadError.value = '';
   try {
@@ -67,6 +87,8 @@ async function loadQuotas(targetPage = 1) {
       }),
     );
 
+    if (seq !== quotasReqSeq) return;
+
     if (parsed.items.length === 0 && targetPage > 1) {
       const fallbackPage = Math.min(targetPage - 1, Math.max(1, parsed.totalPages || 1));
       return await loadQuotas(fallbackPage);
@@ -77,6 +99,7 @@ async function loadQuotas(targetPage = 1) {
     totalPages.value = parsed.totalPages || 1;
     totalRecords.value = parsed.total || 0;
   } catch (err) {
+    if (seq !== quotasReqSeq) return;
     const msg = messageForApiError(err, 'Error al cargar los cupos.');
     if (isRetryableApiError(err)) {
       quotas.value = [];
@@ -85,7 +108,9 @@ async function loadQuotas(targetPage = 1) {
       feedback.error(msg);
     }
   } finally {
-    isLoading.value = false;
+    if (seq === quotasReqSeq) {
+      isLoading.value = false;
+    }
   }
 }
 
@@ -107,6 +132,7 @@ function openEditModal(quota) {
 }
 
 async function handleSaveQuota(payload) {
+  if (modalLoading.value) return;
   modalLoading.value = true;
   modalErrorMessage.value = '';
   let partialCreated = 0;
@@ -155,7 +181,7 @@ function promptDeleteQuota(quota) {
 }
 
 async function handleConfirmDelete() {
-  if (!quotaToDelete.value) return;
+  if (deletePending.value || !quotaToDelete.value) return;
   deletePending.value = true;
   try {
     await deleteQuota(quotaToDelete.value.id);
@@ -193,21 +219,23 @@ onMounted(async () => {
       <button
         type="button"
         class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2"
+        :disabled="mealHours.length === 0"
         @click="openCreateModal"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="14"
-          height="14"
-          fill="currentColor"
-          viewBox="0 0 16 16"
-        >
-          <path
-            d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"
-          />
-        </svg>
+        <AppIcon name="plus" :size="14" />
         Nuevo Cupo
       </button>
+    </div>
+
+    <div
+      v-if="mealHours.length === 0"
+      class="alert alert-warning d-flex align-items-center justify-content-between gap-2 mb-4"
+      role="alert"
+    >
+      <span>
+        No se encontraron tipos de comida configurados en el sistema. Verificá la configuración
+        general antes de administrar cupos.
+      </span>
     </div>
 
     <!-- Filtros de búsqueda limpios -->
@@ -252,6 +280,7 @@ onMounted(async () => {
             <button
               type="button"
               class="btn btn-sm btn-outline-secondary w-100"
+              :disabled="!isFiltered"
               @click="
                 selectedSectorId = '';
                 selectedMealTypeId = '';
@@ -282,11 +311,27 @@ onMounted(async () => {
 
     <EmptyState
       v-else-if="quotas.length === 0"
-      title="No hay cupos registrados"
-      description="No se encontraron cupos para los filtros seleccionados."
+      :title="isFiltered ? 'No se encontraron cupos' : 'No hay cupos registrados'"
+      :description="
+        isFiltered
+          ? 'No hay cupos que coincidan con los filtros aplicados. Intente ajustar o restablecer la búsqueda.'
+          : 'Todavía no se han configurado límites de cupos por sector.'
+      "
     >
       <template #action>
-        <button type="button" class="btn btn-sm btn-primary mt-2" @click="openCreateModal">
+        <button
+          v-if="isFiltered"
+          type="button"
+          class="btn btn-sm btn-outline-secondary mt-2"
+          @click="
+            selectedSectorId = '';
+            selectedMealTypeId = '';
+            handleFilter();
+          "
+        >
+          Limpiar Filtros
+        </button>
+        <button v-else type="button" class="btn btn-sm btn-primary mt-2" @click="openCreateModal">
           Crear Primer Cupo
         </button>
       </template>
@@ -296,6 +341,7 @@ onMounted(async () => {
       <QuotasTable
         :quotas="quotas"
         :meal-names="mealNames"
+        :sector-names="sectorNames"
         @edit="openEditModal"
         @delete="promptDeleteQuota"
       />
@@ -331,7 +377,7 @@ onMounted(async () => {
     <ConfirmDialog
       v-if="showDeleteDialog"
       title="Eliminar Cupo"
-      :message="`¿Está seguro que desea eliminar el cupo de ${mealNames[quotaToDelete?.meal_type_id] || ''} para ${sectors.find((s) => s.id === quotaToDelete?.sector_id)?.name || 'este sector'}?`"
+      :message="deleteConfirmMessage"
       confirm-text="Eliminar"
       cancel-text="Cancelar"
       :pending="deletePending"

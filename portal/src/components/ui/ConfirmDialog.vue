@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, nextTick } from 'vue';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 
 const props = defineProps({
   title: {
@@ -18,6 +18,10 @@ const props = defineProps({
     type: String,
     default: 'Cancelar',
   },
+  confirmVariant: {
+    type: String,
+    default: 'danger',
+  },
   pending: {
     type: Boolean,
     default: false,
@@ -25,16 +29,16 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['confirm', 'cancel']);
-const modalRef = ref(null);
-
-onMounted(async () => {
-  await nextTick();
-  modalRef.value?.focus();
-});
+const { modalRef } = useModalFocus();
 
 function handleCancel() {
   if (props.pending) return;
   emit('cancel');
+}
+
+function handleConfirm() {
+  if (props.pending) return;
+  emit('confirm');
 }
 </script>
 
@@ -48,6 +52,7 @@ function handleCancel() {
     role="dialog"
     aria-modal="true"
     aria-labelledby="confirmDialogTitle"
+    @click.self="handleCancel"
     @keydown.esc="handleCancel"
   >
     <div class="modal-dialog modal-dialog-centered">
@@ -74,12 +79,12 @@ function handleCancel() {
           >
             {{ cancelText }}
           </button>
-          <!-- Usamos btn-danger como base, ya que muchas confirmaciones son destructivas (ej. eliminar pedido) -->
           <button
             type="button"
-            class="btn btn-danger"
+            class="btn"
+            :class="`btn-${confirmVariant}`"
             :disabled="pending"
-            @click="$emit('confirm')"
+            @click="handleConfirm"
           >
             <span
               v-if="pending"

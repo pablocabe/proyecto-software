@@ -11,6 +11,8 @@ from core.exceptions.order import (
 from core.models.request_detail import RequestDetail
 from core.services.personnel_service import PersonnelService
 from core.services.quota_service import QuotaService
+from core.services.meal_type_service import MealTypeService
+from core.services.sector_service import SectorService
 from core.repositories.request_detail_repository import RequestDetailRepository
 from core.constants.personnel_types import PERSONNEL_TYPE_PERSONAL_FIJO
 from core.utils.dates import generate_date_range
@@ -94,7 +96,7 @@ class RequestDetailService:
         for raw_meal_id, p_list in meal_data.items():
             try:
                 meal_type_id = int(raw_meal_id)
-            except ValueError, TypeError:
+            except (ValueError, TypeError):
                 continue
 
             if not isinstance(p_list, (list, tuple, set)):
@@ -105,7 +107,7 @@ class RequestDetailService:
             for raw_p_id in p_list:
                 try:
                     p_id = int(raw_p_id)
-                except ValueError, TypeError:
+                except (ValueError, TypeError):
                     continue
 
                 if p_id not in seen_person_ids:
@@ -213,9 +215,16 @@ class RequestDetailService:
 
         for m_id in meal_type_ids_sorted:
             if quota_limits.get(m_id, 0) <= 0:
+                meal = MealTypeService.get(m_id)
+                if meal is None:
+                    raise OrderBadRequestError(
+                        {"meal_type_id": f"El tipo de comida con ID {m_id} no existe."}
+                    )
+                sector = SectorService.find_by_id(sector_id)
+                sector_name = sector.name if sector else f"ID {sector_id}"
                 raise OrderBadRequestError(
-                    f"No hay cupo configurado para la comida (ID {m_id}) en el sector (ID "
-                    f"{sector_id}). "
+                    f"No hay cupo configurado para la comida '{meal.type}' "
+                    f"en el sector '{sector_name}'. "
                     "Configurá un cupo antes de realizar el pedido."
                 )
 

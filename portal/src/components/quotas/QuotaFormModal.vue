@@ -1,7 +1,10 @@
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch } from 'vue';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 import { readPaginated } from '../../services/pagination.js';
 import { listQuotas } from '../../services/quotas.js';
+import { messageForApiError } from '../../utils/httpErrors.js';
+import AppIcon from '../ui/AppIcon.vue';
 
 const props = defineProps({
   show: {
@@ -36,88 +39,114 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'confirm', 'clear-error']);
 
-const modalRef = ref(null);
+const { modalRef, focusModal } = useModalFocus();
 const sectorId = ref('');
 const selectedMealTypeIds = ref([]);
-const editMealTypeId = ref(1);
+const editMealTypeId = ref('');
 const amount = ref(10);
 const sectorQuotas = ref([]);
-
-async function focusModal() {
-  await nextTick();
-  modalRef.value?.focus();
-}
+const quotasFetchOk = ref(false);
+const quotasFetchError = ref('');
+const quotasFetching = ref(false);
+let fetchSeq = 0;
 
 const isEditing = computed(() => Boolean(props.quota && props.quota.id));
+const canUseMeals = computed(() => quotasFetchOk.value && !quotasFetching.value);
 
 // Comidas que YA tienen cupo asignado para el sector seleccionado actualmente
 const occupiedMealIdsForSector = computed(() => {
-  if (!sectorId.value) return new Set();
+  if (!sectorId.value || !quotasFetchOk.value) return new Set();
   const currentQuotaId = props.quota?.id;
   const set = new Set();
   const combined = [...props.existingQuotas, ...sectorQuotas.value];
   for (const q of combined) {
     if (q.sector_id === Number(sectorId.value)) {
-      // Si estamos editando este mismo registro, no nos auto-bloqueamos
-      if (isEditing.value && q.id === currentQuotaId) {
-        continue;
-      }
+      if (isEditing.value && q.id === currentQuotaId) continue;
       set.add(q.meal_type_id);
     }
   }
   return set;
 });
 
-// Comidas verdaderamente disponibles para asignar (filtra las que ya existen en el sector)
 const availableMealTypes = computed(() => {
+  if (!quotasFetchOk.value) return [];
   return props.mealTypes.filter((m) => !occupiedMealIdsForSector.value.has(m.id));
+});
+
+const editingMealTypes = computed(() => {
+  if (!isEditing.value) return availableMealTypes.value;
+  const currentMeal = props.mealTypes.find((m) => m.id === Number(editMealTypeId.value));
+  const options = [...availableMealTypes.value];
+  if (currentMeal && !options.some((m) => m.id === currentMeal.id)) {
+    options.unshift(currentMeal);
+  }
+  return options;
 });
 
 async function fetchSectorQuotas(targetSectorId) {
   if (!targetSectorId) {
     sectorQuotas.value = [];
+    quotasFetchOk.value = false;
+    quotasFetchError.value = '';
+    quotasFetching.value = false;
     return;
   }
+
+  const seq = ++fetchSeq;
+  quotasFetching.value = true;
+  quotasFetchError.value = '';
   try {
-    const parsed = readPaginated(await listQuotas({ sectorId: Number(targetSectorId) }));
+    const parsed = readPaginated(
+      await listQuotas({ sectorId: Number(targetSectorId), perPage: 20 }),
+    );
+    if (seq !== fetchSeq) return;
     sectorQuotas.value = parsed.items;
+    quotasFetchOk.value = true;
     if (!isEditing.value) {
       selectedMealTypeIds.value = availableMealTypes.value.map((m) => m.id);
     }
-  } catch {
-    sectorQuotas.value = [];
+  } catch (err) {
+    if (seq !== fetchSeq) return;
+    quotasFetchOk.value = false;
+    quotasFetchError.value = messageForApiError(
+      err,
+      'No se pudieron cargar los cupos del sector. Reintentá antes de asignar.',
+    );
+    selectedMealTypeIds.value = [];
+  } finally {
+    if (seq === fetchSeq) quotasFetching.value = false;
   }
 }
 
-// Inicialización al abrir el modal o recibir un cupo a editar
+/** Cambio de sector por el usuario (evita doble fetch del watch de sectorId en init). */
+function onSectorChange() {
+  fetchSectorQuotas(sectorId.value);
+}
+
 watch(
   [() => props.show, () => props.quota],
   async ([isOpen, q]) => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      quotasFetchError.value = '';
+      quotasFetchOk.value = false;
+      return;
+    }
     focusModal();
+    quotasFetchOk.value = false;
+    quotasFetchError.value = '';
     if (q && q.id) {
       sectorId.value = q.sector_id;
       editMealTypeId.value = q.meal_type_id;
       amount.value = q.amount;
-      await fetchSectorQuotas(q.sector_id);
     } else {
       sectorId.value = props.sectors[0]?.id || '';
-      selectedMealTypeIds.value = availableMealTypes.value.map((m) => m.id);
+      selectedMealTypeIds.value = [];
       amount.value = 10;
-      await fetchSectorQuotas(sectorId.value);
     }
+    await fetchSectorQuotas(sectorId.value);
   },
   { immediate: true },
 );
-
-// Al cambiar el sector en modo alta, actualizar las comidas disponibles
-watch(sectorId, async (newSectorId) => {
-  if (!props.show) return;
-  await fetchSectorQuotas(newSectorId);
-  if (!isEditing.value) {
-    selectedMealTypeIds.value = availableMealTypes.value.map((m) => m.id);
-  }
-});
 
 const amountError = computed(() => {
   const num = Number(amount.value);
@@ -131,7 +160,7 @@ const amountError = computed(() => {
 });
 
 function toggleMeal(id) {
-  if (isEditing.value || props.loading) return;
+  if (isEditing.value || props.loading || !canUseMeals.value) return;
   const idx = selectedMealTypeIds.value.indexOf(id);
   if (idx >= 0) {
     if (selectedMealTypeIds.value.length > 1) {
@@ -143,7 +172,7 @@ function toggleMeal(id) {
 }
 
 function selectAll(state) {
-  if (isEditing.value || props.loading) return;
+  if (isEditing.value || props.loading || !canUseMeals.value) return;
   if (state) {
     selectedMealTypeIds.value = availableMealTypes.value.map((m) => m.id);
   } else if (availableMealTypes.value.length > 0) {
@@ -157,7 +186,7 @@ function handleClose() {
 }
 
 function handleConfirm() {
-  if (!sectorId.value || Boolean(amountError.value) || props.loading) return;
+  if (!sectorId.value || amountError.value || props.loading || !canUseMeals.value) return;
 
   if (isEditing.value) {
     emit('confirm', {
@@ -199,17 +228,7 @@ function handleConfirm() {
         <div class="modal-header border-bottom py-3 px-4">
           <div class="d-flex align-items-center gap-2">
             <span class="p-2 rounded-circle border d-inline-flex icon-accent">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                fill="currentColor"
-                viewBox="0 0 16 16"
-              >
-                <path
-                  d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm1 1.05A7 7 0 0 1 14.95 7H9V1.05zM8 2a6 6 0 0 0-6 6h6V2zm-7 7a7 7 0 0 1 6-6.95V8H1a6.97 6.97 0 0 1 0 1zm1 1h6v6a6.97 6.97 0 0 1-6-6zm7 0h5.95A7 7 0 0 1 9 14.95V10z"
-                />
-              </svg>
+              <AppIcon name="pie-chart" :size="16" />
             </span>
             <h5 id="quotaModalTitle" class="modal-title fw-bold mb-0">
               {{ isEditing ? 'Modificar Cupo' : 'Asignar Cupo de Comida' }}
@@ -225,27 +244,13 @@ function handleConfirm() {
         </div>
 
         <div class="modal-body p-4">
-          <!-- Alerta de Error en línea -->
+          <!-- Alerta de Error en línea (submit / API padre) -->
           <div
             v-if="errorMessage"
             class="alert alert-danger alert-dismissible d-flex align-items-center gap-2 mb-3 shadow-sm fade show"
             role="alert"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="18"
-              height="18"
-              fill="currentColor"
-              class="flex-shrink-0"
-              viewBox="0 0 16 16"
-            >
-              <path
-                d="M7.938 2.016A.13.13 0 0 1 8.002 2a.13.13 0 0 1 .063.016.146.146 0 0 1 .054.057l6.857 11.667c.036.06.035.124.002.183a.163.163 0 0 1-.054.06.145.145 0 0 1-.066.017H1.146a.145.145 0 0 1-.066-.017.163.163 0 0 1-.054-.06.176.176 0 0 1 .002-.183L7.884 2.073a.147.147 0 0 1 .054-.057zm1.044-.45a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566z"
-              />
-              <path
-                d="M7.002 12a1 1 0 1 1 2 0 1 1 0 0 1-2 0zM7.1 5.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995z"
-              />
-            </svg>
+            <AppIcon name="exclamation-triangle" :size="18" class="flex-shrink-0" />
             <div class="flex-grow-1 small">{{ errorMessage }}</div>
             <button
               type="button"
@@ -253,6 +258,25 @@ function handleConfirm() {
               aria-label="Cerrar alerta"
               @click="emit('clear-error')"
             ></button>
+          </div>
+
+          <div
+            v-if="quotasFetchError"
+            class="alert alert-warning d-flex align-items-start gap-2 mb-3"
+            role="alert"
+          >
+            <AppIcon name="exclamation-triangle" :size="18" class="flex-shrink-0 mt-1" />
+            <div class="flex-grow-1 small">
+              <div>{{ quotasFetchError }}</div>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary mt-2"
+                :disabled="quotasFetching || loading"
+                @click="fetchSectorQuotas(sectorId)"
+              >
+                Reintentar
+              </button>
+            </div>
           </div>
 
           <!-- Sector -->
@@ -264,8 +288,9 @@ function handleConfirm() {
               id="quotaSectorSelect"
               v-model="sectorId"
               class="form-select"
-              :disabled="loading || isEditing"
+              :disabled="loading || isEditing || quotasFetching"
               required
+              @change="onSectorChange"
             >
               <option value="" disabled>Seleccione un sector...</option>
               <option v-for="sec in sectors" :key="sec.id" :value="sec.id">
@@ -283,10 +308,10 @@ function handleConfirm() {
               id="quotaEditMealSelect"
               v-model="editMealTypeId"
               class="form-select"
-              :disabled="loading"
+              :disabled="loading || !canUseMeals"
               required
             >
-              <option v-for="m in availableMealTypes" :key="m.id" :value="m.id">
+              <option v-for="m in editingMealTypes" :key="m.id" :value="m.id">
                 {{ m.name }}
               </option>
             </select>
@@ -304,7 +329,7 @@ function handleConfirm() {
                 <button
                   type="button"
                   class="btn btn-link btn-sm p-0 text-decoration-none me-2 fw-semibold"
-                  :disabled="loading"
+                  :disabled="loading || !canUseMeals"
                   @click="selectAll(true)"
                 >
                   Marcar libres ({{ availableMealTypes.length }})
@@ -312,7 +337,7 @@ function handleConfirm() {
                 <button
                   type="button"
                   class="btn btn-link btn-sm p-0 text-decoration-none text-muted"
-                  :disabled="loading"
+                  :disabled="loading || !canUseMeals"
                   @click="selectAll(false)"
                 >
                   Solo una
@@ -320,8 +345,12 @@ function handleConfirm() {
               </div>
             </div>
 
+            <div v-if="quotasFetching" class="text-muted small py-2">
+              Cargando cupos del sector…
+            </div>
+
             <div
-              v-if="availableMealTypes.length === 0"
+              v-else-if="quotasFetchOk && availableMealTypes.length === 0"
               class="alert alert-warning py-2 px-3 small border mb-0"
             >
               Este sector ya tiene configurados los cupos para las
@@ -329,12 +358,14 @@ function handleConfirm() {
               principal.
             </div>
 
-            <div v-else class="row g-2">
+            <div v-else-if="quotasFetchOk" class="row g-2">
               <div v-for="m in availableMealTypes" :key="m.id" class="col-6">
                 <div
                   class="card h-100 border transition-all"
                   :class="
-                    selectedMealTypeIds.includes(m.id) ? 'border-primary shadow-sm' : 'opacity-75'
+                    selectedMealTypeIds.includes(m.id)
+                      ? 'border-primary shadow-sm bg-body-tertiary'
+                      : 'border-secondary-subtle'
                   "
                   style="cursor: pointer"
                   @click="toggleMeal(m.id)"
@@ -379,7 +410,7 @@ function handleConfirm() {
               class="form-control"
               :class="{ 'is-invalid': Boolean(amountError) }"
               placeholder="Ej: 15"
-              :disabled="loading || (!isEditing && availableMealTypes.length === 0)"
+              :disabled="loading || !canUseMeals || (!isEditing && availableMealTypes.length === 0)"
               aria-describedby="quotaAmountFeedback quotaAmountHelp"
               required
             />
@@ -409,7 +440,8 @@ function handleConfirm() {
               !sectorId ||
               Boolean(amountError) ||
               loading ||
-              (!isEditing && availableMealTypes.length === 0)
+              !canUseMeals ||
+              (!isEditing && (availableMealTypes.length === 0 || selectedMealTypeIds.length === 0))
             "
             @click="handleConfirm"
           >

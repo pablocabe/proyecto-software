@@ -5,6 +5,7 @@ import { createDelivery } from '../services/deliveries';
 import { checkHealth } from '../services/health.js';
 import { getTodayApiDate } from '../utils/dates.js';
 import { messageForApiError } from '../utils/httpErrors.js';
+import { isValidDni } from '../utils/personnelValidation.js';
 
 export const useKioskStore = defineStore('kiosk', () => {
   const step = ref('search');
@@ -181,7 +182,7 @@ export const useKioskStore = defineStore('kiosk', () => {
       if (pickup.value.mode === 'third') {
         const thirdPartyDni = String(pickup.value.dni || '').trim();
         const thirdPartyName = String(pickup.value.name || '').trim();
-        if (!/^\d{7,8}$/.test(thirdPartyDni) || !thirdPartyName) {
+        if (!isValidDni(thirdPartyDni) || !thirdPartyName) {
           setErrorMessage('Ingresá el nombre y un DNI válido de 7 u 8 dígitos para quien retira.');
           isSubmitting.value = false;
           return;

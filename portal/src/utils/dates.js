@@ -69,6 +69,32 @@ export function toDisplayDate(apiDateStr) {
 }
 
 /**
+ * Clave de agrupamiento de reportes a etiqueta de UI:
+ * día YYYY-MM-DD → dd/mm/aaaa;
+ * semana YYYY-MM-DD (lunes) → «Semana del dd/mm/aaaa»;
+ * mes YYYY-MM → mm/aaaa.
+ *
+ * @param {string} key
+ * @param {'dia'|'semana'|'mes'|null} [grouping]
+ */
+export function toDisplayPeriod(key, grouping = null) {
+  if (!key) return '';
+  const value = String(key);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const dayLabel = toDisplayDate(value);
+    if (grouping === 'semana') {
+      return `Semana del ${dayLabel}`;
+    }
+    return dayLabel;
+  }
+  if (/^\d{4}-\d{2}$/.test(value)) {
+    const [year, month] = value.split('-');
+    return `${month}/${year}`;
+  }
+  return value;
+}
+
+/**
  * Suma días a una fecha YYYY-MM-DD, en el calendario, sin zona horaria.
  */
 export function addDays(apiDateStr, days) {
@@ -126,3 +152,5 @@ export function toDisplayDateTime(isoStr) {
   if (!parts) return isoStr ? isoStr : '';
   return `${pad(parts.day)}/${pad(parts.month)}/${parts.year} ${pad(parts.hour)}:${pad(parts.minute)}`;
 }
+
+export const formatPeriodKey = toDisplayPeriod;

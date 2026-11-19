@@ -1,27 +1,25 @@
 <script setup>
 import { computed } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
-import { ROLE_ALIMENTACION, ROLE_JEFE, roleAllowed } from '../../utils/roles.js';
+import { roleAllowed } from '../../utils/roles.js';
 import { useSessionStore } from '../../stores/session';
 
 const route = useRoute();
+const router = useRouter();
 const session = useSessionStore();
 
-const menuItems = [
-  { name: 'jefe-pedidos', label: 'Pedidos', roles: [ROLE_JEFE] },
-  { name: 'jefe-historial', label: 'Historial', roles: [ROLE_JEFE] },
-  {
-    name: 'alimentacion-autorizaciones',
-    label: 'Autorizaciones',
-    roles: [ROLE_ALIMENTACION],
-  },
-  { name: 'alimentacion-cupos', label: 'Cupos', roles: [ROLE_ALIMENTACION] },
-  { name: 'alimentacion-reportes', label: 'Reportes', roles: [ROLE_ALIMENTACION] },
-];
-
 const visibleItems = computed(() => {
-  return menuItems.filter((item) => roleAllowed(item.roles, session.user?.role));
+  return router
+    .getRoutes()
+    .filter(
+      (r) =>
+        r.meta?.layout === 'app' &&
+        r.meta?.navLabel &&
+        roleAllowed(r.meta.roles, session.user?.role),
+    )
+    .sort((a, b) => (a.meta.navOrder ?? 0) - (b.meta.navOrder ?? 0))
+    .map((r) => ({ name: r.name, label: r.meta.navLabel }));
 });
 </script>
 

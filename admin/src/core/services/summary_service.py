@@ -12,6 +12,7 @@ from core.constants.authorizations import (
     ORDER_STATUS_EN_REVISION,
     ORDER_STATUSES,
 )
+from core.exceptions.authorization import AuthorizationBadRequestError
 from core.models.request_detail import RequestDetail
 from core.services.order_service import OrderService
 from core.services.request_detail_service import RequestDetailService
@@ -73,6 +74,27 @@ class SummaryService:
             bucket["exception"] += 1
 
     @staticmethod
+    def _sector_label(req: RequestDetail) -> str:
+        """Nombre de sector para UI/CSV; nunca el id interno."""
+        if req.order and req.order.sector:
+            return req.order.sector.name
+        return "Sin sector"
+
+    @staticmethod
+    def _meal_label(req: RequestDetail) -> str:
+        """Nombre de comida para UI/CSV; nunca el id interno."""
+        if req.meal_type is not None:
+            return req.meal_type.type
+        return "Sin comida"
+
+    @staticmethod
+    def _menu_label(req: RequestDetail) -> str:
+        """Nombre de menú para UI/CSV; nunca el id interno."""
+        if req.menu_type is not None:
+            return req.menu_type.name
+        return "Sin menú"
+
+    @staticmethod
     def _group_key(req: RequestDetail, agrupamiento: str) -> str:
         """Clave de agrupamiento a partir de una vianda ya cargada."""
         if agrupamiento == "dia":
@@ -83,13 +105,9 @@ class SummaryService:
         if agrupamiento == "mes":
             return f"{req.meal_date.year:04d}-{req.meal_date.month:02d}"
         if agrupamiento == "sector":
-            if req.order and req.order.sector:
-                return req.order.sector.name
-            if req.order is not None:
-                return str(req.order.sector_id)
-            return ""
+            return SummaryService._sector_label(req)
         if agrupamiento == "comida":
-            return req.meal_type.type if req.meal_type else str(req.meal_type_id)
+            return SummaryService._meal_label(req)
         if agrupamiento == "condicion":
             kind = SummaryService._kind(req)
             if kind == "regular":
@@ -97,7 +115,7 @@ class SummaryService:
             if kind == "resident":
                 return "Residentes"
             return "Excepcion"
-        return req.menu_type.name if req.menu_type else str(req.menu_type_id)
+        return SummaryService._menu_label(req)
 
     @staticmethod
     def _is_authorized(req: RequestDetail) -> bool:
@@ -108,22 +126,47 @@ class SummaryService:
         )
 
     @staticmethod
-    def _matches_status(req: RequestDetail, status: str | None) -> bool:
-        """Filtra por el estado consolidado del pedido si se suministra."""
+    def _normalize_status(status: str | None) -> set[str] | None:
+        """Valida y normaliza el filtro de estado de pedido a estados de dominio."""
         if not status or not str(status).strip():
-            return True
+            return None
         st_clean = str(status).strip().lower()
         if st_clean in ("todos", "todas", "all"):
+            return None
+        if st_clean == "pendiente":
+            return {ORDER_STATUS_CONFIRMADO, ORDER_STATUS_EN_REVISION}
+        if st_clean in ("en revision", "en revisión"):
+            return {ORDER_STATUS_EN_REVISION}
+        matched = next((s for s in ORDER_STATUSES if s.lower() == st_clean), None)
+        if matched is None:
+            raise AuthorizationBadRequestError(
+                {
+                    "status": (
+                        f"Estado inválido '{status}'. Use confirmado, autorizado, "
+                        "rechazado, en revisión o pendiente."
+                    )
+                }
+            )
+        return {matched}
+
+    @staticmethod
+    def _matches_status(
+        req: RequestDetail,
+        status: str | None,
+        *,
+        allowed_statuses: set[str] | None = None,
+    ) -> bool:
+        """Filtra por el estado consolidado del pedido si se suministra."""
+        resolved = (
+            allowed_statuses
+            if allowed_statuses is not None
+            else SummaryService._normalize_status(status)
+        )
+        if resolved is None:
             return True
         if req.order is None:
             return False
-        order_status = OrderService.get_order_status(req.order)
-        if st_clean == "pendiente":
-            return order_status in (ORDER_STATUS_CONFIRMADO, ORDER_STATUS_EN_REVISION)
-        matched = next((s for s in ORDER_STATUSES if s.lower() == st_clean), None)
-        if matched is None:
-            return True
-        return order_status == matched
+        return OrderService.get_order_status(req.order) in resolved
 
     @staticmethod
     def _select(
@@ -137,6 +180,7 @@ class SummaryService:
         status: str | None = None,
     ) -> list[RequestDetail]:
         """Consulta viandas y aplica filtros de condición y estado en memoria."""
+        allowed_statuses = SummaryService._normalize_status(status)
         rows = SummaryService._query_requests(
             sector_id=sector_id,
             start_date=start_date,
@@ -148,7 +192,7 @@ class SummaryService:
             row
             for row in rows
             if SummaryService._matches_condition(row, condition)
-            and SummaryService._matches_status(row, status)
+            and SummaryService._matches_status(row, status, allowed_statuses=allowed_statuses)
         ]
 
     @staticmethod
@@ -180,8 +224,8 @@ class SummaryService:
             by_menu: dict[str, int] = {}
 
             for row in requests:
-                meal_name = row.meal_type.type if row.meal_type else str(row.meal_type_id)
-                menu_name = row.menu_type.name if row.menu_type else str(row.menu_type_id)
+                meal_name = SummaryService._meal_label(row)
+                menu_name = SummaryService._menu_label(row)
                 by_meal[meal_name] = by_meal.get(meal_name, 0) + 1
                 by_menu[menu_name] = by_menu.get(menu_name, 0) + 1
                 SummaryService._bump(totals, row)
@@ -242,8 +286,8 @@ class SummaryService:
             by_menu: dict[str, dict[str, int]] = {}
 
             for row in requests:
-                meal_name = row.meal_type.type if row.meal_type else str(row.meal_type_id)
-                menu_name = row.menu_type.name if row.menu_type else str(row.menu_type_id)
+                meal_name = SummaryService._meal_label(row)
+                menu_name = SummaryService._menu_label(row)
                 is_authorized = SummaryService._is_authorized(row)
 
                 if meal_name not in by_meal:
@@ -351,8 +395,8 @@ class SummaryService:
             by_menu: dict[str, dict[str, int]] = {}
 
             for row in authorized_requests:
-                meal_name = row.meal_type.type if row.meal_type else str(row.meal_type_id)
-                menu_name = row.menu_type.name if row.menu_type else str(row.menu_type_id)
+                meal_name = SummaryService._meal_label(row)
+                menu_name = SummaryService._menu_label(row)
                 is_delivered = row.authorization.delivery is not None
 
                 if meal_name not in by_meal:
@@ -425,55 +469,80 @@ class SummaryService:
         }
 
     @staticmethod
+    def _csv_metric_cells(source: Any) -> dict[str, Any]:
+        """Métricas del JSON → columnas CSV en español."""
+        if isinstance(source, dict):
+            return {
+                "pedidas": source.get(
+                    "requested", source.get("total_requested", "")
+                ),
+                "autorizadas": source.get(
+                    "authorized", source.get("total_authorized", "")
+                ),
+                "entregadas": source.get(
+                    "delivered", source.get("total_delivered", "")
+                ),
+                "diferencia": source.get("difference", ""),
+                "regulares": source.get("regular", ""),
+                "excepciones": source.get("exception", ""),
+                "almuerzos_residentes": source.get("resident_lunches", ""),
+            }
+        return {
+            "pedidas": source if source is not None else "",
+            "autorizadas": "",
+            "entregadas": "",
+            "diferencia": "",
+            "regulares": "",
+            "excepciones": "",
+            "almuerzos_residentes": "",
+        }
+
+    @staticmethod
     def csv_table(summary: dict[str, Any]) -> tuple[list[str], list[dict[str, Any]]]:
-        """Las mismas cifras del JSON, en filas. La primera es el total."""
+        """Las mismas cifras del JSON, en filas con encabezados en español. La primera es el total."""
         fields = [
             "agrupamiento",
             "tipo",
-            "key",
-            "requested",
-            "authorized",
-            "delivered",
-            "difference",
-            "regular",
-            "exception",
-            "resident_lunches",
+            "nombre",
+            "pedidas",
+            "autorizadas",
+            "entregadas",
+            "diferencia",
+            "regulares",
+            "excepciones",
+            "almuerzos_residentes",
         ]
         agrupamiento = summary.get("agrupamiento") or ""
         rows: list[dict[str, Any]] = [
             {
                 "agrupamiento": agrupamiento,
                 "tipo": "total",
-                "key": "",
-                "requested": summary.get("total_requested", ""),
-                "authorized": summary.get("total_authorized", ""),
-                "delivered": summary.get("total_delivered", ""),
-                "difference": summary.get("difference", ""),
-                "regular": summary["regular"],
-                "exception": summary["exception"],
-                "resident_lunches": summary["resident_lunches"],
+                "nombre": "",
+                **SummaryService._csv_metric_cells(summary),
             }
         ]
         if "groups" in summary:
             for group in summary["groups"]:
-                row = {
-                    "agrupamiento": agrupamiento,
-                    "tipo": "grupo",
-                    "key": group["key"],
-                }
-                row.update({k: v for k, v in group.items() if k != "key"})
-                rows.append(row)
+                rows.append(
+                    {
+                        "agrupamiento": agrupamiento,
+                        "tipo": "grupo",
+                        "nombre": group["key"],
+                        **SummaryService._csv_metric_cells(group),
+                    }
+                )
             return fields, rows
         for label, source in (
             ("comida", summary.get("by_meal", {})),
-            ("menu", summary.get("by_menu", {})),
+            ("menú", summary.get("by_menu", {})),
         ):
             for key in sorted(source):
-                value = source[key]
-                row: dict[str, Any] = {"tipo": label, "key": key}
-                if isinstance(value, dict):
-                    row.update(value)
-                else:
-                    row["requested"] = value
-                rows.append(row)
+                rows.append(
+                    {
+                        "agrupamiento": agrupamiento,
+                        "tipo": label,
+                        "nombre": key,
+                        **SummaryService._csv_metric_cells(source[key]),
+                    }
+                )
         return fields, rows

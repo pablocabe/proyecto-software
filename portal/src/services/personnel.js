@@ -1,6 +1,7 @@
 // Servicios para consultar el personal del sector, buscar residentes y tipos de personal.
 import { apiRequest, buildQueryString } from './api.js';
-import { fetchAllPages } from './pagination.js';
+import { fetchAllPages, unwrapDataArray } from './pagination.js';
+import { isResidentPerson } from '../utils/personnelValidation.js';
 
 /**
  * Lista el personal activo perteneciente al sector del Jefe.
@@ -50,21 +51,26 @@ export async function getPersonnelTypes() {
  * @return {Promise<Array<{id: number, name: string}>>}
  */
 export async function listPersonnelTypes() {
-  const response = await getPersonnelTypes();
-  return Array.isArray(response) ? response : response?.data || [];
+  return unwrapDataArray(await getPersonnelTypes());
 }
 
 /**
  * Obtiene el listado de residentes activos del hospital.
- * Identifica el tipo 'Residente' y busca el personal activo correspondiente.
+ * Si se recibe `residentTypeId`, evita volver a consultar `/api/personnel-types`.
+ * @param {Object} [options={}]
+ * @param {number|null} [options.residentTypeId=null]
  * @return {Promise<Array<{id: number, dni: string, first_name: string, last_name: string, personnel_type: Object, menu_type: Object}>>}
  */
-export async function listActiveResidents() {
-  const types = await listPersonnelTypes();
-  const residentType = types.find((t) => (t.name || '').toLowerCase() === 'residente');
+export async function listActiveResidents({ residentTypeId = null } = {}) {
+  let effectiveTypeId = residentTypeId;
+  if (effectiveTypeId == null) {
+    const types = await listPersonnelTypes();
+    const residentType = types.find((t) => (t.name || '').toLowerCase() === 'residente');
+    effectiveTypeId = residentType?.id ?? null;
+  }
 
   const baseParams = {
-    personnel_type_id: residentType?.id,
+    personnel_type_id: effectiveTypeId,
     estado: 'activo',
   };
 
@@ -72,15 +78,7 @@ export async function listActiveResidents() {
     apiRequest(`/api/personnel${buildQueryString({ ...baseParams, page })}`),
   );
 
-  if (residentType) {
-    return items.filter(
-      (p) =>
-        p.personnel_type?.id === residentType.id ||
-        (p.personnel_type?.name || '').toLowerCase() === 'residente',
-    );
-  }
-
-  return items.filter((p) => (p.personnel_type?.name || '').toLowerCase() === 'residente');
+  return items.filter((p) => isResidentPerson(p, effectiveTypeId));
 }
 
 /**

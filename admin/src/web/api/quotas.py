@@ -57,11 +57,28 @@ def _quota_dict(quota) -> dict:
     }
 
 
+def _normalize_quota_payload(payload: dict, current_quota=None) -> dict:
+    """Normaliza aliases (sector/meal_type) y completa IDs omitidos en PUT."""
+    normalized = dict(payload)
+    if "sector_id" not in normalized and "sector" in normalized:
+        normalized["sector_id"] = normalized["sector"]
+    elif current_quota is not None and "sector_id" not in normalized:
+        normalized["sector_id"] = current_quota.sector_id
+
+    if "meal_type_id" not in normalized and "meal_type" in normalized:
+        normalized["meal_type_id"] = normalized["meal_type"]
+    elif current_quota is not None and "meal_type_id" not in normalized:
+        normalized["meal_type_id"] = current_quota.meal_type_id
+
+    return normalized
+
+
 def _business_validation_error(error: QuotaValidationError):
     """Convierte los errores del servicio en una respuesta JSON según el estándar REST del proyecto."""
     fields = {field: [code] for field, code in error.errors.items()}
+    codes = set(error.errors.values())
 
-    if "quota_already_exists" in error.errors.values():
+    if "quota_already_exists" in codes:
         return api_error(
             "conflict",
             "Ya existe otro cupo para el mismo sector y tipo de comida.",
@@ -69,9 +86,20 @@ def _business_validation_error(error: QuotaValidationError):
             fields=fields,
         )
 
+    if "sector_inactive" in codes:
+        message = "No se pudo guardar el cupo. El sector seleccionado se encuentra inactivo."
+    elif "sector_not_found" in codes and "meal_type_not_found" in codes:
+        message = "No se pudo guardar el cupo. El sector y el tipo de comida indicados no existen."
+    elif "sector_not_found" in codes:
+        message = "No se pudo guardar el cupo. El sector indicado no existe."
+    elif "meal_type_not_found" in codes:
+        message = "No se pudo guardar el cupo. El tipo de comida indicado no existe."
+    else:
+        message = "No se pudo guardar el cupo. Los datos enviados no son válidos."
+
     return api_error(
         "validation_error",
-        "No se pudo guardar el cupo. Datos inválidos o el sector está inactivo.",
+        message,
         422,
         fields=fields,
     )
@@ -189,7 +217,7 @@ def create_quota():
 
     # Validación del DTO (capa 1) — 422 si cantidad <= 0 o datos inválidos
     try:
-        dto = QuotaFormDTO(**payload)
+        dto = QuotaFormDTO(**_normalize_quota_payload(payload))
     except ValidationError as error:
         return body_validation_error(error)
 
@@ -230,17 +258,7 @@ def update_quota(quota_id: int):
     except QuotaNotFoundError:
         return api_error("not_found", "El cupo no existe.", 404)
 
-    # Completar sector_id y meal_type_id si vienen omitidos para permitir editar solo la cantidad
-    normalized_payload = dict(payload)
-    if "sector_id" not in normalized_payload and "sector" not in normalized_payload:
-        normalized_payload["sector_id"] = current_quota.sector_id
-    elif "sector_id" not in normalized_payload and "sector" in normalized_payload:
-        normalized_payload["sector_id"] = normalized_payload["sector"]
-
-    if "meal_type_id" not in normalized_payload and "meal_type" not in normalized_payload:
-        normalized_payload["meal_type_id"] = current_quota.meal_type_id
-    elif "meal_type_id" not in normalized_payload and "meal_type" in normalized_payload:
-        normalized_payload["meal_type_id"] = normalized_payload["meal_type"]
+    normalized_payload = _normalize_quota_payload(payload, current_quota=current_quota)
 
     # 2. Validación del DTO (capa 1) — 422 si cantidad <= 0
     try:

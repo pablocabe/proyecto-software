@@ -12,7 +12,7 @@ import {
   downloadAuthorizationsSummaryCsv,
 } from '../../services/authorizations.js';
 import { readPaginated } from '../../services/pagination.js';
-import { getMenuTypes } from '../../services/quotas.js';
+import { listMenuTypes } from '../../services/quotas.js';
 import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
@@ -23,12 +23,13 @@ import { resolveMealHours } from '../../utils/mealHours.js';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
 import AppPagination from '../../components/ui/AppPagination.vue';
+import AppIcon from '../../components/ui/AppIcon.vue';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
-import AuthorizationsFilters from '../../components/authorizations/AuthorizationsFilters.vue';
-import AuthorizationsTable from '../../components/authorizations/AuthorizationsTable.vue';
-import OrderDetailModal from '../../components/authorizations/OrderDetailModal.vue';
-import RejectOrderModal from '../../components/authorizations/RejectOrderModal.vue';
-import ResidentLunchesModal from '../../components/authorizations/ResidentLunchesModal.vue';
+import AuthorizationsFilters from '../../components/authorizations/orders/AuthorizationsFilters.vue';
+import AuthorizationsTable from '../../components/authorizations/orders/AuthorizationsTable.vue';
+import OrderDetailModal from '../../components/authorizations/orders/OrderDetailModal.vue';
+import RejectOrderModal from '../../components/authorizations/orders/RejectOrderModal.vue';
+import ResidentLunchesModal from '../../components/authorizations/residents/ResidentLunchesModal.vue';
 
 const feedback = useFeedbackStore();
 const configStore = useConfigurationStore();
@@ -57,13 +58,10 @@ const pagination = ref({
   totalPages: 1,
 });
 const sectors = ref([]);
-const menuTypes = ref([
-  { id: 1, name: 'General' },
-  { id: 2, name: 'Vegetariano' },
-  { id: 3, name: 'Celiaco' },
-]);
+const menuTypes = ref([]);
 const mealTypes = computed(() => resolveMealHours(configStore.mealHours));
 const activeDates = ref([]);
+const datesError = ref('');
 
 const filters = ref({
   startDate,
@@ -90,6 +88,7 @@ const authConfirmMessage = ref('');
 const authConfirmText = ref('Confirmar');
 
 const showRejectModal = ref(false);
+const rejectOpenedFromDetail = ref(false);
 const isRejectSubmitting = ref(false);
 const rejectingOrderId = ref(null);
 const rejectionReason = ref('');
@@ -160,6 +159,7 @@ async function loadOrders(page = 1) {
 async function loadDates() {
   if (!startDate.value || !endDate.value || startDate.value > endDate.value) return;
   const seq = ++datesReqSeq;
+  datesError.value = '';
   try {
     const res = await getAuthorizationDates({
       startDate: startDate.value,
@@ -168,9 +168,13 @@ async function loadDates() {
     });
     if (seq !== datesReqSeq) return;
     activeDates.value = res.data || [];
-  } catch {
+  } catch (err) {
     if (seq !== datesReqSeq) return;
     activeDates.value = [];
+    datesError.value = messageForApiError(
+      err,
+      'No se pudieron cargar los días con pedidos del período.',
+    );
   }
 }
 
@@ -238,7 +242,7 @@ function promptConfirmAuthorizations(payload) {
   const targetId =
     payload.orderId || selectedOrderDetail.value?.order_id || selectedOrderDetail.value?.id;
   if (!targetId) {
-    feedback.error('No se pudo identificar el ID del pedido a autorizar.');
+    feedback.error('No se pudo identificar el pedido a autorizar.');
     return;
   }
 
@@ -263,11 +267,11 @@ function promptConfirmAuthorizations(payload) {
 
   if (authCount === 0 && currentStatus === 'Autorizado') {
     authConfirmTitle.value = 'Confirmar revocación total del pedido';
-    authConfirmMessage.value = `Estás por guardar 0 viandas autorizadas en el Pedido #${targetId}. El pedido pasará a estado Rechazado de forma definitiva y no podrá volver a corregirse. ¿Deseás continuar?`;
+    authConfirmMessage.value = `Estás por guardar 0 viandas autorizadas en este pedido. El pedido pasará a estado Rechazado de forma definitiva y no podrá volver a corregirse. ¿Deseás continuar?`;
     authConfirmText.value = 'Sí, dejar en 0 autorizadas';
   } else {
-    authConfirmTitle.value = `Confirmar autorización del Pedido #${targetId}`;
-    authConfirmMessage.value = `¿Confirmás autorizar ${authCount} de ${totalCount} viandas (${regCount} regulares y ${excCount} por excepción) para el Pedido #${targetId}?`;
+    authConfirmTitle.value = 'Confirmar autorización del pedido';
+    authConfirmMessage.value = `¿Confirmás autorizar ${authCount} de ${totalCount} viandas (${regCount} regulares y ${excCount} por excepción)?`;
     authConfirmText.value = 'Confirmar autorización';
   }
 
@@ -275,7 +279,7 @@ function promptConfirmAuthorizations(payload) {
 }
 
 async function executeConfirmAuthorizations() {
-  if (!pendingAuthPayload.value) return;
+  if (isDetailSubmitting.value || !pendingAuthPayload.value) return;
   const payload = pendingAuthPayload.value;
   const targetId = payload.orderId;
 
@@ -283,7 +287,7 @@ async function executeConfirmAuthorizations() {
   detailErrorMessage.value = '';
   try {
     await authorizeOrder(targetId, payload);
-    feedback.success(`Pedido #${targetId} actualizado exitosamente.`);
+    feedback.success('Pedido actualizado exitosamente.');
     showAuthConfirmDialog.value = false;
     pendingAuthPayload.value = null;
     showDetailModal.value = false;
@@ -308,6 +312,7 @@ async function executeConfirmAuthorizations() {
 
 // Rechazar pedido
 function openRejectModal(orderId) {
+  rejectOpenedFromDetail.value = false;
   rejectingOrderId.value = orderId;
   rejectionReason.value = '';
   rejectErrorMessage.value = '';
@@ -318,15 +323,26 @@ function openRejectModal(orderId) {
 function openRejectFromDetail(orderId) {
   showDetailModal.value = false;
   openRejectModal(orderId);
+  rejectOpenedFromDetail.value = true;
+}
+
+function closeRejectModal() {
+  showRejectModal.value = false;
+  if (rejectOpenedFromDetail.value && selectedOrderDetail.value) {
+    showDetailModal.value = true;
+  }
+  rejectOpenedFromDetail.value = false;
 }
 
 async function handleConfirmReject(reason) {
+  if (isRejectSubmitting.value) return;
   isRejectSubmitting.value = true;
   rejectErrorMessage.value = '';
   rejectFieldError.value = '';
   try {
     await rejectOrder(rejectingOrderId.value, reason);
-    feedback.success(`Pedido #${rejectingOrderId.value} rechazado correctamente.`);
+    feedback.success('Pedido rechazado correctamente.');
+    rejectOpenedFromDetail.value = false;
     showRejectModal.value = false;
     loadOrders(pagination.value.page);
     loadDates();
@@ -341,6 +357,7 @@ async function handleConfirmReject(reason) {
     rejectErrorMessage.value = msg;
     feedback.error(msg);
     if (err?.status === 409) {
+      rejectOpenedFromDetail.value = false;
       showRejectModal.value = false;
       loadOrders(pagination.value.page);
       loadDates();
@@ -367,7 +384,7 @@ function promptGenerateResidentLunches(payload) {
 }
 
 async function executeGenerateResidentLunches() {
-  if (!pendingResidentPayload.value) return;
+  if (isResidentSubmitting.value || !pendingResidentPayload.value) return;
   const { startDate: sDate, endDate: eDate, excludedPersonIds = [] } = pendingResidentPayload.value;
 
   isResidentSubmitting.value = true;
@@ -407,7 +424,12 @@ async function handleDownloadCsv() {
   isDownloadingCsv.value = true;
   try {
     const currentStatus = filters.value.status;
-    const isNonAuthorizedFilter = currentStatus === 'confirmado' || currentStatus === 'rechazado';
+    const normalizedStatus = (currentStatus || '').toLowerCase().trim();
+    const isNonAuthorizedFilter =
+      normalizedStatus === 'confirmado' ||
+      normalizedStatus === 'rechazado' ||
+      normalizedStatus === 'en revisión' ||
+      normalizedStatus === 'en revision';
     await downloadAuthorizedMealsCsv({
       startDate: startDate.value,
       endDate: endDate.value,
@@ -464,13 +486,10 @@ onMounted(async () => {
     sectors.value = [];
   }
   try {
-    const resMenus = await getMenuTypes();
-    const list = Array.isArray(resMenus) ? resMenus : resMenus?.data || [];
-    if (list.length > 0) {
-      menuTypes.value = list;
-    }
-  } catch {
-    // Mantiene los tipos de menú por defecto si falla la consulta
+    menuTypes.value = await listMenuTypes();
+  } catch (err) {
+    menuTypes.value = [];
+    feedback.error(messageForApiError(err, 'No se pudieron cargar los tipos de menú.'));
   }
   loadOrders(1);
   loadDates();
@@ -506,20 +525,7 @@ onMounted(async () => {
               role="status"
               aria-hidden="true"
             ></span>
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              fill="currentColor"
-              viewBox="0 0 16 16"
-            >
-              <path
-                d="M14 14V4.5L9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2zM9.5 3A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h5.5v2z"
-              />
-              <path
-                d="M5.5 10a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1h-5zm0 2a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1h-5z"
-              />
-            </svg>
+            <AppIcon name="file-earmark-text" :size="14" />
             Exportar CSV
           </button>
           <ul class="dropdown-menu dropdown-menu-end shadow border-0">
@@ -576,17 +582,7 @@ onMounted(async () => {
           class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2"
           @click="openResidentLunchesModal"
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="14"
-            height="14"
-            fill="currentColor"
-            viewBox="0 0 16 16"
-          >
-            <path
-              d="M7 14s-1 0-1-1 1-4 5-4 5 3 5 4-1 1-1 1H7Zm4-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-5.784 6A2.238 2.238 0 0 1 5 13c0-1.355.68-2.75 1.936-3.72A6.325 6.325 0 0 0 5 9c-4 0-5 3-5 4s1 1 1 1h4.216ZM4.5 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"
-            />
-          </svg>
+          <AppIcon name="people-fill" :size="14" />
           Almuerzos Residentes
         </button>
       </div>
@@ -607,6 +603,7 @@ onMounted(async () => {
       :meal-types="mealTypes"
       :menu-types="menuTypes"
       :active-dates="activeDates"
+      :dates-error="datesError"
       @update:start-date="handleStartDateChange"
       @update:end-date="handleEndDateChange"
       @update:sector-id="filters.sectorId = $event"
@@ -619,6 +616,7 @@ onMounted(async () => {
       @today="handleToday"
       @change="handleFilterChange"
       @quick-date="handleQuickDate"
+      @retry-dates="loadDates"
     />
 
     <!-- Estado: Loading, Empty o Tabla de Pedidos -->
@@ -699,7 +697,7 @@ onMounted(async () => {
       :loading="isRejectSubmitting"
       :error-message="rejectErrorMessage"
       :field-error="rejectFieldError"
-      @close="showRejectModal = false"
+      @close="closeRejectModal"
       @confirm="handleConfirmReject"
       @clear-error="
         rejectErrorMessage = '';
@@ -711,6 +709,7 @@ onMounted(async () => {
       :show="showResidentModal"
       :loading="isResidentSubmitting"
       :result="residentResult"
+      :menu-types="menuTypes"
       @close="
         showResidentModal = false;
         residentResult = null;
@@ -724,6 +723,7 @@ onMounted(async () => {
       :title="authConfirmTitle"
       :message="authConfirmMessage"
       :confirm-text="authConfirmText"
+      confirm-variant="primary"
       cancel-text="Volver a revisar"
       :pending="isDetailSubmitting"
       @confirm="executeConfirmAuthorizations"
@@ -738,6 +738,7 @@ onMounted(async () => {
       title="Confirmar generación de almuerzos"
       :message="residentConfirmMessage"
       confirm-text="Sí, generar almuerzos"
+      confirm-variant="primary"
       cancel-text="Cancelar"
       :pending="isResidentSubmitting"
       @confirm="executeGenerateResidentLunches"
