@@ -1,4 +1,4 @@
-// Constantes compartidas de opciones de filtros de dominio y configuración de gráficos.
+// Constantes compartidas de opciones de filtros de dominio.
 
 export const ORDER_CONDITION_OPTIONS = [
   { value: 'Regular', label: 'Regular' },
@@ -11,28 +11,3 @@ export const ORDER_STATUS_OPTIONS = [
   { value: 'Autorizado', label: 'Autorizado' },
   { value: 'Rechazado', label: 'Rechazado' },
 ];
-
-export const DEFAULT_CHART_OPTIONS = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false,
-    },
-  },
-  scales: {
-    x: {
-      ticks: {
-        maxRotation: 45,
-        minRotation: 0,
-        autoSkip: true,
-      },
-    },
-    y: {
-      beginAtZero: true,
-      ticks: {
-        precision: 0,
-      },
-    },
-  },
-};

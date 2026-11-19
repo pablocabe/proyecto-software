@@ -67,7 +67,8 @@ portal/src/
 - **`personnel.js`:**
   - `getSectorPersonnel`, `searchPersonnel`, `listPersonnelTypes()`, `listActiveResidents()`, `createPersonnel`, `updatePersonnel`, `deletePersonnel`.
 - **`summaries.js`:**
-  - `getRequestsSummary`, `getAuthorizationsSummary`, `getDeliveriesSummary`, `getMealTypes()`, `downloadSummaryCsv(type, filters)`.
+  - `getRequestsSummary`, `getAuthorizationsSummary`, `getDeliveriesSummary`, `downloadSummaryCsv(type, filters)`.
+  - Tipos de comida del filtro: usar `resolveMealHours(configStore.mealHours)` (igual que autorizaciones/cupos), no un fetch aparte.
 
 ---
 
@@ -104,13 +105,20 @@ Ningún archivo dentro de `src/utils/` depende de componentes Vue ni realiza lla
   - `formatPeriodKey(key)`: Formatea claves de período (`YYYY-MM-DD` a `dd/mm/aaaa` y `YYYY-MM` a `mm/aaaa`) para tablas y gráficos de evolución.
   - `isOrderDateOpen(targetDateStr, cutoffTimeStr)`: Verifica si una fecha de pedido sigue abierta según la hora de corte (`order_cutoff`).
 
-### `src/utils/catalogs.js` — Constantes de Opciones de Filtros y Gráficos
+### `src/utils/catalogs.js` — Constantes de Opciones de Filtros
 
-- **Responsabilidad:** Evitar hardcodear estados de pedido, condiciones o configuración base de Chart.js en múltiples componentes.
+- **Responsabilidad:** Evitar hardcodear estados de pedido y condiciones en múltiples componentes.
 - **Constantes que exporta:**
   - `ORDER_CONDITION_OPTIONS`: Opciones de condición (`Regular`, `Excepción`).
   - `ORDER_STATUS_OPTIONS`: Estados de pedido (`Confirmado`, `En Revisión`, `Autorizado`, `Rechazado`).
-  - `DEFAULT_CHART_OPTIONS`: Configuración base reutilizable para gráficos de `vue-chartjs`.
+
+### `src/utils/chartTheme.js` — Colores y opciones de Chart.js
+
+- **Responsabilidad:** Opciones base y colores de gráficos de reportes alineados a tokens de `theme.css` (`data-theme`).
+- **Funciones que exporta:**
+  - `chartColors()`: Paleta (`accent`, `positive`, `tertiary`, `fg`, `fgMuted`, `border`) desde CSS variables.
+  - `chartTickGrid()`: Estilos de ticks/grid para ejes.
+  - `reportChartOptions({ rotateX })`: Configuración responsive reutilizable para barras/líneas de reportes.
 
 ### `src/utils/httpErrors.js` — Mensajes de Error Amigables y Reintentos
 
