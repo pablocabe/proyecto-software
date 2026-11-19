@@ -155,6 +155,24 @@ Ningún archivo dentro de `src/utils/` depende de componentes Vue ni realiza lla
   ```
 - **Cómo agregar un ícono nuevo:** Agregar una nueva entrada en el diccionario `ICON_PATHS` dentro de `src/components/ui/AppIcon.vue` con el array de `{ d: '...' }` de Bootstrap Icons.
 
+### Organización Modular de `src/components/`
+
+Los componentes de módulos grandes se organizan en subcarpetas temáticas en inglés:
+- **`components/authorizations/`**:
+  - `orders/` (`AuthorizationsFilters`, `AuthorizationsTable`, `OrderDetailModal`, `RejectOrderModal`)
+  - `residents/` (`ResidentLunchesModal`, `ResidentFormCard`, `ResidentSelectionList`, `ResidentLunchesResult`)
+- **`components/kiosco/`**:
+  - `search/` (`SearchDniPanel`, `SearchNamePanel`, `SearchSectorPanel`, `PersonResultRow`, `NumPad`)
+  - `delivery/` (`MealStatusCard`, `PickupPicker`, `DeliverySummary`, `SuccessSplash`)
+  - `panels/` (`KioskSideDrawer`, `TurnDeliveriesPanel`, `DayTotalsPanel`)
+  - `banners/` (`MealInProgressBanner`, `OfflineBanner`)
+- **`components/pedidos/`**:
+  - `entry/` (`PersonMealGrid`, `OrderPreviewByDay`, `QuotaSummary`, `CutoffBanner`, `PersonnelFixedForm`, `ResidentSearch`)
+  - `history/` (`PedidoDetailModal`, `PedidoStatusBadge`)
+- **`components/reportes/`**:
+  - `charts/` (`ComparisonChart`, `EvolutionChart`, `MenuChart`, `SectorChart`)
+  - Filtros, KPIs y tabla general de reportes.
+
 ---
 
 ## 5. Flujo de Residentes entre Roles (Referencia Rápida)

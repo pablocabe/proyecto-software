@@ -1,9 +1,9 @@
 <!-- Modal para buscar e incorporar médicos Residentes al pedido -->
 <script setup>
 import { ref } from 'vue';
-import { useModalFocus } from '../../composables/useModalFocus.js';
-import { unwrapDataArray } from '../../services/pagination.js';
-import { searchPersonnel } from '../../services/personnel.js';
+import { useModalFocus } from '../../../composables/useModalFocus.js';
+import { unwrapDataArray } from '../../../services/pagination.js';
+import { searchPersonnel } from '../../../services/personnel.js';
 
 const props = defineProps({
   show: {

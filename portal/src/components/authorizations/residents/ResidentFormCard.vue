@@ -1,11 +1,11 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { createPersonnel, updatePersonnel } from '../../services/personnel.js';
+import { createPersonnel, updatePersonnel } from '../../../services/personnel.js';
 import {
   emptyPersonnelErrors,
   validatePersonnelFields,
   parsePersonnelApiError,
-} from '../../utils/personnelValidation.js';
+} from '../../../utils/personnelValidation.js';
 
 const props = defineProps({
   resident: {

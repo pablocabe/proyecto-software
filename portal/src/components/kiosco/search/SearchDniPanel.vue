@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useKioskStore } from '@/stores/kiosk';
-import NumPad from '@/components/kiosco/NumPad.vue';
+import NumPad from '@/components/kiosco/search/NumPad.vue';
 
 const kioskStore = useKioskStore();
 const searchDni = ref('');

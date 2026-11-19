@@ -1,5 +1,5 @@
 <script setup>
-import { toDisplayDate } from '../../utils/dates.js';
+import { toDisplayDate } from '../../../utils/dates.js';
 
 defineProps({
   result: {

@@ -3,8 +3,8 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSessionStore } from '../stores/session';
 import { useTheme } from '../composables/useTheme.js';
-import TurnDeliveriesPanel from '../components/kiosco/TurnDeliveriesPanel.vue';
-import DayTotalsPanel from '../components/kiosco/DayTotalsPanel.vue';
+import TurnDeliveriesPanel from '../components/kiosco/panels/TurnDeliveriesPanel.vue';
+import DayTotalsPanel from '../components/kiosco/panels/DayTotalsPanel.vue';
 import AppIcon from '../components/ui/AppIcon.vue';
 
 const router = useRouter();

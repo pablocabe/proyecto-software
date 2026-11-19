@@ -1,14 +1,14 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { useModalFocus } from '../../composables/useModalFocus.js';
+import { useModalFocus } from '../../../composables/useModalFocus.js';
 import {
   listActiveResidents,
   listPersonnelTypes,
   deletePersonnel,
-} from '../../services/personnel.js';
-import { useFeedbackStore } from '../../stores/feedback.js';
-import { getTodayApiDate } from '../../utils/dates.js';
-import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
+} from '../../../services/personnel.js';
+import { useFeedbackStore } from '../../../stores/feedback.js';
+import { getTodayApiDate } from '../../../utils/dates.js';
+import { isRetryableApiError, messageForApiError } from '../../../utils/httpErrors.js';
 import ResidentFormCard from './ResidentFormCard.vue';
 import ResidentLunchesResult from './ResidentLunchesResult.vue';
 import ResidentSelectionList from './ResidentSelectionList.vue';

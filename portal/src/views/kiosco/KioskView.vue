@@ -5,16 +5,16 @@ import { useKioskStore } from '@/stores/kiosk';
 import { useConfigurationStore } from '@/stores/configuration';
 import { isValidDni } from '@/utils/personnelValidation.js';
 
-import OfflineBanner from '@/components/kiosco/OfflineBanner.vue';
-import MealInProgressBanner from '@/components/kiosco/MealInProgressBanner.vue';
-import SearchDniPanel from '@/components/kiosco/SearchDniPanel.vue';
-import SearchNamePanel from '@/components/kiosco/SearchNamePanel.vue';
-import SearchSectorPanel from '@/components/kiosco/SearchSectorPanel.vue';
-import MealStatusCard from '@/components/kiosco/MealStatusCard.vue';
-import PickupPicker from '@/components/kiosco/PickupPicker.vue';
-import PersonResultRow from '@/components/kiosco/PersonResultRow.vue';
-import DeliverySummary from '@/components/kiosco/DeliverySummary.vue';
-import SuccessSplash from '@/components/kiosco/SuccessSplash.vue';
+import OfflineBanner from '@/components/kiosco/banners/OfflineBanner.vue';
+import MealInProgressBanner from '@/components/kiosco/banners/MealInProgressBanner.vue';
+import SearchDniPanel from '@/components/kiosco/search/SearchDniPanel.vue';
+import SearchNamePanel from '@/components/kiosco/search/SearchNamePanel.vue';
+import SearchSectorPanel from '@/components/kiosco/search/SearchSectorPanel.vue';
+import MealStatusCard from '@/components/kiosco/delivery/MealStatusCard.vue';
+import PickupPicker from '@/components/kiosco/delivery/PickupPicker.vue';
+import PersonResultRow from '@/components/kiosco/search/PersonResultRow.vue';
+import DeliverySummary from '@/components/kiosco/delivery/DeliverySummary.vue';
+import SuccessSplash from '@/components/kiosco/delivery/SuccessSplash.vue';
 import AppIcon from '@/components/ui/AppIcon.vue';
 
 const kioskStore = useKioskStore();

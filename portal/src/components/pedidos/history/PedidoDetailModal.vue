@@ -1,12 +1,12 @@
 <!-- Modal para ver el detalle completo de un pedido -->
 <script setup>
 import { ref, watch } from 'vue';
-import { useModalFocus } from '../../composables/useModalFocus.js';
-import { getOrder } from '../../services/requests.js';
-import { toDisplayDate, getDayName } from '../../utils/dates.js';
-import { messageForApiError } from '../../utils/httpErrors.js';
+import { useModalFocus } from '../../../composables/useModalFocus.js';
+import { getOrder } from '../../../services/requests.js';
+import { toDisplayDate, getDayName } from '../../../utils/dates.js';
+import { messageForApiError } from '../../../utils/httpErrors.js';
 import PedidoStatusBadge from './PedidoStatusBadge.vue';
-import LoadingBlock from '../layout/LoadingBlock.vue';
+import LoadingBlock from '../../layout/LoadingBlock.vue';
 
 const props = defineProps({
   show: {

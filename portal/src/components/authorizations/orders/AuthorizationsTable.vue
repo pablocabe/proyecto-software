@@ -1,6 +1,6 @@
 <script setup>
-import { getTodayApiDate, toDisplayDate } from '../../utils/dates.js';
-import AppIcon from '../ui/AppIcon.vue';
+import { getTodayApiDate, toDisplayDate } from '../../../utils/dates.js';
+import AppIcon from '../../ui/AppIcon.vue';
 
 defineProps({
   orders: {

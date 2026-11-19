@@ -1,7 +1,7 @@
 <!-- Componente de vista previa detallada día por día para pedidos semanales o mensuales -->
 <script setup>
 import { computed } from 'vue';
-import { toDisplayDate, getDayName } from '../../utils/dates.js';
+import { toDisplayDate, getDayName } from '../../../utils/dates.js';
 
 const props = defineProps({
   targetDays: {

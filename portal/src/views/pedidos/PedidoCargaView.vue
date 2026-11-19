@@ -21,12 +21,12 @@ import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.
 import { resolveMealHours, isLunchMeal } from '../../utils/mealHours.js';
 import { isResidentPerson } from '../../utils/personnelValidation.js';
 
-import CutoffBanner from '../../components/pedidos/CutoffBanner.vue';
-import QuotaSummary from '../../components/pedidos/QuotaSummary.vue';
-import ResidentSearch from '../../components/pedidos/ResidentSearch.vue';
-import PersonMealGrid from '../../components/pedidos/PersonMealGrid.vue';
-import PersonnelFixedForm from '../../components/pedidos/PersonnelFixedForm.vue';
-import OrderPreviewByDay from '../../components/pedidos/OrderPreviewByDay.vue';
+import CutoffBanner from '../../components/pedidos/entry/CutoffBanner.vue';
+import QuotaSummary from '../../components/pedidos/entry/QuotaSummary.vue';
+import ResidentSearch from '../../components/pedidos/entry/ResidentSearch.vue';
+import PersonMealGrid from '../../components/pedidos/entry/PersonMealGrid.vue';
+import PersonnelFixedForm from '../../components/pedidos/entry/PersonnelFixedForm.vue';
+import OrderPreviewByDay from '../../components/pedidos/entry/OrderPreviewByDay.vue';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';

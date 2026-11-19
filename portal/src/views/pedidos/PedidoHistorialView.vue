@@ -14,8 +14,8 @@ import { isOrderDateOpen } from '../../utils/cutoff.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 import { resolveMealHours } from '../../utils/mealHours.js';
 
-import PedidoStatusBadge from '../../components/pedidos/PedidoStatusBadge.vue';
-import PedidoDetailModal from '../../components/pedidos/PedidoDetailModal.vue';
+import PedidoStatusBadge from '../../components/pedidos/history/PedidoStatusBadge.vue';
+import PedidoDetailModal from '../../components/pedidos/history/PedidoDetailModal.vue';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 import AppPagination from '../../components/ui/AppPagination.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';

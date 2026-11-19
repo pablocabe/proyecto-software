@@ -1,5 +1,5 @@
 <script setup>
-import NumPad from '@/components/kiosco/NumPad.vue';
+import NumPad from '@/components/kiosco/search/NumPad.vue';
 import AppIcon from '@/components/ui/AppIcon.vue';
 
 const props = defineProps({

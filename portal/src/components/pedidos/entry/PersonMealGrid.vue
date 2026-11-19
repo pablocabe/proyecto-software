@@ -1,7 +1,7 @@
 <!-- Grilla interactiva de personas y asignación de las 4 comidas -->
 <script setup>
-import { isLunchMeal } from '../../utils/mealHours.js';
-import { isResidentPerson as isResident } from '../../utils/personnelValidation.js';
+import { isLunchMeal } from '../../../utils/mealHours.js';
+import { isResidentPerson as isResident } from '../../../utils/personnelValidation.js';
 
 const props = defineProps({
   personnelList: {

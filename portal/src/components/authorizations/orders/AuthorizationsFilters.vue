@@ -1,6 +1,6 @@
 <script setup>
-import { ORDER_CONDITION_OPTIONS } from '../../utils/catalogs.js';
-import { toDisplayDate } from '../../utils/dates.js';
+import { ORDER_CONDITION_OPTIONS } from '../../../utils/catalogs.js';
+import { toDisplayDate } from '../../../utils/dates.js';
 
 defineProps({
   startDate: {

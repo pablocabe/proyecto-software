@@ -1,13 +1,13 @@
 <!-- Modal para Alta y Edición de Personal Fijo del sector del Jefe -->
 <script setup>
 import { ref, watch, computed } from 'vue';
-import { useModalFocus } from '../../composables/useModalFocus.js';
-import { createPersonnel, updatePersonnel } from '../../services/personnel.js';
+import { useModalFocus } from '../../../composables/useModalFocus.js';
+import { createPersonnel, updatePersonnel } from '../../../services/personnel.js';
 import {
   emptyPersonnelErrors,
   validatePersonnelFields,
   parsePersonnelApiError,
-} from '../../utils/personnelValidation.js';
+} from '../../../utils/personnelValidation.js';
 
 const props = defineProps({
   show: {

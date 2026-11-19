@@ -25,11 +25,11 @@ import EmptyState from '../../components/layout/EmptyState.vue';
 import AppPagination from '../../components/ui/AppPagination.vue';
 import AppIcon from '../../components/ui/AppIcon.vue';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
-import AuthorizationsFilters from '../../components/authorizations/AuthorizationsFilters.vue';
-import AuthorizationsTable from '../../components/authorizations/AuthorizationsTable.vue';
-import OrderDetailModal from '../../components/authorizations/OrderDetailModal.vue';
-import RejectOrderModal from '../../components/authorizations/RejectOrderModal.vue';
-import ResidentLunchesModal from '../../components/authorizations/ResidentLunchesModal.vue';
+import AuthorizationsFilters from '../../components/authorizations/orders/AuthorizationsFilters.vue';
+import AuthorizationsTable from '../../components/authorizations/orders/AuthorizationsTable.vue';
+import OrderDetailModal from '../../components/authorizations/orders/OrderDetailModal.vue';
+import RejectOrderModal from '../../components/authorizations/orders/RejectOrderModal.vue';
+import ResidentLunchesModal from '../../components/authorizations/residents/ResidentLunchesModal.vue';
 
 const feedback = useFeedbackStore();
 const configStore = useConfigurationStore();
