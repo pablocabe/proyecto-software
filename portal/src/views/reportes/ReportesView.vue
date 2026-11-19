@@ -10,6 +10,9 @@ import SectorChart from '../../components/reportes/charts/SectorChart.vue';
 import MenuChart from '../../components/reportes/charts/MenuChart.vue';
 import EvolutionChart from '../../components/reportes/charts/EvolutionChart.vue';
 
+import LoadingBlock from '../../components/layout/LoadingBlock.vue';
+import EmptyState from '../../components/layout/EmptyState.vue';
+
 import {
   getRequestsSummary,
   getAuthorizationsSummary,
@@ -269,8 +272,27 @@ function setReportsError(error, fallback, { allowRetry = true } = {}) {
   reportsErrorRetryable.value = allowRetry && isRetryableApiError(error);
 }
 
+/** Error de apply (sin datos) vs evolución (KPIs siguen). */
+const applyError = computed(
+  () => Boolean(reportsError.value) && !requestsSummary.value && !loading.value,
+);
+const evolutionError = computed(
+  () =>
+    Boolean(reportsError.value) &&
+    Boolean(requestsSummary.value) &&
+    !evolutionSummary.value &&
+    !evolutionLoading.value,
+);
+const emptyAppliedResults = computed(
+  () =>
+    hasAppliedFilters.value &&
+    requestsSummary.value?.total_requested === 0 &&
+    !loading.value &&
+    !reportsError.value,
+);
+
 function retryReports() {
-  if (hasAppliedFilters.value && requestsSummary.value) {
+  if (evolutionError.value) {
     return loadEvolution();
   }
   return applyFilters();
@@ -313,7 +335,13 @@ async function applyFilters() {
     if (seq !== applyReqSeq) return;
     clearSummaries();
     appliedFilters.value = null;
-    setReportsError(error, 'No se pudieron cargar los reportes.');
+    const msg = messageForApiError(error, 'No se pudieron cargar los reportes.');
+    if (isRetryableApiError(error)) {
+      setReportsError(error, 'No se pudieron cargar los reportes.');
+    } else {
+      clearReportsError();
+      feedback.error(msg);
+    }
   } finally {
     if (seq === applyReqSeq) {
       loading.value = false;
@@ -336,7 +364,13 @@ async function loadEvolution() {
   } catch (error) {
     if (seq !== evolutionReqSeq) return;
     evolutionSummary.value = null;
-    setReportsError(error, 'No se pudo cargar la evolución de pedidos.');
+    const msg = messageForApiError(error, 'No se pudo cargar la evolución de pedidos.');
+    if (isRetryableApiError(error)) {
+      setReportsError(error, 'No se pudo cargar la evolución de pedidos.');
+    } else {
+      clearReportsError();
+      feedback.error(msg);
+    }
   } finally {
     if (seq === evolutionReqSeq) {
       evolutionLoading.value = false;
@@ -345,13 +379,8 @@ async function loadEvolution() {
 }
 
 async function exportReport(type) {
-  clearReportsError();
-
   if (!appliedFilters.value) {
-    const msg = 'Aplicá los filtros antes de exportar el CSV.';
-    reportsError.value = msg;
-    reportsErrorRetryable.value = false;
-    feedback.error(msg);
+    feedback.error('Aplicá los filtros antes de exportar el CSV.');
     return;
   }
 
@@ -361,9 +390,7 @@ async function exportReport(type) {
     await downloadSummaryCsv(type, buildFilterParams(appliedFilters.value));
     feedback.success('Reporte CSV descargado con éxito.');
   } catch (error) {
-    // Export: mensaje visible, sin botón Reintentar (se puede volver a elegir el CSV).
-    setReportsError(error, 'No se pudo exportar el reporte.', { allowRetry: false });
-    feedback.error(reportsError.value);
+    feedback.error(messageForApiError(error, 'No se pudo exportar el reporte.'));
   } finally {
     exporting.value = false;
   }
@@ -399,11 +426,13 @@ async function loadCatalogs() {
     sectors.value = [];
     menuTypes.value = [];
     mealTypes.value = [];
-    catalogsError.value = messageForApiError(
-      error,
-      'No se pudieron cargar los catálogos de filtros.',
-    );
-    catalogsErrorRetryable.value = isRetryableApiError(error);
+    const msg = messageForApiError(error, 'No se pudieron cargar los catálogos de filtros.');
+    if (isRetryableApiError(error)) {
+      catalogsError.value = msg;
+      catalogsErrorRetryable.value = true;
+    } else {
+      feedback.error(msg);
+    }
   }
 }
 
@@ -421,22 +450,18 @@ onMounted(() => {
       </p>
     </header>
 
-    <div
+    <EmptyState
       v-if="catalogsError"
-      class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2"
-      role="alert"
+      class="mb-4"
+      title="No se pudieron cargar los catálogos"
+      :description="catalogsError"
     >
-      <span>{{ catalogsError }}</span>
-      <button
-        v-if="catalogsErrorRetryable"
-        type="button"
-        class="btn btn-outline-warning btn-sm"
-        style="min-width: 0"
-        @click="loadCatalogs"
-      >
-        Reintentar catálogos
-      </button>
-    </div>
+      <template v-if="catalogsErrorRetryable" #action>
+        <button type="button" class="btn btn-sm btn-primary mt-2" @click="loadCatalogs">
+          Reintentar catálogos
+        </button>
+      </template>
+    </EmptyState>
 
     <ReportFilters
       v-model:start-date="filters.startDate"
@@ -523,125 +548,156 @@ onMounted(() => {
       </div>
     </div>
 
-    <div
-      v-if="reportsError"
-      class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3"
-      role="alert"
+    <LoadingBlock v-if="loading" text="Consultando reportes..." />
+
+    <EmptyState
+      v-else-if="applyError"
+      class="mt-3"
+      title="No se pudieron cargar los reportes"
+      :description="reportsError"
     >
-      <span>{{ reportsError }}</span>
-      <button
-        v-if="reportsErrorRetryable"
-        type="button"
-        class="btn btn-outline-danger btn-sm"
-        style="min-width: 0"
-        :disabled="loading || evolutionLoading || exporting"
-        @click="retryReports"
-      >
-        Reintentar
-      </button>
-    </div>
+      <template v-if="reportsErrorRetryable" #action>
+        <button
+          type="button"
+          class="btn btn-sm btn-primary mt-2"
+          :disabled="loading || evolutionLoading || exporting"
+          @click="retryReports"
+        >
+          Reintentar
+        </button>
+      </template>
+    </EmptyState>
 
-    <div
-      v-if="requestsSummary?.total_requested === 0 && !loading"
-      class="alert alert-info mt-3"
-      role="status"
-    >
-      No se encontraron pedidos para los filtros seleccionados.
-    </div>
-
-    <ReportKpis
-      :requests="requestsSummary"
-      :authorizations="authorizationsSummary"
-      :deliveries="deliveriesSummary"
-      :loading="loading"
-    />
-
-    <template v-if="requestsSummary && requestsSummary.total_requested > 0">
-      <ComparisonChart
-        v-if="requestsSummary && authorizationsSummary && deliveriesSummary"
+    <template v-else>
+      <ReportKpis
         :requests="requestsSummary"
         :authorizations="authorizationsSummary"
         :deliveries="deliveriesSummary"
+        :loading="false"
       />
 
-      <ReportTable
-        v-if="requestsSummary && authorizationsSummary && deliveriesSummary"
-        title="Resumen comparativo"
-        :columns="comparisonColumns"
-        :rows="comparisonRows"
-        :loading="loading"
-      />
+      <EmptyState
+        v-if="emptyAppliedResults"
+        class="mt-3"
+        title="No se encontraron pedidos"
+        description="No hay pedidos registrados con los filtros seleccionados."
+      >
+        <template #action>
+          <button type="button" class="btn btn-sm btn-outline-secondary mt-2" @click="clearFilters">
+            Limpiar filtros
+          </button>
+        </template>
+      </EmptyState>
 
-      <ReportTable
-        v-if="requestsSummary"
-        title="Pedidos por tipo de comida"
-        :columns="mealColumns"
-        :rows="mealRows"
-        :loading="loading"
-      />
+      <template v-else-if="requestsSummary && requestsSummary.total_requested > 0">
+        <ComparisonChart
+          v-if="requestsSummary && authorizationsSummary && deliveriesSummary"
+          :requests="requestsSummary"
+          :authorizations="authorizationsSummary"
+          :deliveries="deliveriesSummary"
+        />
 
-      <ReportTable
-        v-if="authorizationsSummary"
-        title="Autorizaciones por tipo de comida"
-        :columns="authorizationColumns"
-        :rows="authorizationRows"
-        :loading="loading"
-      />
+        <ReportTable
+          v-if="requestsSummary && authorizationsSummary && deliveriesSummary"
+          title="Resumen comparativo"
+          :columns="comparisonColumns"
+          :rows="comparisonRows"
+          :loading="loading"
+        />
 
-      <ReportTable
-        v-if="deliveriesSummary"
-        title="Entregas por tipo de comida"
-        :columns="deliveryColumns"
-        :rows="deliveryRows"
-        :loading="loading"
-      />
+        <ReportTable
+          v-if="requestsSummary"
+          title="Pedidos por tipo de comida"
+          :columns="mealColumns"
+          :rows="mealRows"
+          :loading="loading"
+        />
 
-      <SectorChart v-if="sectorSummary" :groups="sectorSummary.groups || []" />
+        <ReportTable
+          v-if="authorizationsSummary"
+          title="Autorizaciones por tipo de comida"
+          :columns="authorizationColumns"
+          :rows="authorizationRows"
+          :loading="loading"
+        />
 
-      <ReportTable
-        v-if="sectorSummary"
-        title="Pedidos por sector"
-        :columns="sectorColumns"
-        :rows="sectorRows"
-        :loading="loading"
-      />
+        <ReportTable
+          v-if="deliveriesSummary"
+          title="Entregas por tipo de comida"
+          :columns="deliveryColumns"
+          :rows="deliveryRows"
+          :loading="loading"
+        />
 
-      <MenuChart v-if="requestsSummary" :by-menu="requestsSummary.by_menu || {}" />
+        <SectorChart v-if="sectorSummary" :groups="sectorSummary.groups || []" />
 
-      <ReportTable
-        v-if="requestsSummary"
-        title="Pedidos por tipo de menú"
-        :columns="menuColumns"
-        :rows="menuRows"
-        :loading="loading"
-      />
+        <ReportTable
+          v-if="sectorSummary"
+          title="Pedidos por sector"
+          :columns="sectorColumns"
+          :rows="sectorRows"
+          :loading="loading"
+        />
 
-      <div class="mt-3 mb-2">
-        <label for="evolution-grouping" class="form-label small fw-semibold">
-          Agrupar evolución por:
-        </label>
+        <MenuChart v-if="requestsSummary" :by-menu="requestsSummary.by_menu || {}" />
 
-        <select
-          id="evolution-grouping"
-          v-model="evolutionGrouping"
-          class="form-select"
-          :disabled="evolutionLoading || loading"
-          @change="loadEvolution"
+        <ReportTable
+          v-if="requestsSummary"
+          title="Pedidos por tipo de menú"
+          :columns="menuColumns"
+          :rows="menuRows"
+          :loading="loading"
+        />
+
+        <div class="mt-3 mb-2">
+          <label for="evolution-grouping" class="form-label small fw-semibold">
+            Agrupar evolución por:
+          </label>
+
+          <select
+            id="evolution-grouping"
+            v-model="evolutionGrouping"
+            class="form-select"
+            :disabled="evolutionLoading || loading"
+            @change="loadEvolution"
+          >
+            <option value="dia">Día</option>
+            <option value="semana">Semana</option>
+            <option value="mes">Mes</option>
+          </select>
+        </div>
+
+        <LoadingBlock v-if="evolutionLoading" text="Consultando evolución..." />
+
+        <EmptyState
+          v-else-if="evolutionError"
+          class="mt-3"
+          title="No se pudo cargar la evolución"
+          :description="reportsError"
         >
-          <option value="dia">Día</option>
-          <option value="semana">Semana</option>
-          <option value="mes">Mes</option>
-        </select>
-      </div>
+          <template v-if="reportsErrorRetryable" #action>
+            <button
+              type="button"
+              class="btn btn-sm btn-primary mt-2"
+              :disabled="loading || evolutionLoading || exporting"
+              @click="retryReports"
+            >
+              Reintentar
+            </button>
+          </template>
+        </EmptyState>
 
-      <EvolutionChart v-if="evolutionSummary" :groups="evolutionSummary.groups || []" />
+        <template v-else>
+          <EvolutionChart v-if="evolutionSummary" :groups="evolutionSummary.groups || []" />
 
-      <ReportTable
-        title="Pedidos por período"
-        :columns="evolutionColumns"
-        :rows="evolutionRows"
-        :loading="evolutionLoading"
-      />
+          <ReportTable
+            title="Pedidos por período"
+            :columns="evolutionColumns"
+            :rows="evolutionRows"
+            :loading="false"
+          />
+        </template>
+      </template>
     </template>
   </section>
 </template>
