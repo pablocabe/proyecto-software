@@ -18,6 +18,7 @@ defineProps({
   /** Deshabilita Aplicar/Limpiar sin mostrar «Consultando...» (p. ej. evolución en curso). */
   busy: { type: Boolean, default: false },
   hasActiveFilters: { type: Boolean, default: false },
+  catalogsLoading: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -36,6 +37,11 @@ const emit = defineEmits([
 <template>
   <div class="card border-0 shadow-sm mb-4">
     <div class="card-body p-3 p-md-4">
+      <p v-if="catalogsLoading" class="small text-secondary mb-3" role="status">
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+        Cargando sectores y menús...
+      </p>
+
       <form
         lang="es-AR"
         novalidate
@@ -92,6 +98,8 @@ const emit = defineEmits([
                 id="reportSector"
                 class="form-select"
                 :value="sectorId"
+                :disabled="catalogsLoading"
+                :aria-busy="catalogsLoading ? 'true' : undefined"
                 @change="emit('update:sectorId', $event.target.value)"
               >
                 <option value="">Todos los sectores</option>
@@ -118,10 +126,13 @@ const emit = defineEmits([
 
             <div class="col-12 col-sm-6 col-lg-4">
               <label for="reportMenu" class="form-label">Menú</label>
+
               <select
                 id="reportMenu"
                 class="form-select"
                 :value="menuTypeId"
+                :disabled="catalogsLoading"
+                :aria-busy="catalogsLoading ? 'true' : undefined"
                 @change="emit('update:menuTypeId', $event.target.value)"
               >
                 <option value="">Todos los menús</option>

@@ -1,61 +1,27 @@
 <script setup>
-import { computed } from 'vue';
 import { Bar } from 'vue-chartjs';
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-} from 'chart.js';
-
-import { useTheme } from '../../../composables/useTheme.js';
-import { chartColors, reportChartOptions } from '../../../utils/chartTheme.js';
-
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
+import { useReportChart } from '../../../composables/useReportChart.js';
 
 const props = defineProps({
-  requests: {
-    type: Object,
-    required: true,
-  },
-  authorizations: {
-    type: Object,
-    required: true,
-  },
-  deliveries: {
-    type: Object,
-    required: true,
-  },
+  requests: { type: Object, required: true },
+  authorizations: { type: Object, required: true },
+  deliveries: { type: Object, required: true },
 });
 
-const { theme } = useTheme();
-
-const chartData = computed(() => {
-  theme.value;
-  const { accent, positive, tertiary } = chartColors();
-  return {
-    labels: ['Pedidas', 'Autorizadas', 'Entregadas'],
-    datasets: [
-      {
-        label: 'Cantidad de comidas',
-        data: [
-          props.requests.total_requested,
-          props.authorizations.total_authorized,
-          props.deliveries.total_delivered,
-        ],
-        backgroundColor: [accent, positive, tertiary],
-      },
-    ],
-  };
-});
-
-const chartOptions = computed(() => {
-  theme.value;
-  return reportChartOptions();
-});
+const { chartData, chartOptions } = useReportChart(({ accent, positive, tertiary }) => ({
+  labels: ['Pedidas', 'Autorizadas', 'Entregadas'],
+  datasets: [
+    {
+      label: 'Cantidad de comidas',
+      data: [
+        props.requests.total_requested,
+        props.authorizations.total_authorized,
+        props.deliveries.total_delivered,
+      ],
+      backgroundColor: [accent, positive, tertiary],
+    },
+  ],
+}));
 </script>
 
 <template>

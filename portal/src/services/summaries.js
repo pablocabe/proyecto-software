@@ -1,10 +1,10 @@
 // Servicio para consultar resúmenes estadísticos (/api/summaries/*) y exportar CSV.
 import { apiDownload, apiRequest, buildQueryString } from './api.js';
 
-const SUMMARY_ENDPOINTS = {
-  requests: 'requests',
-  authorizations: 'authorizations',
-  deliveries: 'deliveries',
+const SUMMARY_TYPES = {
+  requests: { endpoint: 'requests', slug: 'pedidos' },
+  authorizations: { endpoint: 'authorizations', slug: 'autorizaciones' },
+  deliveries: { endpoint: 'deliveries', slug: 'entregas' },
 };
 
 export function getRequestsSummary(params = {}) {
@@ -24,9 +24,10 @@ export function getReportsOverview(params = {}) {
   return apiRequest(`/api/summaries/overview${buildQueryString(params)}`);
 }
 
-export async function downloadSummaryCsv(type, filters = {}) {
-  const endpoint = SUMMARY_ENDPOINTS[type];
-  if (!endpoint) {
+export async function downloadSummaryCsv(type, filters = {}, customFilename = null) {
+  const summaryType = SUMMARY_TYPES[type];
+
+  if (!summaryType) {
     throw new Error('Tipo de reporte inválido.');
   }
 
@@ -39,11 +40,8 @@ export async function downloadSummaryCsv(type, filters = {}) {
   }
 
   const query = buildQueryString({ ...filters, formato: 'csv' });
-  const slug = {
-    requests: 'pedidos',
-    authorizations: 'autorizaciones',
-    deliveries: 'entregas',
-  }[type];
-  const filename = `reportes-${slug}-${filters.start_date}-${filters.end_date}.csv`;
-  await apiDownload(`/api/summaries/${endpoint}${query}`, filename);
+  const filename =
+    customFilename || `reportes-${summaryType.slug}-${filters.start_date}-${filters.end_date}.csv`;
+
+  await apiDownload(`/api/summaries/${summaryType.endpoint}${query}`, filename);
 }
