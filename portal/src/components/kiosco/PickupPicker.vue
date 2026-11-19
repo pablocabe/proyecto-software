@@ -1,5 +1,6 @@
 <script setup>
 import NumPad from '@/components/kiosco/NumPad.vue';
+import AppIcon from '@/components/ui/AppIcon.vue';
 
 const props = defineProps({
   modelValue: {
@@ -49,7 +50,7 @@ function selectThird() {
         style="min-height: 70px; border-width: 2px"
         @click="selectIncluded(person.id)"
       >
-        <span v-if="isIncludedSelected(person.id)">✓</span>
+        <AppIcon v-if="isIncludedSelected(person.id)" name="check-circle-fill" :size="22" />
         {{ people.length === 1 ? 'El titular' : person.name }}
       </button>
 
@@ -60,7 +61,7 @@ function selectThird() {
         style="min-height: 70px; border-width: 2px"
         @click="selectThird"
       >
-        <span v-if="modelValue.mode === 'third'">✓</span>
+        <AppIcon v-if="modelValue.mode === 'third'" name="check-circle-fill" :size="22" />
         Otra persona
       </button>
     </div>

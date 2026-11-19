@@ -1,4 +1,6 @@
 <script setup>
+import AppIcon from '@/components/ui/AppIcon.vue';
+
 defineProps({
   cart: { type: Array, required: true },
 });
@@ -19,10 +21,12 @@ defineProps({
           :key="item.request_detail_id"
           class="mb-2 d-flex align-items-center gap-2 flex-wrap"
         >
-          <span>✅</span>
+          <span class="text-success d-inline-flex align-items-center" aria-hidden="true">
+            <AppIcon name="check-circle-fill" :size="20" />
+          </span>
           <span class="fw-semibold">{{ item.personName }}</span>
           <span>· {{ item.mealName }}</span>
-          <span class="badge bg-secondary ms-auto fs-6">{{ item.menuType }}</span>
+          <span class="badge badge-meal ms-auto fs-6">{{ item.menuType }}</span>
         </li>
       </ul>
     </div>

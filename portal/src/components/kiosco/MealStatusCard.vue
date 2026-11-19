@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import AppIcon from '@/components/ui/AppIcon.vue';
 
 const props = defineProps({
   mealName: { type: String, required: true },
@@ -37,6 +38,18 @@ const statusText = computed(() => {
   if (props.status === 'delivered') return 'Ya entregada';
   return 'No autorizada';
 });
+
+const statusBadgeClass = computed(() => {
+  if (props.status === 'pending') return 'badge-status-authorized';
+  if (props.status === 'delivered') return 'badge-neutral';
+  return 'badge-status-rejected';
+});
+
+const statusIconName = computed(() => {
+  if (props.status === 'pending') return 'clock';
+  if (props.status === 'delivered') return 'check-circle-fill';
+  return 'x-circle-fill';
+});
 </script>
 
 <template>
@@ -56,14 +69,19 @@ const statusText = computed(() => {
   >
     <div class="card-body d-flex align-items-center justify-content-between p-3">
       <div>
-        <h5 class="card-title fw-bold mb-1 fs-4">{{ mealName }}</h5>
-        <div class="d-flex align-items-center gap-2" style="font-size: 1.1rem">
-          <span v-if="status === 'pending'" aria-hidden="true">🕒</span>
-          <span v-else-if="status === 'delivered'" aria-hidden="true">✅</span>
-          <span v-else aria-hidden="true">❌</span>
+        <h5 class="card-title fw-bold mb-2 fs-4">{{ mealName }}</h5>
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          <span
+            class="badge d-inline-flex align-items-center gap-1 px-2 py-1 fs-6"
+            :class="statusBadgeClass"
+          >
+            <AppIcon :name="statusIconName" :size="15" />
+            <span>{{ statusText }}</span>
+          </span>
 
-          <span class="fw-semibold">{{ statusText }}</span>
-          <span v-if="menuType" class="badge kiosk-meal-card__badge ms-2">{{ menuType }}</span>
+          <span v-if="menuType" class="badge kiosk-meal-card__badge px-2 py-1 fs-6">
+            {{ menuType }}
+          </span>
         </div>
       </div>
 
@@ -72,7 +90,7 @@ const statusText = computed(() => {
           class="kiosk-meal-card__check rounded-circle border border-3 d-flex align-items-center justify-content-center"
           style="width: 48px; height: 48px"
         >
-          <span v-if="modelValue" class="fs-3 fw-bold">✓</span>
+          <AppIcon v-if="modelValue" name="check-lg" :size="28" />
         </div>
       </div>
     </div>

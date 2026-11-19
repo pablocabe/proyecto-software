@@ -5,6 +5,7 @@ import { useSessionStore } from '../stores/session';
 import { useTheme } from '../composables/useTheme.js';
 import TurnDeliveriesPanel from '../components/kiosco/TurnDeliveriesPanel.vue';
 import DayTotalsPanel from '../components/kiosco/DayTotalsPanel.vue';
+import AppIcon from '../components/ui/AppIcon.vue';
 
 const router = useRouter();
 const session = useSessionStore();
@@ -57,7 +58,7 @@ function openPanel(panel) {
             aria-label="Menú kiosco"
             style="width: 56px; height: 56px"
           >
-            <span class="fs-5" aria-hidden="true">⚙</span>
+            <AppIcon name="gear" :size="22" />
           </button>
           <ul
             class="dropdown-menu kiosk-menu mb-2"

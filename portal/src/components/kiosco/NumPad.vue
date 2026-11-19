@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { isValidDni } from '@/utils/personnelValidation.js';
+import AppIcon from '@/components/ui/AppIcon.vue';
 
 const props = defineProps({
   modelValue: {
@@ -97,13 +98,13 @@ function triggerSearch() {
       </div>
       <div class="col-4">
         <button
-          class="btn btn-outline-warning w-100 fs-3 fw-bold"
+          class="btn btn-outline-warning w-100 fs-3 fw-bold d-inline-flex align-items-center justify-content-center"
           type="button"
           style="min-height: 70px"
           aria-label="Borrar último dígito"
           @click="backspace"
         >
-          ⌫
+          <AppIcon name="backspace" :size="28" />
         </button>
       </div>
 

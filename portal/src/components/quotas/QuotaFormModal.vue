@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue';
 import { useModalFocus } from '../../composables/useModalFocus.js';
 import { readPaginated } from '../../services/pagination.js';
 import { listQuotas } from '../../services/quotas.js';
+import AppIcon from '../ui/AppIcon.vue';
 
 const props = defineProps({
   show: {
@@ -207,17 +208,7 @@ function handleConfirm() {
         <div class="modal-header border-bottom py-3 px-4">
           <div class="d-flex align-items-center gap-2">
             <span class="p-2 rounded-circle border d-inline-flex icon-accent">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                fill="currentColor"
-                viewBox="0 0 16 16"
-              >
-                <path
-                  d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm1 1.05A7 7 0 0 1 14.95 7H9V1.05zM8 2a6 6 0 0 0-6 6h6V2zm-7 7a7 7 0 0 1 6-6.95V8H1a6.97 6.97 0 0 1 0 1zm1 1h6v6a6.97 6.97 0 0 1-6-6zm7 0h5.95A7 7 0 0 1 9 14.95V10z"
-                />
-              </svg>
+              <AppIcon name="pie-chart" :size="16" />
             </span>
             <h5 id="quotaModalTitle" class="modal-title fw-bold mb-0">
               {{ isEditing ? 'Modificar Cupo' : 'Asignar Cupo de Comida' }}
@@ -239,21 +230,7 @@ function handleConfirm() {
             class="alert alert-danger alert-dismissible d-flex align-items-center gap-2 mb-3 shadow-sm fade show"
             role="alert"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="18"
-              height="18"
-              fill="currentColor"
-              class="flex-shrink-0"
-              viewBox="0 0 16 16"
-            >
-              <path
-                d="M7.938 2.016A.13.13 0 0 1 8.002 2a.13.13 0 0 1 .063.016.146.146 0 0 1 .054.057l6.857 11.667c.036.06.035.124.002.183a.163.163 0 0 1-.054.06.145.145 0 0 1-.066.017H1.146a.145.145 0 0 1-.066-.017.163.163 0 0 1-.054-.06.176.176 0 0 1 .002-.183L7.884 2.073a.147.147 0 0 1 .054-.057zm1.044-.45a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566z"
-              />
-              <path
-                d="M7.002 12a1 1 0 1 1 2 0 1 1 0 0 1-2 0zM7.1 5.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995z"
-              />
-            </svg>
+            <AppIcon name="exclamation-triangle" :size="18" class="flex-shrink-0" />
             <div class="flex-grow-1 small">{{ errorMessage }}</div>
             <button
               type="button"

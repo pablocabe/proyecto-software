@@ -145,6 +145,16 @@ Ningún archivo dentro de `src/utils/` depende de componentes Vue ni realiza lla
 
 - **Responsabilidad:** Maneja `viewMode` (`'day'` | `'week'`), `startDate`, `endDate`, `periodLabel` y navegación (`navigatePeriod`, `goToToday`, `setSingleDate`, `setRange`).
 
+### `src/components/ui/AppIcon.vue` — Catálogo Centralizado de Íconos SVG (Bootstrap Icons)
+
+- **Responsabilidad:** Evitar bloques `<svg xmlns="..." viewBox="0 0 16 16">...</svg>` repetidos en las plantillas `.vue`.
+- **Uso:**
+  ```vue
+  <AppIcon name="gear" :size="22" />
+  <AppIcon name="check-circle-fill" :size="18" class="text-success" />
+  ```
+- **Cómo agregar un ícono nuevo:** Agregar una nueva entrada en el diccionario `ICON_PATHS` dentro de `src/components/ui/AppIcon.vue` con el array de `{ d: '...' }` de Bootstrap Icons.
+
 ---
 
 ## 5. Flujo de Residentes entre Roles (Referencia Rápida)
