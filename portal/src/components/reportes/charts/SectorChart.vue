@@ -9,7 +9,9 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js';
-import { DEFAULT_CHART_OPTIONS } from '../../../utils/catalogs.js';
+
+import { useTheme } from '../../../composables/useTheme.js';
+import { chartColors, reportChartOptions } from '../../../utils/chartTheme.js';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
@@ -20,16 +22,27 @@ const props = defineProps({
   },
 });
 
-const chartData = computed(() => ({
-  labels: props.groups.map((group) => group.key),
-  datasets: [
-    {
-      label: 'Pedidos por sector',
-      data: props.groups.map((group) => group.requested),
-      backgroundColor: '#2563eb',
-    },
-  ],
-}));
+const { theme } = useTheme();
+
+const chartData = computed(() => {
+  theme.value;
+  const { accent } = chartColors();
+  return {
+    labels: props.groups.map((group) => group.key),
+    datasets: [
+      {
+        label: 'Pedidos por sector',
+        data: props.groups.map((group) => group.requested),
+        backgroundColor: accent,
+      },
+    ],
+  };
+});
+
+const chartOptions = computed(() => {
+  theme.value;
+  return reportChartOptions({ rotateX: true });
+});
 </script>
 
 <template>
@@ -41,8 +54,8 @@ const chartData = computed(() => ({
 
     <p v-if="groups.length === 0">No hay datos para los filtros seleccionados.</p>
 
-    <div v-else class="chart-container" role="img" aria-hidden="true">
-      <Bar :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
+    <div v-else class="chart-container" aria-hidden="true">
+      <Bar :data="chartData" :options="chartOptions" />
     </div>
   </section>
 </template>

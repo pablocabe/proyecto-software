@@ -10,8 +10,10 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js';
-import { DEFAULT_CHART_OPTIONS } from '../../../utils/catalogs.js';
 import { formatPeriodKey } from '../../../utils/dates.js';
+
+import { useTheme } from '../../../composables/useTheme.js';
+import { chartColors, reportChartOptions } from '../../../utils/chartTheme.js';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
 
@@ -22,20 +24,31 @@ const props = defineProps({
   },
 });
 
-const chartData = computed(() => ({
-  labels: props.groups.map((group) => formatPeriodKey(group.key)),
-  datasets: [
-    {
-      label: 'Pedidos',
-      data: props.groups.map((group) => group.requested),
-      borderColor: '#2563eb',
-      backgroundColor: '#2563eb',
-      tension: 0.2,
-      pointRadius: 6,
-      pointHoverRadius: 8,
-    },
-  ],
-}));
+const { theme } = useTheme();
+
+const chartData = computed(() => {
+  theme.value;
+  const { accent } = chartColors();
+  return {
+    labels: props.groups.map((group) => formatPeriodKey(group.key)),
+    datasets: [
+      {
+        label: 'Pedidos',
+        data: props.groups.map((group) => group.requested),
+        borderColor: accent,
+        backgroundColor: accent,
+        tension: 0.2,
+        pointRadius: 6,
+        pointHoverRadius: 8,
+      },
+    ],
+  };
+});
+
+const chartOptions = computed(() => {
+  theme.value;
+  return reportChartOptions({ rotateX: true });
+});
 </script>
 
 <template>
@@ -47,8 +60,8 @@ const chartData = computed(() => ({
 
     <p v-if="groups.length === 0">No hay datos para los filtros seleccionados.</p>
 
-    <div v-else class="chart-container" role="img" aria-hidden="true">
-      <Line :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
+    <div v-else class="chart-container" aria-hidden="true">
+      <Line :data="chartData" :options="chartOptions" />
     </div>
   </section>
 </template>

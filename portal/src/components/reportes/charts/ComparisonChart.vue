@@ -10,7 +10,9 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js';
-import { DEFAULT_CHART_OPTIONS } from '../../../utils/catalogs.js';
+
+import { useTheme } from '../../../composables/useTheme.js';
+import { chartColors, reportChartOptions } from '../../../utils/chartTheme.js';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
@@ -29,20 +31,31 @@ const props = defineProps({
   },
 });
 
-const chartData = computed(() => ({
-  labels: ['Pedidas', 'Autorizadas', 'Entregadas'],
-  datasets: [
-    {
-      label: 'Cantidad de comidas',
-      data: [
-        props.requests.total_requested,
-        props.authorizations.total_authorized,
-        props.deliveries.total_delivered,
-      ],
-      backgroundColor: ['#2563eb', '#16a34a', '#f59e0b'],
-    },
-  ],
-}));
+const { theme } = useTheme();
+
+const chartData = computed(() => {
+  theme.value;
+  const { accent, positive, tertiary } = chartColors();
+  return {
+    labels: ['Pedidas', 'Autorizadas', 'Entregadas'],
+    datasets: [
+      {
+        label: 'Cantidad de comidas',
+        data: [
+          props.requests.total_requested,
+          props.authorizations.total_authorized,
+          props.deliveries.total_delivered,
+        ],
+        backgroundColor: [accent, positive, tertiary],
+      },
+    ],
+  };
+});
+
+const chartOptions = computed(() => {
+  theme.value;
+  return reportChartOptions();
+});
 </script>
 
 <template>
@@ -52,8 +65,8 @@ const chartData = computed(() => ({
   >
     <h2>Comparación de pedidos, autorizaciones y entregas</h2>
 
-    <div class="chart-container" role="img" aria-hidden="true">
-      <Bar :data="chartData" :options="DEFAULT_CHART_OPTIONS" />
+    <div class="chart-container" aria-hidden="true">
+      <Bar :data="chartData" :options="chartOptions" />
     </div>
   </section>
 </template>

@@ -18,6 +18,7 @@
   --positive: #0f766e;
   --positive-hover: #0d5f59;
   --positive-rgb: 15, 118, 110;
+  --chart-tertiary: #b45309;
 
   /* Misma marca en utilidades de Bootstrap (.btn-primary, links, etc.). */
   --bs-primary: #37003c;
@@ -77,6 +78,7 @@
   --positive: #5eb3a8;
   --positive-hover: #7bc4b8;
   --positive-rgb: 94, 179, 168;
+  --chart-tertiary: #f0b429;
 
   --bs-primary: #c4a0d8;
   --bs-primary-rgb: 196, 160, 216;

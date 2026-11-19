@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 
 import ReportFilters from '../../components/reportes/ReportFilters.vue';
 import ReportKpis from '../../components/reportes/ReportKpis.vue';
@@ -199,6 +199,18 @@ function validateDateRange() {
   return !dateErrors.startDate && !dateErrors.endDate;
 }
 
+function focusFirstDateError() {
+  nextTick(() => {
+    if (dateErrors.startDate) {
+      document.getElementById('reportStartDate')?.focus();
+      return;
+    }
+    if (dateErrors.endDate) {
+      document.getElementById('reportEndDate')?.focus();
+    }
+  });
+}
+
 function buildFilterParams(extra = {}) {
   return {
     start_date: filters.startDate,
@@ -216,6 +228,7 @@ async function applyFilters() {
   reportsError.value = '';
 
   if (!validateDateRange()) {
+    focusFirstDateError();
     return;
   }
 
@@ -266,6 +279,7 @@ async function exportReport(type) {
   reportsError.value = '';
 
   if (!validateDateRange()) {
+    focusFirstDateError();
     return;
   }
 
@@ -380,10 +394,9 @@ onMounted(() => {
           <span
             v-if="exporting"
             class="spinner-border spinner-border-sm me-2"
-            role="status"
             aria-hidden="true"
           ></span>
-          <span v-if="exporting" class="visually-hidden">Exportando. </span>
+          <span v-if="exporting" class="visually-hidden" role="status">Exportando. </span>
           Exportar CSV
         </button>
 
