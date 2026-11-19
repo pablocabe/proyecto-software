@@ -28,12 +28,7 @@ function goHome() {
     <h2 class="h4 fw-bold mt-2 mb-2">Acceso denegado</h2>
     <p class="text-muted mb-4">No tenés permisos para ver esta pantalla.</p>
     <div class="d-flex flex-wrap justify-content-center gap-2">
-      <button
-        v-if="homeName"
-        type="button"
-        class="btn btn-outline-secondary"
-        @click="goHome"
-      >
+      <button v-if="homeName" type="button" class="btn btn-outline-secondary" @click="goHome">
         Ir al inicio
       </button>
       <button type="button" class="btn btn-outline-danger" @click="handleLogout">

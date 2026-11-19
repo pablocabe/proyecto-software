@@ -17,6 +17,7 @@ SESSION_USER_ID = "user_id"
 SESSION_USER_NAME = "user_name"
 SESSION_PERMISSIONS = "permissions"
 
+
 def is_private_app_user(user) -> bool:
     """True si el usuario puede operar la app privada (solo Administrador)."""
     role = RoleService.get(user.role_id)
