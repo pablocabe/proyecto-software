@@ -612,8 +612,7 @@ onMounted(() => {
           :rows="deliveryRows"
         />
 
-        <SectorChart v-if="sectorSummary" :groups="sectorSummary.groups || []" />
-
+        <SectorChart v-if="sectorSummary?.groups?.length" :groups="sectorSummary.groups" />
         <ReportTable
           v-if="sectorSummary"
           title="Pedidos por sector"
@@ -621,7 +620,10 @@ onMounted(() => {
           :rows="sectorRows"
         />
 
-        <MenuChart v-if="requestsSummary" :by-menu="requestsSummary.by_menu || {}" />
+        <MenuChart
+          v-if="requestsSummary && Object.keys(requestsSummary.by_menu || {}).length > 0"
+          :by-menu="requestsSummary.by_menu"
+        />
 
         <ReportTable
           v-if="requestsSummary"
@@ -670,8 +672,8 @@ onMounted(() => {
 
         <template v-else>
           <EvolutionChart
-            v-if="evolutionSummary"
-            :groups="evolutionSummary.groups || []"
+            v-if="evolutionSummary?.groups?.length"
+            :groups="evolutionSummary.groups"
             :grouping="evolutionGrouping"
           />
 
@@ -679,7 +681,6 @@ onMounted(() => {
             title="Pedidos por período"
             :columns="evolutionColumns"
             :rows="evolutionRows"
-            :loading="false"
           />
         </template>
       </template>
