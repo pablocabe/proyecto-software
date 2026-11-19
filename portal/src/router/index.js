@@ -23,6 +23,7 @@ const routes = [
       roles: [ROLE_JEFE],
       title: 'Pedidos',
       navLabel: 'Pedidos',
+      navOrder: 1,
     },
   },
 
@@ -35,6 +36,7 @@ const routes = [
       roles: [ROLE_JEFE],
       title: 'Historial',
       navLabel: 'Historial',
+      navOrder: 2,
     },
   },
 
@@ -47,6 +49,7 @@ const routes = [
       roles: [ROLE_ALIMENTACION],
       title: 'Autorizaciones',
       navLabel: 'Autorizaciones',
+      navOrder: 1,
     },
   },
 
@@ -59,6 +62,7 @@ const routes = [
       roles: [ROLE_ALIMENTACION],
       title: 'Cupos',
       navLabel: 'Cupos',
+      navOrder: 2,
     },
   },
 
@@ -71,6 +75,7 @@ const routes = [
       roles: [ROLE_ALIMENTACION],
       title: 'Reportes',
       navLabel: 'Reportes',
+      navOrder: 3,
     },
   },
 
@@ -82,7 +87,6 @@ const routes = [
       layout: 'kiosk',
       roles: [ROLE_COMEDOR],
       title: 'Comedor',
-      navLabel: 'Comedor',
     },
   },
 
