@@ -3,6 +3,8 @@
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from sqlalchemy.exc import IntegrityError
+
 from core.database import db
 from core.exceptions.order import (
     OrderBadRequestError,
@@ -158,6 +160,11 @@ class OrderService:
                 db.session.refresh(o)
             return created_orders
 
+        except IntegrityError:
+            OrderRepository.rollback()
+            raise OrderConflictError(
+                "Ya existe un pedido registrado para este sector en una de las fechas indicadas."
+            )
         except Exception:
             OrderRepository.rollback()
             raise
@@ -379,6 +386,12 @@ class OrderService:
             OrderRepository.commit()
             db.session.refresh(order)
             return order
+        except IntegrityError:
+            OrderRepository.rollback()
+            raise OrderConflictError(
+                f"Ya existe otro pedido registrado para el sector en la fecha "
+                f"{start_date.isoformat()}."
+            )
         except Exception:
             OrderRepository.rollback()
             raise
