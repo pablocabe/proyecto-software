@@ -74,6 +74,27 @@ class SummaryService:
             bucket["exception"] += 1
 
     @staticmethod
+    def _sector_label(req: RequestDetail) -> str:
+        """Nombre de sector para UI/CSV; nunca el id interno."""
+        if req.order and req.order.sector:
+            return req.order.sector.name
+        return "Sin sector"
+
+    @staticmethod
+    def _meal_label(req: RequestDetail) -> str:
+        """Nombre de comida para UI/CSV; nunca el id interno."""
+        if req.meal_type is not None:
+            return req.meal_type.type
+        return "Sin comida"
+
+    @staticmethod
+    def _menu_label(req: RequestDetail) -> str:
+        """Nombre de menú para UI/CSV; nunca el id interno."""
+        if req.menu_type is not None:
+            return req.menu_type.name
+        return "Sin menú"
+
+    @staticmethod
     def _group_key(req: RequestDetail, agrupamiento: str) -> str:
         """Clave de agrupamiento a partir de una vianda ya cargada."""
         if agrupamiento == "dia":
@@ -84,13 +105,9 @@ class SummaryService:
         if agrupamiento == "mes":
             return f"{req.meal_date.year:04d}-{req.meal_date.month:02d}"
         if agrupamiento == "sector":
-            if req.order and req.order.sector:
-                return req.order.sector.name
-            if req.order is not None:
-                return str(req.order.sector_id)
-            return ""
+            return SummaryService._sector_label(req)
         if agrupamiento == "comida":
-            return req.meal_type.type if req.meal_type else str(req.meal_type_id)
+            return SummaryService._meal_label(req)
         if agrupamiento == "condicion":
             kind = SummaryService._kind(req)
             if kind == "regular":
@@ -98,7 +115,7 @@ class SummaryService:
             if kind == "resident":
                 return "Residentes"
             return "Excepcion"
-        return req.menu_type.name if req.menu_type else str(req.menu_type_id)
+        return SummaryService._menu_label(req)
 
     @staticmethod
     def _is_authorized(req: RequestDetail) -> bool:
@@ -207,8 +224,8 @@ class SummaryService:
             by_menu: dict[str, int] = {}
 
             for row in requests:
-                meal_name = row.meal_type.type if row.meal_type else str(row.meal_type_id)
-                menu_name = row.menu_type.name if row.menu_type else str(row.menu_type_id)
+                meal_name = SummaryService._meal_label(row)
+                menu_name = SummaryService._menu_label(row)
                 by_meal[meal_name] = by_meal.get(meal_name, 0) + 1
                 by_menu[menu_name] = by_menu.get(menu_name, 0) + 1
                 SummaryService._bump(totals, row)
@@ -269,8 +286,8 @@ class SummaryService:
             by_menu: dict[str, dict[str, int]] = {}
 
             for row in requests:
-                meal_name = row.meal_type.type if row.meal_type else str(row.meal_type_id)
-                menu_name = row.menu_type.name if row.menu_type else str(row.menu_type_id)
+                meal_name = SummaryService._meal_label(row)
+                menu_name = SummaryService._menu_label(row)
                 is_authorized = SummaryService._is_authorized(row)
 
                 if meal_name not in by_meal:
@@ -378,8 +395,8 @@ class SummaryService:
             by_menu: dict[str, dict[str, int]] = {}
 
             for row in authorized_requests:
-                meal_name = row.meal_type.type if row.meal_type else str(row.meal_type_id)
-                menu_name = row.menu_type.name if row.menu_type else str(row.menu_type_id)
+                meal_name = SummaryService._meal_label(row)
+                menu_name = SummaryService._menu_label(row)
                 is_delivered = row.authorization.delivery is not None
 
                 if meal_name not in by_meal:
