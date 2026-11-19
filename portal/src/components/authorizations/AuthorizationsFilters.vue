@@ -1,7 +1,6 @@
 <script setup>
-import { DEFAULT_MENU_TYPES, ORDER_CONDITION_OPTIONS } from '../../utils/catalogs.js';
+import { ORDER_CONDITION_OPTIONS } from '../../utils/catalogs.js';
 import { toDisplayDate } from '../../utils/dates.js';
-import { DEFAULT_MEAL_HOURS } from '../../utils/mealHours.js';
 
 defineProps({
   startDate: {
@@ -46,11 +45,11 @@ defineProps({
   },
   mealTypes: {
     type: Array,
-    default: () => DEFAULT_MEAL_HOURS,
+    default: () => [],
   },
   menuTypes: {
     type: Array,
-    default: () => DEFAULT_MENU_TYPES,
+    default: () => [],
   },
   activeDates: {
     type: Array,

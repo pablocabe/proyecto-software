@@ -40,7 +40,7 @@ const emit = defineEmits(['close', 'confirm', 'clear-error']);
 const { modalRef, focusModal } = useModalFocus();
 const sectorId = ref('');
 const selectedMealTypeIds = ref([]);
-const editMealTypeId = ref(1);
+const editMealTypeId = ref('');
 const amount = ref(10);
 const sectorQuotas = ref([]);
 

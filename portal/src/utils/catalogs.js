@@ -1,10 +1,4 @@
-// Constantes compartidas de catálogos, opciones de filtros y configuración de gráficos.
-
-export const DEFAULT_MENU_TYPES = [
-  { id: 1, name: 'General' },
-  { id: 2, name: 'Vegetariano' },
-  { id: 3, name: 'Celiaco' },
-];
+// Constantes compartidas de opciones de filtros de dominio y configuración de gráficos.
 
 export const ORDER_CONDITION_OPTIONS = [
   { value: 'Regular', label: 'Regular' },

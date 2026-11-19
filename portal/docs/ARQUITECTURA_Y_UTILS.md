@@ -88,10 +88,10 @@ Ningún archivo dentro de `src/utils/` depende de componentes Vue ni realiza lla
 
 ### `src/utils/mealHours.js` — Tipos de Comida y Turno en Curso
 
-- **Responsabilidad:** Resolver el catálogo de las 4 comidas (`Desayuno`, `Almuerzo`, `Merienda`, `Cena`) y sus horarios configurados.
+- **Responsabilidad:** Resolver el catálogo de comidas y sus horarios configurados desde `GET /api/configuration` sin hardcodear IDs de base de datos.
 - **Funciones que exporta:**
-  - `resolveMealHours(mealHours)`: Devuelve los horarios de comida de `configStore.mealHours` o el fallback `DEFAULT_MEAL_HOURS`.
-  - `isLunchMeal(mealOrId)`: Devuelve `true` si la comida (objeto `{ id, name }` o ID) corresponde a **`Almuerzo`** (usado para excluir el almuerzo en los botones rápidos de residentes rotativos).
+  - `resolveMealHours(mealHours)`: Normaliza el array `meal_hours` de `configStore.mealHours`.
+  - `isLunchMeal(meal)`: Devuelve `true` si la comida corresponde a **`Almuerzo`** por nombre (usado para excluir el almuerzo en los botones rápidos de residentes rotativos).
   - `getCurrentMeal(mealHours, now)`: Determina qué comida está en curso según la hora oficial argentina.
 
 ### `src/utils/dates.js` y `src/utils/cutoff.js` — Fechas y Horario de Corte
@@ -104,11 +104,10 @@ Ningún archivo dentro de `src/utils/` depende de componentes Vue ni realiza lla
   - `formatPeriodKey(key)`: Formatea claves de período (`YYYY-MM-DD` a `dd/mm/aaaa` y `YYYY-MM` a `mm/aaaa`) para tablas y gráficos de evolución.
   - `isOrderDateOpen(targetDateStr, cutoffTimeStr)`: Verifica si una fecha de pedido sigue abierta según la hora de corte (`order_cutoff`).
 
-### `src/utils/catalogs.js` — Constantes de Catálogos, Filtros y Gráficos
+### `src/utils/catalogs.js` — Constantes de Opciones de Filtros y Gráficos
 
-- **Responsabilidad:** Evitar hardcodear listas de menús por defecto, estados de pedido, condiciones o configuración base de Chart.js en múltiples componentes.
+- **Responsabilidad:** Evitar hardcodear estados de pedido, condiciones o configuración base de Chart.js en múltiples componentes.
 - **Constantes que exporta:**
-  - `DEFAULT_MENU_TYPES`: Respaldo de tipos de menú (`General`, `Vegetariano`, `Celiaco`).
   - `ORDER_CONDITION_OPTIONS`: Opciones de condición (`Regular`, `Excepción`).
   - `ORDER_STATUS_OPTIONS`: Estados de pedido (`Confirmado`, `En Revisión`, `Autorizado`, `Rechazado`).
   - `DEFAULT_CHART_OPTIONS`: Configuración base reutilizable para gráficos de `vue-chartjs`.

@@ -1,6 +1,6 @@
 <!-- Grilla interactiva de personas y asignación de las 4 comidas -->
 <script setup>
-import { DEFAULT_MEAL_HOURS, isLunchMeal } from '../../utils/mealHours.js';
+import { isLunchMeal } from '../../utils/mealHours.js';
 import { isResidentPerson as isResident } from '../../utils/personnelValidation.js';
 
 const props = defineProps({
@@ -10,7 +10,7 @@ const props = defineProps({
   },
   mealHours: {
     type: Array,
-    default: () => DEFAULT_MEAL_HOURS,
+    default: () => [],
   },
   selectedMeals: {
     type: Object,

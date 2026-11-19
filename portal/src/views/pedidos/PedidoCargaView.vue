@@ -70,23 +70,22 @@ const startDate = ref('');
 const endDate = ref('');
 const excludedDates = ref([]); // array de strings YYYY-MM-DD
 
-// Viandas seleccionadas: { [mealId]: [personId1, personId2, ...] }
-// El orden del array respeta el orden en que fueron tildadas para el cupo
-const selectedMeals = ref({
-  1: [],
-  2: [],
-  3: [],
-  4: [],
-});
-
-// Conflictos 409 devueltos por la API
-const conflictDates = ref([]); // [{ date, request_id }]
-const residentConflict = ref(null);
-
 // Horario de corte
 const cutoffTime = computed(() => configStore.orderCutoff || '18:00');
 const minOrderDate = computed(() => getFirstAvailableDate(cutoffTime.value));
 const mealHours = computed(() => resolveMealHours(configStore.mealHours));
+
+function buildEmptySelectedMeals(meals = mealHours.value) {
+  return Object.fromEntries((meals || []).map((m) => [m.id, []]));
+}
+
+// Viandas seleccionadas: { [mealId]: [personId1, personId2, ...] }
+// El orden del array respeta el orden en que fueron tildadas para el cupo
+const selectedMeals = ref(buildEmptySelectedMeals());
+
+// Conflictos 409 devueltos por la API
+const conflictDates = ref([]); // [{ date, request_id }]
+const residentConflict = ref(null);
 
 // Cálculo de si la fecha seleccionada está abierta
 const isCurrentDateOpen = computed(() => {
@@ -195,11 +194,14 @@ async function loadInitialData() {
           periodicity.value = 'diaria';
           singleDate.value = existing.load_date;
 
-          const loadedMeals = { 1: [], 2: [], 3: [], 4: [] };
+          const loadedMeals = buildEmptySelectedMeals();
           for (const req of existing.requests || []) {
             const mId = req.meal_type_id;
             const pId = req.personnel_id;
-            if (loadedMeals[mId] && !loadedMeals[mId].includes(pId)) {
+            if (!loadedMeals[mId]) {
+              loadedMeals[mId] = [];
+            }
+            if (!loadedMeals[mId].includes(pId)) {
               loadedMeals[mId].push(pId);
             }
             const exists = personnelList.value.some((p) => p.id === pId);
@@ -778,7 +780,7 @@ async function handleSubmit() {
       :show="showPersonnelModal"
       :person="personnelToEdit"
       :sector="sessionStore.user?.sector || { id: 0, name: '' }"
-      :personnel-type-id="fijoTypeId || 1"
+      :personnel-type-id="fijoTypeId"
       :menu-types="menuTypes"
       @close="showPersonnelModal = false"
       @saved="handlePersonnelSaved"

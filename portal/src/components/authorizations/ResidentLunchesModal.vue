@@ -7,7 +7,6 @@ import {
   deletePersonnel,
 } from '../../services/personnel.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
-import { DEFAULT_MENU_TYPES } from '../../utils/catalogs.js';
 import { getTodayApiDate } from '../../utils/dates.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 import ResidentFormCard from './ResidentFormCard.vue';
@@ -20,7 +19,7 @@ const props = defineProps({
   result: { type: Object, default: null },
   menuTypes: {
     type: Array,
-    default: () => DEFAULT_MENU_TYPES,
+    default: () => [],
   },
 });
 

@@ -1,11 +1,9 @@
 <!-- Panel de resumen de cupos y totales por comida en tiempo real -->
 <script setup>
-import { DEFAULT_MEAL_HOURS } from '../../utils/mealHours.js';
-
 defineProps({
   mealHours: {
     type: Array,
-    default: () => DEFAULT_MEAL_HOURS,
+    default: () => [],
   },
   estimates: {
     type: Object,

@@ -40,12 +40,12 @@ function resetForm() {
     lastName.value = props.resident.last_name || '';
     dni.value = props.resident.dni || '';
     menuTypeId.value =
-      props.resident.menu_type?.id || props.resident.menu_type_id || props.menuTypes?.[0]?.id || 1;
+      props.resident.menu_type?.id || props.resident.menu_type_id || props.menuTypes?.[0]?.id || '';
   } else {
     firstName.value = '';
     lastName.value = '';
     dni.value = '';
-    menuTypeId.value = props.menuTypes?.[0]?.id || 1;
+    menuTypeId.value = props.menuTypes?.[0]?.id || '';
   }
   globalError.value = '';
   errors.value = emptyPersonnelErrors();

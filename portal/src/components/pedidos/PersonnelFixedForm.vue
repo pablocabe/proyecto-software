@@ -24,7 +24,7 @@ const props = defineProps({
   },
   personnelTypeId: {
     type: Number,
-    required: true,
+    default: null,
   },
   menuTypes: {
     type: Array,
@@ -95,6 +95,10 @@ function validate() {
     menuTypeId: menuTypeId.value,
   });
   errors.value = result.errors;
+  if (!props.personnelTypeId) {
+    globalError.value = 'No se pudo identificar el tipo de personal fijo.';
+    return false;
+  }
   return result.valid;
 }
 
