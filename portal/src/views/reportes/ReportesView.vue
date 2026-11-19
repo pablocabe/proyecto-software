@@ -226,6 +226,16 @@ function validateDateRange() {
     dateErrors.endDate = 'La fecha desde no puede ser posterior a la fecha hasta.';
   }
 
+  if (filters.startDate && filters.endDate && !dateErrors.endDate) {
+    const start = Date.parse(`${filters.startDate}T00:00:00Z`);
+    const end = Date.parse(`${filters.endDate}T00:00:00Z`);
+    const days = (end - start) / (24 * 60 * 60 * 1000) + 1;
+
+    if (days > 366) {
+      dateErrors.endDate = 'El rango de fechas no puede superar los 366 días.';
+    }
+  }
+
   return !dateErrors.startDate && !dateErrors.endDate;
 }
 
