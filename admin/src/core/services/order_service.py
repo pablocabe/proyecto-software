@@ -123,9 +123,7 @@ class OrderService:
                 order_dto.sector_id, target_dates
             )
             if conflicts:
-                conflict_summary = ", ".join(
-                    f"{c['date']} (pedido #{c['request_id']})" for c in conflicts
-                )
+                conflict_summary = ", ".join(c["date"] for c in conflicts)
                 raise OrderConflictError(
                     f"Ya existen pedidos registrados para este sector en la(s) fecha(s): "
                     f"{conflict_summary}.",

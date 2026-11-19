@@ -96,7 +96,7 @@ class RequestDetailService:
         for raw_meal_id, p_list in meal_data.items():
             try:
                 meal_type_id = int(raw_meal_id)
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 continue
 
             if not isinstance(p_list, (list, tuple, set)):
@@ -107,7 +107,7 @@ class RequestDetailService:
             for raw_p_id in p_list:
                 try:
                     p_id = int(raw_p_id)
-                except (ValueError, TypeError):
+                except ValueError, TypeError:
                     continue
 
                 if p_id not in seen_person_ids:
@@ -142,8 +142,7 @@ class RequestDetailService:
                 raise OrderBadRequestError(
                     {
                         "personnel_id": (
-                            f"La persona con ID {p.id} ({p.first_name} {p.last_name}) se encuentra "
-                            "inactiva."
+                            f"La persona {p.first_name} {p.last_name} se encuentra " "inactiva."
                         )
                     }
                 )
@@ -152,7 +151,7 @@ class RequestDetailService:
                     {
                         "personnel_id": (
                             f"No se puede solicitar comida para Personal Fijo de otro sector "
-                            f"(Persona ID: {p.id})."
+                            f"({p.first_name} {p.last_name})."
                         )
                     }
                 )
@@ -180,7 +179,7 @@ class RequestDetailService:
                     conflict = existing_assignments.get((p_id, fecha_actual, meal_type_id))
                     if conflict is not None:
                         p = personas_dict.get(p_id)
-                        p_name = f"{p.first_name} {p.last_name}" if p else f"ID {p_id}"
+                        p_name = f"{p.first_name} {p.last_name}" if p else "seleccionada"
                         meal_name = conflict["meal_type"]
                         assigned_sector_name = conflict["sector_name"]
                         raise OrderConflictError(
@@ -218,10 +217,10 @@ class RequestDetailService:
                 meal = MealTypeService.get(m_id)
                 if meal is None:
                     raise OrderBadRequestError(
-                        {"meal_type_id": f"El tipo de comida con ID {m_id} no existe."}
+                        {"meal_type_id": "El tipo de comida solicitado no existe."}
                     )
                 sector = SectorService.find_by_id(sector_id)
-                sector_name = sector.name if sector else f"ID {sector_id}"
+                sector_name = sector.name if sector else "Sector no encontrado"
                 raise OrderBadRequestError(
                     f"No hay cupo configurado para la comida '{meal.type}' "
                     f"en el sector '{sector_name}'. "
