@@ -22,9 +22,15 @@ import { listSectors } from '../../services/sectors.js';
 import { listMenuTypes } from '../../services/quotas.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
-import { formatPeriodKey } from '../../utils/dates.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 import { resolveMealHours } from '../../utils/mealHours.js';
+
+import {
+  mapCountRows,
+  mapDetailRows,
+  mapGroupRows,
+  mapEvolutionRows,
+} from '../../utils/reportTableMappers.js';
 
 const feedback = useFeedbackStore();
 const configStore = useConfigurationStore();
@@ -134,20 +140,14 @@ const mealColumns = [
   { key: 'requested', label: 'Pedidas' },
 ];
 
-const mealRows = computed(() => {
-  const byMeal = requestsSummary.value?.by_meal || {};
-  return Object.entries(byMeal).map(([meal, requested]) => ({ meal, requested }));
-});
+const mealRows = computed(() => mapCountRows(requestsSummary.value?.by_meal, 'meal'));
 
 const menuColumns = [
   { key: 'menu', label: 'Tipo de menú' },
   { key: 'requested', label: 'Pedidas' },
 ];
 
-const menuRows = computed(() => {
-  const byMenu = requestsSummary.value?.by_menu || {};
-  return Object.entries(byMenu).map(([menu, requested]) => ({ menu, requested }));
-});
+const menuRows = computed(() => mapCountRows(requestsSummary.value?.by_menu, 'menu'));
 
 const authorizationColumns = [
   { key: 'meal', label: 'Comida' },
@@ -156,15 +156,9 @@ const authorizationColumns = [
   { key: 'difference', label: 'Diferencia' },
 ];
 
-const authorizationRows = computed(() => {
-  const byMeal = authorizationsSummary.value?.by_meal || {};
-  return Object.entries(byMeal).map(([meal, data]) => ({
-    meal,
-    requested: data.requested,
-    authorized: data.authorized,
-    difference: data.difference,
-  }));
-});
+const authorizationRows = computed(() =>
+  mapDetailRows(authorizationsSummary.value?.by_meal, ['requested', 'authorized', 'difference']),
+);
 
 const deliveryColumns = [
   { key: 'meal', label: 'Comida' },
@@ -173,15 +167,9 @@ const deliveryColumns = [
   { key: 'difference', label: 'Diferencia' },
 ];
 
-const deliveryRows = computed(() => {
-  const byMeal = deliveriesSummary.value?.by_meal || {};
-  return Object.entries(byMeal).map(([meal, data]) => ({
-    meal,
-    authorized: data.authorized,
-    delivered: data.delivered,
-    difference: data.difference,
-  }));
-});
+const deliveryRows = computed(() =>
+  mapDetailRows(deliveriesSummary.value?.by_meal, ['authorized', 'delivered', 'difference']),
+);
 
 const sectorColumns = [
   { key: 'sector', label: 'Sector' },
@@ -191,16 +179,7 @@ const sectorColumns = [
   { key: 'resident_lunches', label: 'Almuerzos residentes' },
 ];
 
-const sectorRows = computed(() => {
-  const groups = sectorSummary.value?.groups || [];
-  return groups.map((group) => ({
-    sector: group.key,
-    requested: group.requested,
-    regular: group.regular,
-    exception: group.exception,
-    resident_lunches: group.resident_lunches,
-  }));
-});
+const sectorRows = computed(() => mapGroupRows(sectorSummary.value?.groups, 'sector'));
 
 const evolutionColumns = [
   { key: 'date', label: 'Período' },
@@ -210,17 +189,9 @@ const evolutionColumns = [
   { key: 'resident_lunches', label: 'Almuerzos residentes' },
 ];
 
-const evolutionRows = computed(() => {
-  const groups = evolutionSummary.value?.groups || [];
-  const grouping = evolutionGrouping.value;
-  return groups.map((group) => ({
-    date: formatPeriodKey(group.key, grouping),
-    requested: group.requested,
-    regular: group.regular,
-    exception: group.exception,
-    resident_lunches: group.resident_lunches,
-  }));
-});
+const evolutionRows = computed(() =>
+  mapEvolutionRows(evolutionSummary.value?.groups, evolutionGrouping.value),
+);
 
 function clearSummaries() {
   requestsSummary.value = null;

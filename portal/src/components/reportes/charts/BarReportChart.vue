@@ -18,6 +18,7 @@ const { chartData, chartOptions } = useReportChart(
         label: props.datasetLabel,
         data: props.values,
         backgroundColor: accent,
+        maxBarThickness: 80,
       },
     ],
   }),
