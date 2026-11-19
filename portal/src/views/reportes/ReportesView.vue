@@ -561,7 +561,6 @@ onMounted(() => {
         :requests="requestsSummary"
         :authorizations="authorizationsSummary"
         :deliveries="deliveriesSummary"
-        :loading="false"
       />
 
       <EmptyState
@@ -590,7 +589,6 @@ onMounted(() => {
           title="Resumen comparativo"
           :columns="comparisonColumns"
           :rows="comparisonRows"
-          :loading="loading"
         />
 
         <ReportTable
@@ -598,7 +596,6 @@ onMounted(() => {
           title="Pedidos por tipo de comida"
           :columns="mealColumns"
           :rows="mealRows"
-          :loading="loading"
         />
 
         <ReportTable
@@ -606,7 +603,6 @@ onMounted(() => {
           title="Autorizaciones por tipo de comida"
           :columns="authorizationColumns"
           :rows="authorizationRows"
-          :loading="loading"
         />
 
         <ReportTable
@@ -614,7 +610,6 @@ onMounted(() => {
           title="Entregas por tipo de comida"
           :columns="deliveryColumns"
           :rows="deliveryRows"
-          :loading="loading"
         />
 
         <SectorChart v-if="sectorSummary" :groups="sectorSummary.groups || []" />
@@ -624,7 +619,6 @@ onMounted(() => {
           title="Pedidos por sector"
           :columns="sectorColumns"
           :rows="sectorRows"
-          :loading="loading"
         />
 
         <MenuChart v-if="requestsSummary" :by-menu="requestsSummary.by_menu || {}" />
@@ -634,7 +628,6 @@ onMounted(() => {
           title="Pedidos por tipo de menú"
           :columns="menuColumns"
           :rows="menuRows"
-          :loading="loading"
         />
 
         <div class="mt-3 mb-2">
