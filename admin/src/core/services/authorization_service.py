@@ -289,7 +289,7 @@ class AuthorizationService:
 
         Reglas de negocio (Etapa 2):
         - 404 si el pedido no existe.
-        - 409 si el pedido fue rechazado (order.rejection_reason o estado 'Rechazado').
+        - 409 si el pedido fue rechazado formalmente con motivo (order.rejection_reason).
         - 409 si el pedido corresponde a una fecha anterior a hoy.
         - 409 si alguna de las comidas del pedido ya fue entregada físicamente.
         - 409 si `expected_updated_at` no coincide con `order.updated_at` (concurrencia optimista).
@@ -303,8 +303,7 @@ class AuthorizationService:
         if not order:
             raise AuthorizationNotFoundError("El pedido solicitado no existe.")
 
-        current_status = OrderService.get_order_status(order)
-        if order.rejection_reason or current_status == ORDER_STATUS_RECHAZADO:
+        if order.rejection_reason:
             raise AuthorizationConflictError(
                 "No se puede autorizar ni modificar un pedido que ya fue rechazado."
             )
