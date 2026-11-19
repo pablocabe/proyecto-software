@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useConfigurationStore } from '@/stores/configuration';
 import { useKioskStore } from '@/stores/kiosk';
-import { getCurrentMeal } from '@/utils/mealHours.js';
+import { getCurrentMeal, resolveMealHours } from '@/utils/mealHours.js';
 
 const configuration = useConfigurationStore();
 const kioskStore = useKioskStore();
@@ -11,7 +11,7 @@ const isOpen = ref(false);
 const now = ref(new Date());
 let tickTimer = null;
 
-const meals = computed(() => configuration.mealHours || []);
+const meals = computed(() => resolveMealHours(configuration.mealHours));
 
 const automaticMeal = computed(() => getCurrentMeal(meals.value, now.value));
 

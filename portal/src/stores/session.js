@@ -27,11 +27,7 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  async function login(email, password) {
-    const payload = await apiRequest('/api/auth/login', {
-      method: 'POST',
-      body: { email, password },
-    });
+  async function completeLogin(payload) {
     const accessToken =
       payload && typeof payload.access_token === 'string' ? payload.access_token : '';
     if (accessToken === '') {
@@ -47,24 +43,20 @@ export const useSessionStore = defineStore('session', () => {
     return user.value;
   }
 
+  async function login(email, password) {
+    const payload = await apiRequest('/api/auth/login', {
+      method: 'POST',
+      body: { email, password },
+    });
+    return await completeLogin(payload);
+  }
+
   async function loginWithGoogle(idToken) {
     const payload = await apiRequest('/api/auth/google', {
       method: 'POST',
       body: { id_token: idToken },
     });
-    const accessToken =
-      payload && typeof payload.access_token === 'string' ? payload.access_token : '';
-    if (accessToken === '') {
-      throw new ApiError(0, 'missing_token', 'La API no devolvió un token.');
-    }
-    saveAccessToken(accessToken);
-    try {
-      user.value = await apiRequest('/api/auth/me');
-    } catch (error) {
-      clearLocal();
-      throw error;
-    }
-    return user.value;
+    return await completeLogin(payload);
   }
 
   async function logout() {
