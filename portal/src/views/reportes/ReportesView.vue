@@ -82,6 +82,7 @@ const dateErrors = reactive({
 const sectors = ref([]);
 const mealTypes = computed(() => resolveMealHours(configStore.mealHours));
 const menuTypes = ref([]);
+const catalogsLoading = ref(false);
 const catalogsError = ref('');
 const catalogsErrorRetryable = ref(false);
 const requestsSummary = ref(null);
@@ -383,39 +384,42 @@ function clearFilters() {
 }
 
 async function loadCatalogs() {
+  catalogsLoading.value = true;
   catalogsError.value = '';
   catalogsErrorRetryable.value = false;
 
-  const [sectorsResult, menusResult] = await Promise.allSettled([
-    listSectors({ status: 'todos' }),
-    listMenuTypes(),
-  ]);
+  try {
+    const [sectorsResult, menusResult] = await Promise.allSettled([
+      listSectors({ status: 'todos' }),
+      listMenuTypes(),
+    ]);
 
-  sectors.value = sectorsResult.status === 'fulfilled' ? sectorsResult.value : [];
-  menuTypes.value = menusResult.status === 'fulfilled' ? menusResult.value : [];
+    sectors.value = sectorsResult.status === 'fulfilled' ? sectorsResult.value : [];
+    menuTypes.value = menusResult.status === 'fulfilled' ? menusResult.value : [];
 
-  const failed = [];
+    const failed = [];
 
-  if (sectorsResult.status === 'rejected') {
-    failed.push({ name: 'sectores', error: sectorsResult.reason });
-  }
+    if (sectorsResult.status === 'rejected') {
+      failed.push({ name: 'sectores', error: sectorsResult.reason });
+    }
 
-  if (menusResult.status === 'rejected') {
-    failed.push({ name: 'tipos de menú', error: menusResult.reason });
-  }
+    if (menusResult.status === 'rejected') {
+      failed.push({ name: 'tipos de menú', error: menusResult.reason });
+    }
 
-  if (failed.length === 0) {
-    return;
-  }
+    if (failed.length === 0) return;
 
-  const message = `No se pudieron cargar: ${failed.map((item) => item.name).join(' y ')}.`;
-  const retryable = failed.some((item) => isRetryableApiError(item.error));
+    const message = `No se pudieron cargar: ${failed.map((item) => item.name).join(' y ')}.`;
+    const retryable = failed.some((item) => isRetryableApiError(item.error));
 
-  if (retryable) {
-    catalogsError.value = message;
-    catalogsErrorRetryable.value = true;
-  } else {
-    feedback.error(message);
+    if (retryable) {
+      catalogsError.value = message;
+      catalogsErrorRetryable.value = true;
+    } else {
+      feedback.error(message);
+    }
+  } finally {
+    catalogsLoading.value = false;
   }
 }
 
@@ -459,6 +463,7 @@ onMounted(() => {
       :sectors="sectors"
       :meal-types="mealTypes"
       :menu-types="menuTypes"
+      :catalogs-loading="catalogsLoading"
       :loading="loading"
       :busy="evolutionLoading"
       :has-active-filters="hasActiveFilters"
