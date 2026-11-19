@@ -88,6 +88,37 @@ const evolutionLoading = ref(false);
 const reportsError = ref('');
 const reportsErrorRetryable = ref(false);
 
+const applyError = computed(() => Boolean(reportsError.value && !appliedFilters.value));
+const evolutionError = computed(() =>
+  Boolean(reportsError.value && appliedFilters.value && !evolutionSummary.value),
+);
+const emptyAppliedResults = computed(
+  () =>
+    Boolean(appliedFilters.value) &&
+    !loading.value &&
+    !reportsError.value &&
+    Boolean(requestsSummary.value) &&
+    requestsSummary.value.total_requested === 0,
+);
+
+function clearReportsError() {
+  reportsError.value = '';
+  reportsErrorRetryable.value = false;
+}
+
+function setReportsError(error, fallback) {
+  reportsError.value = messageForApiError(error, fallback);
+  reportsErrorRetryable.value = isRetryableApiError(error);
+}
+
+function retryReports() {
+  if (applyError.value) {
+    applyFilters();
+  } else if (evolutionError.value) {
+    loadEvolution();
+  }
+}
+
 let applyReqSeq = 0;
 let evolutionReqSeq = 0;
 
