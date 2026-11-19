@@ -71,7 +71,10 @@ async function loadSectors() {
   }
 }
 
+let quotasReqSeq = 0;
+
 async function loadQuotas(targetPage = 1) {
+  const seq = ++quotasReqSeq;
   isLoading.value = true;
   loadError.value = '';
   try {
@@ -84,6 +87,8 @@ async function loadQuotas(targetPage = 1) {
       }),
     );
 
+    if (seq !== quotasReqSeq) return;
+
     if (parsed.items.length === 0 && targetPage > 1) {
       const fallbackPage = Math.min(targetPage - 1, Math.max(1, parsed.totalPages || 1));
       return await loadQuotas(fallbackPage);
@@ -94,6 +99,7 @@ async function loadQuotas(targetPage = 1) {
     totalPages.value = parsed.totalPages || 1;
     totalRecords.value = parsed.total || 0;
   } catch (err) {
+    if (seq !== quotasReqSeq) return;
     const msg = messageForApiError(err, 'Error al cargar los cupos.');
     if (isRetryableApiError(err)) {
       quotas.value = [];
@@ -102,7 +108,9 @@ async function loadQuotas(targetPage = 1) {
       feedback.error(msg);
     }
   } finally {
-    isLoading.value = false;
+    if (seq === quotasReqSeq) {
+      isLoading.value = false;
+    }
   }
 }
 
@@ -124,6 +132,7 @@ function openEditModal(quota) {
 }
 
 async function handleSaveQuota(payload) {
+  if (modalLoading.value) return;
   modalLoading.value = true;
   modalErrorMessage.value = '';
   let partialCreated = 0;
@@ -172,7 +181,7 @@ function promptDeleteQuota(quota) {
 }
 
 async function handleConfirmDelete() {
-  if (!quotaToDelete.value) return;
+  if (deletePending.value || !quotaToDelete.value) return;
   deletePending.value = true;
   try {
     await deleteQuota(quotaToDelete.value.id);
@@ -210,11 +219,23 @@ onMounted(async () => {
       <button
         type="button"
         class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2"
+        :disabled="mealHours.length === 0"
         @click="openCreateModal"
       >
         <AppIcon name="plus" :size="14" />
         Nuevo Cupo
       </button>
+    </div>
+
+    <div
+      v-if="mealHours.length === 0"
+      class="alert alert-warning d-flex align-items-center justify-content-between gap-2 mb-4"
+      role="alert"
+    >
+      <span>
+        No se encontraron tipos de comida configurados en el sistema. Verificá la configuración
+        general antes de administrar cupos.
+      </span>
     </div>
 
     <!-- Filtros de búsqueda limpios -->

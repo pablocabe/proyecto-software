@@ -81,6 +81,8 @@ async function fetchResidents() {
       if (resType) residenteTypeId.value = resType.id;
     }
     residents.value = await listActiveResidents({ residentTypeId: residenteTypeId.value });
+    const validIds = new Set(residents.value.map((r) => r.id));
+    excludedIds.value = new Set(Array.from(excludedIds.value).filter((id) => validIds.has(id)));
   } catch (error) {
     residents.value = [];
     residentsError.value = messageForApiError(error, 'No se pudo cargar el listado de residentes.');
@@ -123,7 +125,7 @@ function promptDeleteResident(resident) {
 }
 
 async function confirmDeleteResident() {
-  if (!residentToDelete.value) return;
+  if (deletingResident.value || !residentToDelete.value) return;
   deletingResident.value = true;
   try {
     const targetId = residentToDelete.value.id;
@@ -141,7 +143,9 @@ async function confirmDeleteResident() {
   }
 }
 
-const includedCount = computed(() => residents.value.length - excludedIds.value.size);
+const includedCount = computed(
+  () => residents.value.filter((r) => !excludedIds.value.has(r.id)).length,
+);
 
 function toggleResident(id) {
   const next = new Set(excludedIds.value);
@@ -165,10 +169,12 @@ function handleClose() {
 
 function handleConfirm() {
   if (!startDate.value || props.loading) return;
+  const currentIds = new Set(residents.value.map((r) => r.id));
+  const cleanExcludedIds = Array.from(excludedIds.value).filter((id) => currentIds.has(id));
   emit('confirm', {
     startDate: startDate.value,
     endDate: endDate.value || startDate.value,
-    excludedPersonIds: Array.from(excludedIds.value),
+    excludedPersonIds: cleanExcludedIds,
     includedCount: includedCount.value,
   });
 }

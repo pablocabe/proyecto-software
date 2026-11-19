@@ -61,6 +61,7 @@ const sectors = ref([]);
 const menuTypes = ref([]);
 const mealTypes = computed(() => resolveMealHours(configStore.mealHours));
 const activeDates = ref([]);
+const datesError = ref('');
 
 const filters = ref({
   startDate,
@@ -87,6 +88,7 @@ const authConfirmMessage = ref('');
 const authConfirmText = ref('Confirmar');
 
 const showRejectModal = ref(false);
+const rejectOpenedFromDetail = ref(false);
 const isRejectSubmitting = ref(false);
 const rejectingOrderId = ref(null);
 const rejectionReason = ref('');
@@ -157,6 +159,7 @@ async function loadOrders(page = 1) {
 async function loadDates() {
   if (!startDate.value || !endDate.value || startDate.value > endDate.value) return;
   const seq = ++datesReqSeq;
+  datesError.value = '';
   try {
     const res = await getAuthorizationDates({
       startDate: startDate.value,
@@ -165,9 +168,13 @@ async function loadDates() {
     });
     if (seq !== datesReqSeq) return;
     activeDates.value = res.data || [];
-  } catch {
+  } catch (err) {
     if (seq !== datesReqSeq) return;
     activeDates.value = [];
+    datesError.value = messageForApiError(
+      err,
+      'No se pudieron cargar los días con pedidos del período.',
+    );
   }
 }
 
@@ -305,6 +312,7 @@ async function executeConfirmAuthorizations() {
 
 // Rechazar pedido
 function openRejectModal(orderId) {
+  rejectOpenedFromDetail.value = false;
   rejectingOrderId.value = orderId;
   rejectionReason.value = '';
   rejectErrorMessage.value = '';
@@ -315,6 +323,15 @@ function openRejectModal(orderId) {
 function openRejectFromDetail(orderId) {
   showDetailModal.value = false;
   openRejectModal(orderId);
+  rejectOpenedFromDetail.value = true;
+}
+
+function closeRejectModal() {
+  showRejectModal.value = false;
+  if (rejectOpenedFromDetail.value && selectedOrderDetail.value) {
+    showDetailModal.value = true;
+  }
+  rejectOpenedFromDetail.value = false;
 }
 
 async function handleConfirmReject(reason) {
@@ -325,6 +342,7 @@ async function handleConfirmReject(reason) {
   try {
     await rejectOrder(rejectingOrderId.value, reason);
     feedback.success('Pedido rechazado correctamente.');
+    rejectOpenedFromDetail.value = false;
     showRejectModal.value = false;
     loadOrders(pagination.value.page);
     loadDates();
@@ -339,6 +357,7 @@ async function handleConfirmReject(reason) {
     rejectErrorMessage.value = msg;
     feedback.error(msg);
     if (err?.status === 409) {
+      rejectOpenedFromDetail.value = false;
       showRejectModal.value = false;
       loadOrders(pagination.value.page);
       loadDates();
@@ -584,6 +603,7 @@ onMounted(async () => {
       :meal-types="mealTypes"
       :menu-types="menuTypes"
       :active-dates="activeDates"
+      :dates-error="datesError"
       @update:start-date="handleStartDateChange"
       @update:end-date="handleEndDateChange"
       @update:sector-id="filters.sectorId = $event"
@@ -596,6 +616,7 @@ onMounted(async () => {
       @today="handleToday"
       @change="handleFilterChange"
       @quick-date="handleQuickDate"
+      @retry-dates="loadDates"
     />
 
     <!-- Estado: Loading, Empty o Tabla de Pedidos -->
@@ -676,7 +697,7 @@ onMounted(async () => {
       :loading="isRejectSubmitting"
       :error-message="rejectErrorMessage"
       :field-error="rejectFieldError"
-      @close="showRejectModal = false"
+      @close="closeRejectModal"
       @confirm="handleConfirmReject"
       @clear-error="
         rejectErrorMessage = '';

@@ -415,7 +415,7 @@ function handleDeletePersonnel(person) {
 
 // Confirmar baja/eliminación
 async function confirmDeletePersonnel() {
-  if (!personToDelete.value) return;
+  if (deletingPersonnel.value || !personToDelete.value) return;
   deletingPersonnel.value = true;
   try {
     await deletePersonnel(personToDelete.value.id);
@@ -625,6 +625,11 @@ async function handleSubmit() {
     </EmptyState>
 
     <div v-else>
+      <div v-if="mealHours.length === 0" class="alert alert-warning mb-3" role="alert">
+        No se encontraron tipos de comida configurados en el sistema. Verificá la configuración
+        general o recargá la página.
+      </div>
+
       <!-- Selector de Periodicidad y Fechas -->
       <div class="card mb-3 shadow-sm border-0">
         <div class="card-body p-3">

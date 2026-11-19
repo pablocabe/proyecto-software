@@ -263,42 +263,6 @@ function buildFilterParams(source, extra = {}) {
   };
 }
 
-function clearReportsError() {
-  reportsError.value = '';
-  reportsErrorRetryable.value = false;
-}
-
-function setReportsError(error, fallback, { allowRetry = true } = {}) {
-  reportsError.value = messageForApiError(error, fallback);
-  reportsErrorRetryable.value = allowRetry && isRetryableApiError(error);
-}
-
-/** Error de apply (sin datos) vs evolución (KPIs siguen). */
-const applyError = computed(
-  () => Boolean(reportsError.value) && !requestsSummary.value && !loading.value,
-);
-const evolutionError = computed(
-  () =>
-    Boolean(reportsError.value) &&
-    Boolean(requestsSummary.value) &&
-    !evolutionSummary.value &&
-    !evolutionLoading.value,
-);
-const emptyAppliedResults = computed(
-  () =>
-    hasAppliedFilters.value &&
-    requestsSummary.value?.total_requested === 0 &&
-    !loading.value &&
-    !reportsError.value,
-);
-
-function retryReports() {
-  if (evolutionError.value) {
-    return loadEvolution();
-  }
-  return applyFilters();
-}
-
 async function applyFilters() {
   clearReportsError();
 

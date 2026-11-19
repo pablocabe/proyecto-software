@@ -55,6 +55,10 @@ defineProps({
     type: Array,
     default: () => [],
   },
+  datesError: {
+    type: String,
+    default: '',
+  },
 });
 
 const emit = defineEmits([
@@ -70,6 +74,7 @@ const emit = defineEmits([
   'today',
   'change',
   'quick-date',
+  'retry-dates',
 ]);
 </script>
 
@@ -285,6 +290,21 @@ const emit = defineEmits([
             </span>
           </button>
         </div>
+      </div>
+
+      <div
+        v-else-if="datesError"
+        class="mt-3 pt-3 border-top d-flex align-items-center justify-content-between gap-2 small text-danger"
+        role="alert"
+      >
+        <span>{{ datesError }}</span>
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-danger py-0 px-2"
+          @click="emit('retry-dates')"
+        >
+          Reintentar
+        </button>
       </div>
     </div>
   </div>

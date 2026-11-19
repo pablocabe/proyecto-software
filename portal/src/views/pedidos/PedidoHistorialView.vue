@@ -70,7 +70,10 @@ const orderToDelete = ref(null);
 const deleting = ref(false);
 const showDeleteDialog = ref(false);
 
+let ordersReqSeq = 0;
+
 async function fetchOrders(page = 1) {
+  const seq = ++ordersReqSeq;
   loading.value = true;
   loadError.value = '';
   try {
@@ -86,6 +89,13 @@ async function fetchOrders(page = 1) {
     if (filterMenuTypeId.value) params.menu_type_id = filterMenuTypeId.value;
 
     const parsed = readPaginated(await listOrders(params));
+    if (seq !== ordersReqSeq) return;
+
+    if (parsed.items.length === 0 && page > 1) {
+      const fallbackPage = Math.min(page - 1, Math.max(1, parsed.totalPages || 1));
+      return await fetchOrders(fallbackPage);
+    }
+
     orders.value = parsed.items;
     pagination.value = {
       page: parsed.page || page,
@@ -94,6 +104,7 @@ async function fetchOrders(page = 1) {
       totalPages: parsed.totalPages || 1,
     };
   } catch (err) {
+    if (seq !== ordersReqSeq) return;
     const msg = messageForApiError(err, 'No se pudieron cargar los pedidos.');
     if (isRetryableApiError(err)) {
       orders.value = [];
@@ -102,7 +113,9 @@ async function fetchOrders(page = 1) {
       feedback.error(msg);
     }
   } finally {
-    loading.value = false;
+    if (seq === ordersReqSeq) {
+      loading.value = false;
+    }
   }
 }
 
@@ -153,7 +166,7 @@ function askDelete(order) {
 }
 
 async function confirmDelete() {
-  if (!orderToDelete.value) return;
+  if (deleting.value || !orderToDelete.value) return;
   deleting.value = true;
   try {
     await deleteOrder(orderToDelete.value.id);
