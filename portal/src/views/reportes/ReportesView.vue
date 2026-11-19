@@ -17,16 +17,18 @@ import {
   getRequestsSummary,
   getAuthorizationsSummary,
   getDeliveriesSummary,
-  getMealTypes,
   downloadSummaryCsv,
 } from '../../services/summaries.js';
 import { listSectors } from '../../services/sectors.js';
 import { listMenuTypes } from '../../services/quotas.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
+import { useConfigurationStore } from '../../stores/configuration.js';
 import { formatPeriodKey } from '../../utils/dates.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
+import { resolveMealHours } from '../../utils/mealHours.js';
 
 const feedback = useFeedbackStore();
+const configStore = useConfigurationStore();
 
 const comparisonColumns = [
   { key: 'concept', label: 'Concepto' },
@@ -73,7 +75,7 @@ const dateErrors = reactive({
 });
 
 const sectors = ref([]);
-const mealTypes = ref([]);
+const mealTypes = computed(() => resolveMealHours(configStore.mealHours));
 const menuTypes = ref([]);
 const catalogsError = ref('');
 const catalogsErrorRetryable = ref(false);
@@ -378,19 +380,13 @@ async function loadCatalogs() {
   catalogsErrorRetryable.value = false;
 
   try {
-    const [sectorsData, menusData, mealsData] = await Promise.all([
-      listSectors(),
-      listMenuTypes(),
-      getMealTypes(),
-    ]);
+    const [sectorsData, menusData] = await Promise.all([listSectors(), listMenuTypes()]);
 
     sectors.value = sectorsData;
     menuTypes.value = menusData;
-    mealTypes.value = mealsData;
   } catch (error) {
     sectors.value = [];
     menuTypes.value = [];
-    mealTypes.value = [];
     const msg = messageForApiError(error, 'No se pudieron cargar los catálogos de filtros.');
     if (isRetryableApiError(error)) {
       catalogsError.value = msg;

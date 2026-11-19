@@ -1,7 +1,5 @@
-// Servicio para consultar resúmenes estadísticos (/api/summaries/*), exportar CSV
-// y consultar el catálogo de tipos de comida (/api/meal-types).
+// Servicio para consultar resúmenes estadísticos (/api/summaries/*) y exportar CSV.
 import { apiDownload, apiRequest, buildQueryString } from './api.js';
-import { unwrapDataArray } from './pagination.js';
 
 const SUMMARY_ENDPOINTS = {
   requests: 'requests',
@@ -19,10 +17,6 @@ export function getAuthorizationsSummary(params = {}) {
 
 export function getDeliveriesSummary(params = {}) {
   return apiRequest(`/api/summaries/deliveries${buildQueryString(params)}`);
-}
-
-export async function getMealTypes() {
-  return unwrapDataArray(await apiRequest('/api/meal-types'));
 }
 
 export async function downloadSummaryCsv(type, filters = {}) {
