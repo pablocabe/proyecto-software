@@ -19,6 +19,11 @@ export function getDeliveriesSummary(params = {}) {
   return apiRequest(`/api/summaries/deliveries${buildQueryString(params)}`);
 }
 
+/** Panel de reportes: un solo request (pedidos + auth + entregas + sector + evolución). */
+export function getReportsOverview(params = {}) {
+  return apiRequest(`/api/summaries/overview${buildQueryString(params)}`);
+}
+
 export async function downloadSummaryCsv(type, filters = {}) {
   const endpoint = SUMMARY_ENDPOINTS[type];
   if (!endpoint) {

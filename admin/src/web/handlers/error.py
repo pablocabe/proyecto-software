@@ -88,7 +88,8 @@ def _log_validation(fields: dict | None) -> None:
 def handle_domain_validation_error(e: DomainValidationError):
     """Reglas de negocio sobre datos ya leídos (HTTP 422 por defecto)."""
     fields = e.errors if isinstance(getattr(e, "errors", None), dict) else None
-    msg = str(e.errors) if isinstance(getattr(e, "errors", None), (str, dict)) else str(e)
+    # str(e) usa el mensaje ya normalizado de ValidationError (evita repr de dict).
+    msg = str(e)
     _log_validation(fields)
     status_code = int(getattr(e, "status_code", 422) or 422)
     error_code = "bad_request" if status_code == 400 else "validation_error"

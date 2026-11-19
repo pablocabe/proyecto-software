@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSessionStore } from '../stores/session';
 import { useTheme } from '../composables/useTheme.js';
@@ -10,6 +10,7 @@ import AppIcon from '../components/ui/AppIcon.vue';
 const router = useRouter();
 const session = useSessionStore();
 const isMenuOpen = ref(false);
+const menuContainerRef = ref(null);
 const { isDarkMode, toggleTheme } = useTheme();
 const activePanel = ref(null);
 
@@ -26,6 +27,28 @@ function openPanel(panel) {
   activePanel.value = panel;
   isMenuOpen.value = false;
 }
+
+function handlePointerDown(e) {
+  if (isMenuOpen.value && menuContainerRef.value && !menuContainerRef.value.contains(e.target)) {
+    isMenuOpen.value = false;
+  }
+}
+
+function handleKeyDown(e) {
+  if (e.key === 'Escape' && isMenuOpen.value) {
+    isMenuOpen.value = false;
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', handlePointerDown);
+  document.addEventListener('keydown', handleKeyDown);
+});
+
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', handlePointerDown);
+  document.removeEventListener('keydown', handleKeyDown);
+});
 </script>
 
 <template>
@@ -37,7 +60,7 @@ function openPanel(panel) {
     <TurnDeliveriesPanel v-if="activePanel === 'turn'" @close="activePanel = null" />
     <DayTotalsPanel v-if="activePanel === 'totals'" @close="activePanel = null" />
 
-    <div class="position-absolute bottom-0 end-0 p-3">
+    <div ref="menuContainerRef" class="position-absolute bottom-0 end-0 p-3">
       <div class="d-flex gap-2 align-items-end">
         <button
           class="btn btn-outline-secondary rounded-circle d-flex align-items-center justify-content-center"

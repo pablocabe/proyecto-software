@@ -2,11 +2,12 @@
 import { computed, ref } from 'vue';
 import { useKioskStore } from '@/stores/kiosk';
 import NumPad from '@/components/kiosco/search/NumPad.vue';
+import { isValidDni } from '@/utils/personnelValidation.js';
 
 const kioskStore = useKioskStore();
 const searchDni = ref('');
 
-const isDniValid = computed(() => searchDni.value.length === 7 || searchDni.value.length === 8);
+const isDniValid = computed(() => isValidDni(searchDni.value));
 const showValidationError = computed(() => searchDni.value.length > 0 && !isDniValid.value);
 
 // NumPad solo emite search si el DNI ya es 7 u 8.

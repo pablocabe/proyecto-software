@@ -15,8 +15,7 @@ import EmptyState from '../../components/layout/EmptyState.vue';
 
 import {
   getRequestsSummary,
-  getAuthorizationsSummary,
-  getDeliveriesSummary,
+  getReportsOverview,
   downloadSummaryCsv,
 } from '../../services/summaries.js';
 import { listSectors } from '../../services/sectors.js';
@@ -88,6 +87,37 @@ const evolutionGrouping = ref('dia');
 const evolutionLoading = ref(false);
 const reportsError = ref('');
 const reportsErrorRetryable = ref(false);
+
+const applyError = computed(() => Boolean(reportsError.value && !appliedFilters.value));
+const evolutionError = computed(() =>
+  Boolean(reportsError.value && appliedFilters.value && !evolutionSummary.value),
+);
+const emptyAppliedResults = computed(
+  () =>
+    Boolean(appliedFilters.value) &&
+    !loading.value &&
+    !reportsError.value &&
+    Boolean(requestsSummary.value) &&
+    requestsSummary.value.total_requested === 0,
+);
+
+function clearReportsError() {
+  reportsError.value = '';
+  reportsErrorRetryable.value = false;
+}
+
+function setReportsError(error, fallback) {
+  reportsError.value = messageForApiError(error, fallback);
+  reportsErrorRetryable.value = isRetryableApiError(error);
+}
+
+function retryReports() {
+  if (applyError.value) {
+    applyFilters();
+  } else if (evolutionError.value) {
+    loadEvolution();
+  }
+}
 
 let applyReqSeq = 0;
 let evolutionReqSeq = 0;
@@ -281,22 +311,18 @@ async function applyFilters() {
   const params = buildFilterParams(filters);
 
   try {
-    const [requests, authorizations, deliveries, sectorsReport, evolutionReport] =
-      await Promise.all([
-        getRequestsSummary(params),
-        getAuthorizationsSummary(params),
-        getDeliveriesSummary(params),
-        getRequestsSummary({ ...params, agrupamiento: 'sector' }),
-        getRequestsSummary({ ...params, agrupamiento: evolutionGrouping.value }),
-      ]);
+    const overview = await getReportsOverview({
+      ...params,
+      agrupamiento: evolutionGrouping.value,
+    });
 
     if (seq !== applyReqSeq) return;
 
-    requestsSummary.value = requests;
-    authorizationsSummary.value = authorizations;
-    deliveriesSummary.value = deliveries;
-    sectorSummary.value = sectorsReport;
-    evolutionSummary.value = evolutionReport;
+    requestsSummary.value = overview.requests;
+    authorizationsSummary.value = overview.authorizations;
+    deliveriesSummary.value = overview.deliveries;
+    sectorSummary.value = overview.by_sector;
+    evolutionSummary.value = overview.evolution;
     appliedFilters.value = snapshotFilters(filters);
   } catch (error) {
     if (seq !== applyReqSeq) return;
@@ -379,21 +405,36 @@ async function loadCatalogs() {
   catalogsError.value = '';
   catalogsErrorRetryable.value = false;
 
-  try {
-    const [sectorsData, menusData] = await Promise.all([listSectors(), listMenuTypes()]);
+  const [sectorsResult, menusResult] = await Promise.allSettled([
+    listSectors({ status: 'todos' }),
+    listMenuTypes(),
+  ]);
 
-    sectors.value = sectorsData;
-    menuTypes.value = menusData;
-  } catch (error) {
-    sectors.value = [];
-    menuTypes.value = [];
-    const msg = messageForApiError(error, 'No se pudieron cargar los catálogos de filtros.');
-    if (isRetryableApiError(error)) {
-      catalogsError.value = msg;
-      catalogsErrorRetryable.value = true;
-    } else {
-      feedback.error(msg);
-    }
+  sectors.value = sectorsResult.status === 'fulfilled' ? sectorsResult.value : [];
+  menuTypes.value = menusResult.status === 'fulfilled' ? menusResult.value : [];
+
+  const failed = [];
+
+  if (sectorsResult.status === 'rejected') {
+    failed.push({ name: 'sectores', error: sectorsResult.reason });
+  }
+
+  if (menusResult.status === 'rejected') {
+    failed.push({ name: 'tipos de menú', error: menusResult.reason });
+  }
+
+  if (failed.length === 0) {
+    return;
+  }
+
+  const message = `No se pudieron cargar: ${failed.map((item) => item.name).join(' y ')}.`;
+  const retryable = failed.some((item) => isRetryableApiError(item.error));
+
+  if (retryable) {
+    catalogsError.value = message;
+    catalogsErrorRetryable.value = true;
+  } else {
+    feedback.error(message);
   }
 }
 

@@ -7,6 +7,7 @@ import { getCurrentMeal, resolveMealHours } from '@/utils/mealHours.js';
 const configuration = useConfigurationStore();
 const kioskStore = useKioskStore();
 const isOpen = ref(false);
+const bannerRef = ref(null);
 // Dispara el computed cada minuto para cruzar ventanas horarias sin remount.
 const now = ref(new Date());
 let tickTimer = null;
@@ -37,15 +38,31 @@ function syncAutomaticMeal() {
   }
 }
 
+function handlePointerDown(e) {
+  if (isOpen.value && bannerRef.value && !bannerRef.value.contains(e.target)) {
+    isOpen.value = false;
+  }
+}
+
+function handleKeyDown(e) {
+  if (e.key === 'Escape' && isOpen.value) {
+    isOpen.value = false;
+  }
+}
+
 onMounted(() => {
   syncAutomaticMeal();
   tickTimer = setInterval(() => {
     now.value = new Date();
   }, 60_000);
+  document.addEventListener('pointerdown', handlePointerDown);
+  document.addEventListener('keydown', handleKeyDown);
 });
 
 onUnmounted(() => {
   if (tickTimer) clearInterval(tickTimer);
+  document.removeEventListener('pointerdown', handlePointerDown);
+  document.removeEventListener('keydown', handleKeyDown);
 });
 
 watch(automaticMeal, syncAutomaticMeal);
@@ -53,6 +70,7 @@ watch(automaticMeal, syncAutomaticMeal);
 
 <template>
   <div
+    ref="bannerRef"
     class="bg-primary text-white p-3 d-flex justify-content-center align-items-center position-relative"
   >
     <span class="fs-4 fw-bold me-3">{{ selectedMeal?.name || 'Comida' }}</span>

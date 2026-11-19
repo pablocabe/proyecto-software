@@ -1,5 +1,7 @@
 """Excepciones del módulo de entregas (Sector Comedor)."""
 
+from typing import Any
+
 from core.exceptions.base import (
     ConflictError,
     ForbiddenError,
@@ -42,9 +44,10 @@ class DeliveryNotFoundError(NotFoundError):
 class DeliveryConflictError(ConflictError):
     """Conflicto: la comida ya fue entregada previamente (HTTP 409)."""
 
-    def __init__(self, message: str) -> None:
-        """Propaga el mensaje de conflicto."""
+    def __init__(self, message: str, fields: dict[str, list[Any]] | None = None) -> None:
+        """Propaga el mensaje de conflicto y opcionalmente campos estructurados."""
         super().__init__(message)
+        self.fields = fields
 
 
 class DeliveryForbiddenError(ForbiddenError):

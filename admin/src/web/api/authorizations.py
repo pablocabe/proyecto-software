@@ -14,7 +14,6 @@ Endpoints:
 El rango de fechas es obligatorio y solo lo pide Servicio de Alimentación.
 """
 
-from datetime import date
 from flask import Blueprint, Response, g, jsonify, request
 from pydantic import ValidationError
 
@@ -32,7 +31,7 @@ from core.validators.authorization_validator import (
 )
 from core.constants.roles import ROLE_SERVICIO_ALIMENTACION
 from core.utils.csv import generate_csv_bytes
-from core.utils.dates import parse_optional_date, format_api_date
+from core.utils.dates import parse_optional_date, format_api_date, today_ar
 from web.helpers.api_errors import api_error, body_validation_error, read_json_object
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required, role_name_of
@@ -306,7 +305,7 @@ def get_authorized_meals_for_person(person_id: int):
     try:
         meal_date = parse_optional_date(
             request.args.get("fecha") or request.args.get("date"),
-            default=date.today(),
+            default=today_ar(),
         )
     except ValueError:
         return api_error("bad_request", "Formato de fecha inválido (use YYYY-MM-DD).", 400)

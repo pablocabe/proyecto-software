@@ -33,6 +33,11 @@ class UserService:
         return UserRepository.get_by_email(email.strip().lower())
 
     @staticmethod
+    def find_by_dni(dni: str) -> User | None:
+        """Busca un usuario por su DNI a través de su repositorio."""
+        return UserRepository.get_by_dni(dni)
+
+    @staticmethod
     def list(
         *,
         email: str | None = None,
@@ -217,15 +222,11 @@ class UserService:
         # El DNI tampoco puede estar en `personnel`, salvo dos casos que no duplican:
         # - la ficha ya está vinculada a este mismo usuario (edición);
         # - la ficha está suelta y el usuario es Jefe: sync_user_as_personnel la vincula.
-        from core.repositories.personnel_repository import PersonnelRepository
-
-        person = PersonnelRepository.get_by_dni(data.dni)
+        person = PersonnelService.find_by_dni(data.dni)
         if person is not None and "dni" not in errors:
             own_ficha = user_id is not None and person.user_id == user_id
             jefe_links_loose = (
-                person.user_id is None
-                and role is not None
-                and role.name == ROLE_JEFE_DE_SERVICIO
+                person.user_id is None and role is not None and role.name == ROLE_JEFE_DE_SERVICIO
             )
             if not (own_ficha or jefe_links_loose):
                 errors["dni"] = "dni_taken"

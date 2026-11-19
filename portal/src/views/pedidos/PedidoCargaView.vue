@@ -272,14 +272,11 @@ watch(periodicity, (newVal) => {
     endDate.value = addDays(base, 6);
     excludedDates.value = [];
   } else if (newVal === 'mensual') {
-    const d = new Date(base + 'T00:00:00');
-    const y = d.getFullYear();
-    const m = d.getMonth();
-    // Primer día disponible del mes o base
+    const [y, m] = base.split('-').map(Number);
     startDate.value = base;
-    // Último día de ese mes
-    const lastDay = new Date(y, m + 1, 0).getDate();
-    const monthStr = String(m + 1).padStart(2, '0');
+    // Último día de ese mes calendario (mes 1-based como segundo argumento de Date da el último día del mes)
+    const lastDay = new Date(y, m, 0).getDate();
+    const monthStr = String(m).padStart(2, '0');
     endDate.value = `${y}-${monthStr}-${String(lastDay).padStart(2, '0')}`;
     excludedDates.value = [];
   }
@@ -732,7 +729,12 @@ async function handleSubmit() {
         No se pudieron cargar los cupos del sector. La estimación Regular/Excepción no está
         disponible hasta que se puedan obtener.
       </div>
-      <QuotaSummary :meal-hours="mealHours" :estimates="estimates" :menu-counts="menuCounts" />
+      <QuotaSummary
+        v-else
+        :meal-hours="mealHours"
+        :estimates="estimates"
+        :menu-counts="menuCounts"
+      />
 
       <!-- Grilla interactiva de comidas -->
       <PersonMealGrid

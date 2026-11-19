@@ -7,7 +7,6 @@ Endpoints:
 - GET  /api/deliveries/summary    — Resumen de entregas de una fecha o tipo de comida
 """
 
-from datetime import date
 from flask import Blueprint, g, jsonify, request, url_for
 from pydantic import ValidationError
 
@@ -19,7 +18,7 @@ from core.exceptions.delivery import (
 )
 from core.services.delivery_service import DeliveryService
 from core.validators.delivery_validator import DeliveryCreateDTO
-from core.utils.dates import parse_optional_date
+from core.utils.dates import parse_optional_date, today_ar
 from web.helpers.api_errors import api_error, body_validation_error, read_json_object
 from web.helpers.api_pagination import paginated_json, parse_int, parse_page_args
 from web.helpers.jwt_auth import api_permission_required
@@ -62,7 +61,7 @@ def get_deliveries_summary():
     try:
         target_date = parse_optional_date(
             request.args.get("date") or request.args.get("fecha"),
-            default=date.today(),
+            default=today_ar(),
         )
         sector_id = parse_int(request.args.get("sector_id") or request.args.get("sector"))
         meal_type_id = parse_int(request.args.get("meal_type_id") or request.args.get("meal_type"))
@@ -140,6 +139,6 @@ def create_delivery():
             fields=e.errors if isinstance(e.errors, dict) else None,
         )
     except DeliveryConflictError as e:
-        return api_error("conflict", str(e), 409)
+        return api_error("conflict", str(e), 409, fields=getattr(e, "fields", None))
     except DeliveryForbiddenError as e:
         return api_error("forbidden", str(e), 403)
