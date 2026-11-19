@@ -86,20 +86,22 @@ def _log_validation(fields: dict | None) -> None:
 
 
 def handle_domain_validation_error(e: DomainValidationError):
-    """Reglas de negocio sobre datos ya leídos (HTTP 422)."""
+    """Reglas de negocio sobre datos ya leídos (HTTP 422 por defecto)."""
     fields = e.errors if isinstance(getattr(e, "errors", None), dict) else None
     msg = str(e.errors) if isinstance(getattr(e, "errors", None), (str, dict)) else str(e)
     _log_validation(fields)
+    status_code = int(getattr(e, "status_code", 422) or 422)
+    error_code = "bad_request" if status_code == 400 else "validation_error"
     if _is_api_path():
-        return api_error("validation_error", msg, 422, fields=fields)
+        return api_error(error_code, msg, status_code, fields=fields)
     if wants_json():
         if isinstance(fields, dict):
             errores = codigos_en_espanol({str(k): str(v) for k, v in fields.items()})
         else:
             errores = {"form": msg}
         return _modal_validation(errores)
-    error = ErrorHandler(code=422, message="Error de validación", description=msg)
-    return render_template("error.html", error=error), 422
+    error = ErrorHandler(code=status_code, message="Error de validación", description=msg)
+    return render_template("error.html", error=error), status_code
 
 
 def handle_pydantic_validation_error(e: PydanticValidationError):

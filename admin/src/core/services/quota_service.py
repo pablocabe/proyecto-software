@@ -1,5 +1,7 @@
 """Servicio de lógica de negocio de cupos. Sin Flask."""
 
+from sqlalchemy.exc import IntegrityError
+
 from core.exceptions.quota import (
     QuotaForbiddenError,
     QuotaNotFoundError,
@@ -96,7 +98,10 @@ class QuotaService:
             amount=dto.amount,
         )
 
-        return QuotaRepository.save(quota)
+        try:
+            return QuotaRepository.save(quota)
+        except IntegrityError as exc:
+            raise QuotaValidationError({"meal_type_id": "quota_already_exists"}) from exc
 
     @staticmethod
     def update(quota_id: int, dto: QuotaFormDTO) -> Quota:
@@ -116,7 +121,10 @@ class QuotaService:
         quota.meal_type_id = dto.meal_type_id
         quota.amount = dto.amount
 
-        return QuotaRepository.save(quota)
+        try:
+            return QuotaRepository.save(quota)
+        except IntegrityError as exc:
+            raise QuotaValidationError({"meal_type_id": "quota_already_exists"}) from exc
 
     @staticmethod
     def destroy(quota_id: int) -> None:

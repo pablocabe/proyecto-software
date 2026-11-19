@@ -12,6 +12,7 @@ from core.constants.authorizations import (
     ORDER_STATUS_EN_REVISION,
     ORDER_STATUSES,
 )
+from core.exceptions.authorization import AuthorizationBadRequestError
 from core.models.request_detail import RequestDetail
 from core.services.order_service import OrderService
 from core.services.request_detail_service import RequestDetailService
@@ -108,22 +109,47 @@ class SummaryService:
         )
 
     @staticmethod
-    def _matches_status(req: RequestDetail, status: str | None) -> bool:
-        """Filtra por el estado consolidado del pedido si se suministra."""
+    def _normalize_status(status: str | None) -> set[str] | None:
+        """Valida y normaliza el filtro de estado de pedido a estados de dominio."""
         if not status or not str(status).strip():
-            return True
+            return None
         st_clean = str(status).strip().lower()
         if st_clean in ("todos", "todas", "all"):
+            return None
+        if st_clean == "pendiente":
+            return {ORDER_STATUS_CONFIRMADO, ORDER_STATUS_EN_REVISION}
+        if st_clean in ("en revision", "en revisión"):
+            return {ORDER_STATUS_EN_REVISION}
+        matched = next((s for s in ORDER_STATUSES if s.lower() == st_clean), None)
+        if matched is None:
+            raise AuthorizationBadRequestError(
+                {
+                    "status": (
+                        f"Estado inválido '{status}'. Use confirmado, autorizado, "
+                        "rechazado, en revisión o pendiente."
+                    )
+                }
+            )
+        return {matched}
+
+    @staticmethod
+    def _matches_status(
+        req: RequestDetail,
+        status: str | None,
+        *,
+        allowed_statuses: set[str] | None = None,
+    ) -> bool:
+        """Filtra por el estado consolidado del pedido si se suministra."""
+        resolved = (
+            allowed_statuses
+            if allowed_statuses is not None
+            else SummaryService._normalize_status(status)
+        )
+        if resolved is None:
             return True
         if req.order is None:
             return False
-        order_status = OrderService.get_order_status(req.order)
-        if st_clean == "pendiente":
-            return order_status in (ORDER_STATUS_CONFIRMADO, ORDER_STATUS_EN_REVISION)
-        matched = next((s for s in ORDER_STATUSES if s.lower() == st_clean), None)
-        if matched is None:
-            return True
-        return order_status == matched
+        return OrderService.get_order_status(req.order) in resolved
 
     @staticmethod
     def _select(
@@ -137,6 +163,7 @@ class SummaryService:
         status: str | None = None,
     ) -> list[RequestDetail]:
         """Consulta viandas y aplica filtros de condición y estado en memoria."""
+        allowed_statuses = SummaryService._normalize_status(status)
         rows = SummaryService._query_requests(
             sector_id=sector_id,
             start_date=start_date,
@@ -148,7 +175,7 @@ class SummaryService:
             row
             for row in rows
             if SummaryService._matches_condition(row, condition)
-            and SummaryService._matches_status(row, status)
+            and SummaryService._matches_status(row, status, allowed_statuses=allowed_statuses)
         ]
 
     @staticmethod

@@ -1,6 +1,7 @@
 """Repositorio de acceso a datos de cupos."""
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from core.database import db
 from core.models.quota import Quota
@@ -107,7 +108,11 @@ class QuotaRepository:
     def save(quota: Quota) -> Quota:
         """Guarda un cupo y confirma la transacción."""
         db.session.add(quota)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            raise
         return quota
 
     @staticmethod

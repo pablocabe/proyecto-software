@@ -216,11 +216,14 @@ class RequestDetailService:
         for m_id in meal_type_ids_sorted:
             if quota_limits.get(m_id, 0) <= 0:
                 meal = MealTypeService.get(m_id)
-                meal_name = meal.type if meal else f"ID {m_id}"
+                if meal is None:
+                    raise OrderBadRequestError(
+                        {"meal_type_id": f"El tipo de comida con ID {m_id} no existe."}
+                    )
                 sector = SectorService.find_by_id(sector_id)
                 sector_name = sector.name if sector else f"ID {sector_id}"
                 raise OrderBadRequestError(
-                    f"No hay cupo configurado para la comida '{meal_name}' "
+                    f"No hay cupo configurado para la comida '{meal.type}' "
                     f"en el sector '{sector_name}'. "
                     "Configurá un cupo antes de realizar el pedido."
                 )
