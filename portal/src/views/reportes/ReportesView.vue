@@ -58,7 +58,11 @@ const filters = reactive({
   status: '',
 });
 
+/** Último «Aplicar» exitoso; export y evolución usan esto, no el form vivo. */
+const appliedFilters = ref(null);
+
 const hasActiveFilters = computed(() => Object.values(filters).some((v) => Boolean(v)));
+const hasAppliedFilters = computed(() => appliedFilters.value !== null);
 
 const dateErrors = reactive({
   startDate: '',
@@ -211,15 +215,27 @@ function focusFirstDateError() {
   });
 }
 
-function buildFilterParams(extra = {}) {
+function snapshotFilters(source) {
   return {
-    start_date: filters.startDate,
-    end_date: filters.endDate,
-    sector_id: filters.sectorId,
-    meal_type_id: filters.mealTypeId,
-    menu_type_id: filters.menuTypeId,
-    condition: filters.condition,
-    status: filters.status,
+    startDate: source.startDate,
+    endDate: source.endDate,
+    sectorId: source.sectorId,
+    mealTypeId: source.mealTypeId,
+    menuTypeId: source.menuTypeId,
+    condition: source.condition,
+    status: source.status,
+  };
+}
+
+function buildFilterParams(source, extra = {}) {
+  return {
+    start_date: source.startDate,
+    end_date: source.endDate,
+    sector_id: source.sectorId,
+    meal_type_id: source.mealTypeId,
+    menu_type_id: source.menuTypeId,
+    condition: source.condition,
+    status: source.status,
     ...extra,
   };
 }
@@ -233,7 +249,7 @@ async function applyFilters() {
   }
 
   loading.value = true;
-  const params = buildFilterParams();
+  const params = buildFilterParams(filters);
 
   try {
     const [requests, authorizations, deliveries, sectorsReport, evolutionReport] =
@@ -250,8 +266,10 @@ async function applyFilters() {
     deliveriesSummary.value = deliveries;
     sectorSummary.value = sectorsReport;
     evolutionSummary.value = evolutionReport;
+    appliedFilters.value = snapshotFilters(filters);
   } catch (error) {
     clearSummaries();
+    appliedFilters.value = null;
     reportsError.value = messageForApiError(error, 'No se pudieron cargar los reportes.');
   } finally {
     loading.value = false;
@@ -259,13 +277,13 @@ async function applyFilters() {
 }
 
 async function loadEvolution() {
-  if (!filters.startDate || !filters.endDate) return;
+  if (!appliedFilters.value) return;
 
   evolutionLoading.value = true;
   reportsError.value = '';
   try {
     evolutionSummary.value = await getRequestsSummary(
-      buildFilterParams({ agrupamiento: evolutionGrouping.value }),
+      buildFilterParams(appliedFilters.value, { agrupamiento: evolutionGrouping.value }),
     );
   } catch (error) {
     evolutionSummary.value = null;
@@ -278,15 +296,17 @@ async function loadEvolution() {
 async function exportReport(type) {
   reportsError.value = '';
 
-  if (!validateDateRange()) {
-    focusFirstDateError();
+  if (!appliedFilters.value) {
+    const msg = 'Aplicá los filtros antes de exportar el CSV.';
+    reportsError.value = msg;
+    feedback.error(msg);
     return;
   }
 
   exporting.value = true;
 
   try {
-    await downloadSummaryCsv(type, buildFilterParams());
+    await downloadSummaryCsv(type, buildFilterParams(appliedFilters.value));
     feedback.success('Reporte CSV descargado con éxito.');
   } catch (error) {
     const msg = messageForApiError(error, 'No se pudo exportar el reporte.');
@@ -302,6 +322,7 @@ function clearFilters() {
     filters[key] = '';
   });
   clearSummaries();
+  appliedFilters.value = null;
   clearDateErrors();
   reportsError.value = '';
   evolutionGrouping.value = 'dia';
@@ -389,7 +410,7 @@ onMounted(() => {
           data-bs-display="static"
           aria-expanded="false"
           aria-haspopup="true"
-          :disabled="loading || exporting"
+          :disabled="loading || exporting || !hasAppliedFilters"
         >
           <span
             v-if="exporting"
@@ -402,36 +423,43 @@ onMounted(() => {
 
         <ul class="dropdown-menu dropdown-menu-end shadow border-0 reportes-export__menu">
           <li>
+            <h6 class="dropdown-header text-wrap mb-0">
+              Totales + desglose por comida y menú, con los filtros del último «Aplicar». No incluye
+              sector ni evolución día/semana/mes (eso se ve en pantalla).
+            </h6>
+          </li>
+          <li><hr class="dropdown-divider" /></li>
+          <li>
             <button
               type="button"
               class="dropdown-item py-2"
-              :disabled="exporting"
+              :disabled="exporting || !hasAppliedFilters"
               @click="exportReport('requests')"
             >
               <div class="fw-semibold">Resumen de pedidos</div>
-              <div class="small text-muted">Cantidades de viandas solicitadas</div>
+              <div class="small text-muted">Totales, por comida y por menú</div>
             </button>
           </li>
           <li>
             <button
               type="button"
               class="dropdown-item py-2"
-              :disabled="exporting"
+              :disabled="exporting || !hasAppliedFilters"
               @click="exportReport('authorizations')"
             >
               <div class="fw-semibold">Resumen de autorizaciones</div>
-              <div class="small text-muted">Pedidos solicitados y autorizados</div>
+              <div class="small text-muted">Totales, por comida y por menú</div>
             </button>
           </li>
           <li>
             <button
               type="button"
               class="dropdown-item py-2"
-              :disabled="exporting"
+              :disabled="exporting || !hasAppliedFilters"
               @click="exportReport('deliveries')"
             >
               <div class="fw-semibold">Resumen de entregas</div>
-              <div class="small text-muted">Viandas autorizadas y entregadas</div>
+              <div class="small text-muted">Totales, por comida y por menú</div>
             </button>
           </li>
         </ul>

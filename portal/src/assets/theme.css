@@ -895,9 +895,15 @@ hr {
   }
 
   .reportes-export__menu {
-    min-width: 18rem;
+    min-width: 22rem;
+    max-width: 28rem;
     width: auto;
   }
+}
+
+.reportes-export__menu .dropdown-header {
+  white-space: normal;
+  line-height: 1.35;
 }
 
 .comparison-chart,
