@@ -70,13 +70,22 @@ export function toDisplayDate(apiDateStr) {
 
 /**
  * Clave de agrupamiento de reportes a etiqueta de UI:
- * día/semana YYYY-MM-DD → dd/mm/aaaa; mes YYYY-MM → mm/aaaa.
+ * día YYYY-MM-DD → dd/mm/aaaa;
+ * semana YYYY-MM-DD (lunes) → «Semana del dd/mm/aaaa»;
+ * mes YYYY-MM → mm/aaaa.
+ *
+ * @param {string} key
+ * @param {'dia'|'semana'|'mes'|null} [grouping]
  */
-export function toDisplayPeriod(key) {
+export function toDisplayPeriod(key, grouping = null) {
   if (!key) return '';
   const value = String(key);
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return toDisplayDate(value);
+    const dayLabel = toDisplayDate(value);
+    if (grouping === 'semana') {
+      return `Semana del ${dayLabel}`;
+    }
+    return dayLabel;
   }
   if (/^\d{4}-\d{2}$/.test(value)) {
     const [year, month] = value.split('-');

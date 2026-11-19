@@ -40,6 +40,11 @@ export async function downloadSummaryCsv(type, filters = {}) {
   }
 
   const query = buildQueryString({ ...filters, formato: 'csv' });
-  const filename = `reportes-${type}-${filters.start_date}-${filters.end_date}.csv`;
+  const slug = {
+    requests: 'pedidos',
+    authorizations: 'autorizaciones',
+    deliveries: 'entregas',
+  }[type];
+  const filename = `reportes-${slug}-${filters.start_date}-${filters.end_date}.csv`;
   await apiDownload(`/api/summaries/${endpoint}${query}`, filename);
 }

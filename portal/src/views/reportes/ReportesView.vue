@@ -180,8 +180,9 @@ const evolutionColumns = [
 
 const evolutionRows = computed(() => {
   const groups = evolutionSummary.value?.groups || [];
+  const grouping = evolutionGrouping.value;
   return groups.map((group) => ({
-    date: formatPeriodKey(group.key),
+    date: formatPeriodKey(group.key, grouping),
     requested: group.requested,
     regular: group.regular,
     exception: group.exception,
@@ -688,7 +689,11 @@ onMounted(() => {
         </EmptyState>
 
         <template v-else>
-          <EvolutionChart v-if="evolutionSummary" :groups="evolutionSummary.groups || []" />
+          <EvolutionChart
+            v-if="evolutionSummary"
+            :groups="evolutionSummary.groups || []"
+            :grouping="evolutionGrouping"
+          />
 
           <ReportTable
             title="Pedidos por período"

@@ -425,55 +425,80 @@ class SummaryService:
         }
 
     @staticmethod
+    def _csv_metric_cells(source: Any) -> dict[str, Any]:
+        """Métricas del JSON → columnas CSV en español."""
+        if isinstance(source, dict):
+            return {
+                "pedidas": source.get(
+                    "requested", source.get("total_requested", "")
+                ),
+                "autorizadas": source.get(
+                    "authorized", source.get("total_authorized", "")
+                ),
+                "entregadas": source.get(
+                    "delivered", source.get("total_delivered", "")
+                ),
+                "diferencia": source.get("difference", ""),
+                "regulares": source.get("regular", ""),
+                "excepciones": source.get("exception", ""),
+                "almuerzos_residentes": source.get("resident_lunches", ""),
+            }
+        return {
+            "pedidas": source if source is not None else "",
+            "autorizadas": "",
+            "entregadas": "",
+            "diferencia": "",
+            "regulares": "",
+            "excepciones": "",
+            "almuerzos_residentes": "",
+        }
+
+    @staticmethod
     def csv_table(summary: dict[str, Any]) -> tuple[list[str], list[dict[str, Any]]]:
-        """Las mismas cifras del JSON, en filas. La primera es el total."""
+        """Las mismas cifras del JSON, en filas con encabezados en español. La primera es el total."""
         fields = [
             "agrupamiento",
             "tipo",
-            "key",
-            "requested",
-            "authorized",
-            "delivered",
-            "difference",
-            "regular",
-            "exception",
-            "resident_lunches",
+            "nombre",
+            "pedidas",
+            "autorizadas",
+            "entregadas",
+            "diferencia",
+            "regulares",
+            "excepciones",
+            "almuerzos_residentes",
         ]
         agrupamiento = summary.get("agrupamiento") or ""
         rows: list[dict[str, Any]] = [
             {
                 "agrupamiento": agrupamiento,
                 "tipo": "total",
-                "key": "",
-                "requested": summary.get("total_requested", ""),
-                "authorized": summary.get("total_authorized", ""),
-                "delivered": summary.get("total_delivered", ""),
-                "difference": summary.get("difference", ""),
-                "regular": summary["regular"],
-                "exception": summary["exception"],
-                "resident_lunches": summary["resident_lunches"],
+                "nombre": "",
+                **SummaryService._csv_metric_cells(summary),
             }
         ]
         if "groups" in summary:
             for group in summary["groups"]:
-                row = {
-                    "agrupamiento": agrupamiento,
-                    "tipo": "grupo",
-                    "key": group["key"],
-                }
-                row.update({k: v for k, v in group.items() if k != "key"})
-                rows.append(row)
+                rows.append(
+                    {
+                        "agrupamiento": agrupamiento,
+                        "tipo": "grupo",
+                        "nombre": group["key"],
+                        **SummaryService._csv_metric_cells(group),
+                    }
+                )
             return fields, rows
         for label, source in (
             ("comida", summary.get("by_meal", {})),
-            ("menu", summary.get("by_menu", {})),
+            ("menú", summary.get("by_menu", {})),
         ):
             for key in sorted(source):
-                value = source[key]
-                row: dict[str, Any] = {"tipo": label, "key": key}
-                if isinstance(value, dict):
-                    row.update(value)
-                else:
-                    row["requested"] = value
-                rows.append(row)
+                rows.append(
+                    {
+                        "agrupamiento": agrupamiento,
+                        "tipo": label,
+                        "nombre": key,
+                        **SummaryService._csv_metric_cells(source[key]),
+                    }
+                )
         return fields, rows

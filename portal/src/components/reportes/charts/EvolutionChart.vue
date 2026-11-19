@@ -22,6 +22,11 @@ const props = defineProps({
     type: Array,
     required: true,
   },
+  /** dia | semana | mes — en semana la clave es el lunes. */
+  grouping: {
+    type: String,
+    default: 'dia',
+  },
 });
 
 const { theme } = useTheme();
@@ -30,7 +35,7 @@ const chartData = computed(() => {
   theme.value;
   const { accent } = chartColors();
   return {
-    labels: props.groups.map((group) => formatPeriodKey(group.key)),
+    labels: props.groups.map((group) => formatPeriodKey(group.key, props.grouping)),
     datasets: [
       {
         label: 'Pedidos',
