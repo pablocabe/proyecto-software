@@ -18,6 +18,10 @@ const props = defineProps({
     type: String,
     default: 'Cancelar',
   },
+  confirmVariant: {
+    type: String,
+    default: 'danger',
+  },
   pending: {
     type: Boolean,
     default: false,
@@ -43,6 +47,7 @@ function handleCancel() {
     role="dialog"
     aria-modal="true"
     aria-labelledby="confirmDialogTitle"
+    @click.self="handleCancel"
     @keydown.esc="handleCancel"
   >
     <div class="modal-dialog modal-dialog-centered">
@@ -69,12 +74,12 @@ function handleCancel() {
           >
             {{ cancelText }}
           </button>
-          <!-- Usamos btn-danger como base, ya que muchas confirmaciones son destructivas (ej. eliminar pedido) -->
           <button
             type="button"
-            class="btn btn-danger"
+            class="btn"
+            :class="`btn-${confirmVariant}`"
             :disabled="pending"
-            @click="$emit('confirm')"
+            @click="emit('confirm')"
           >
             <span
               v-if="pending"
