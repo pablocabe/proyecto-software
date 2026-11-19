@@ -21,7 +21,7 @@ function formatNumber(value) {
   >
     <h2 id="report-kpis-heading" class="visually-hidden">Indicadores de reportes</h2>
 
-    <div class="col-sm-6 col-xl-4">
+    <div class="col-12 col-lg-4">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-body">
           <h3 class="h6 text-secondary">Pedidos</h3>
@@ -37,7 +37,7 @@ function formatNumber(value) {
       </div>
     </div>
 
-    <div class="col-sm-6 col-xl-4">
+    <div class="col-12 col-lg-4">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-body">
           <h3 class="h6 text-secondary">Autorizaciones</h3>
@@ -55,7 +55,7 @@ function formatNumber(value) {
       </div>
     </div>
 
-    <div class="col-sm-6 col-xl-4">
+    <div class="col-12 col-lg-4">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-body">
           <h3 class="h6 text-secondary">Entregas</h3>
