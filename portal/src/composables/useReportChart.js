@@ -5,6 +5,7 @@ import { registerReportCharts } from '../components/reportes/charts/registerRepo
 
 registerReportCharts();
 
+/** Datos y opciones reactivas de un chart de reportes (respeta el tema). */
 export function useReportChart(buildData, { rotateX = false } = {}) {
   const { theme } = useTheme();
 

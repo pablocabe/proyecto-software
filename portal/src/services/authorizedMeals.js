@@ -1,8 +1,10 @@
+// Búsqueda de comidas autorizadas para el kiosco (/api/authorized-meals).
 import { apiRequest, buildQueryString } from './api.js';
 import { fetchAllPages } from './pagination.js';
 
 const MAX_SEARCH_PAGES = 20;
 
+/** Busca viandas autorizadas (DNI, nombre, sector, fecha, pendientes). */
 export async function searchAuthorizedMeals(filters = {}) {
   return apiRequest(
     `/api/authorized-meals${buildQueryString({

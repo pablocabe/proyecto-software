@@ -6,6 +6,7 @@
 // Un 503 es el mantenimiento del resto de /api. No borra el token: la pantalla
 // lo muestra y, al salir, la sesión sigue si el token sigue vigente.
 
+/** Error HTTP tipado de la API (status, code, message, fields). */
 export class ApiError extends Error {
   constructor(status, code, message, fields = null) {
     super(message);
@@ -25,6 +26,7 @@ const DOWNLOAD_TIMEOUT_MS = 60_000;
 let onUnauthorized = null;
 let onMaintenance = null;
 
+/** Lee el access token JWT desde sessionStorage, o null si no hay. */
 export function readAccessToken() {
   try {
     const value = sessionStorage.getItem(TOKEN_KEY);
@@ -37,6 +39,7 @@ export function readAccessToken() {
   }
 }
 
+/** Arma el query string (`?a=1&b=2`); omite null, undefined y vacíos. */
 export function buildQueryString(params = {}) {
   const query = new URLSearchParams();
 
@@ -50,10 +53,12 @@ export function buildQueryString(params = {}) {
   return serialized ? `?${serialized}` : '';
 }
 
+/** Persiste el access token en sessionStorage. */
 export function saveAccessToken(token) {
   sessionStorage.setItem(TOKEN_KEY, token);
 }
 
+/** Elimina el access token de sessionStorage. */
 export function clearAccessToken() {
   try {
     sessionStorage.removeItem(TOKEN_KEY);
@@ -62,10 +67,12 @@ export function clearAccessToken() {
   }
 }
 
+/** Registra el callback ante 401 (cierre de sesión / redirect al login). */
 export function setUnauthorizedHandler(handler) {
   onUnauthorized = typeof handler === 'function' ? handler : null;
 }
 
+/** Registra el callback ante 503 (pantalla de mantenimiento). */
 export function setMaintenanceHandler(handler) {
   onMaintenance = typeof handler === 'function' ? handler : null;
 }
@@ -147,6 +154,7 @@ async function executeFetch(path, options, timeoutMs = REQUEST_TIMEOUT_MS) {
   return response;
 }
 
+/** Request JSON autenticado contra la API. */
 export async function apiRequest(path, { method = 'GET', body } = {}) {
   const headers = { Accept: 'application/json', ...authorizationHeaders() };
   if (body !== undefined) {
@@ -162,6 +170,7 @@ export async function apiRequest(path, { method = 'GET', body } = {}) {
   return await parseJsonSafe(response);
 }
 
+/** Descarga un archivo (CSV/blob) y dispara el save del navegador. */
 export async function apiDownload(path, defaultFilename = 'descarga.csv') {
   const response = await executeFetch(
     path,

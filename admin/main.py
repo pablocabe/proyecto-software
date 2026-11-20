@@ -1,3 +1,5 @@
+"""Punto de entrada de la aplicación Flask (admin)."""
+
 import os
 from web import create_app
 

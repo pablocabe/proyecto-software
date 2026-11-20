@@ -6,6 +6,7 @@ function cssVar(name, fallback) {
   return value || fallback;
 }
 
+/** Paleta de charts leída de tokens CSS del tema activo. */
 export function chartColors() {
   return {
     accent: cssVar('--accent', '#37003c'),
@@ -17,6 +18,7 @@ export function chartColors() {
   };
 }
 
+/** Estilos de ticks y grilla alineados al tema. */
 export function chartTickGrid() {
   const { fgMuted, border } = chartColors();
   return {

@@ -7,6 +7,7 @@ const SUMMARY_TYPES = {
   deliveries: { endpoint: 'deliveries', slug: 'entregas' },
 };
 
+/** Resumen de pedidos para reportes (totales / desgloses). */
 export function getRequestsSummary(params = {}) {
   return apiRequest(`/api/summaries/requests${buildQueryString(params)}`);
 }
@@ -16,6 +17,7 @@ export function getReportsOverview(params = {}) {
   return apiRequest(`/api/summaries/overview${buildQueryString(params)}`);
 }
 
+/** Descarga el CSV de un resumen (`requests` | `authorizations` | `deliveries`). */
 export async function downloadSummaryCsv(type, filters = {}, customFilename = null) {
   const summaryType = SUMMARY_TYPES[type];
 
