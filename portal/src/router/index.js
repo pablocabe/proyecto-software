@@ -70,7 +70,7 @@ const routes = [
   {
     path: '/comedor',
     name: 'comedor-kiosco',
-    component: () => import('../views/stubs/KioskSearchStub.vue'),
+    component: () => import('../views/kiosco/KioskView.vue'),
     meta: {
       layout: 'kiosk',
       roles: ['Sector Comedor'],
@@ -80,10 +80,10 @@ const routes = [
   },
 
   {
-  path: '/acceso-denegado',
-  name: 'forbidden',
-  component: () => import('../views/ForbiddenView.vue')
-  }
+    path: '/acceso-denegado',
+    name: 'forbidden',
+    component: () => import('../views/ForbiddenView.vue'),
+  },
 ];
 
 const router = createRouter({

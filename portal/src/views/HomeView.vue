@@ -100,7 +100,7 @@ function initGoogleSignIn() {
     if (!window.google?.accounts?.id || !googleBtnRef.value) {
       return;
     }
-    
+
     // Inicializar SOLO la primera vez
     if (!isGoogleInitialized) {
       window.google.accounts.id.initialize({
