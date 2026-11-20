@@ -23,18 +23,6 @@ export async function listQuotas(filters = {}) {
 }
 
 /**
- * Obtiene el detalle de un cupo por su ID.
- * @param {number|string} quotaId
- * @return {Promise<Object>}
- */
-export async function getQuota(quotaId) {
-  if (!quotaId) {
-    throw new Error('El ID de cupo es requerido.');
-  }
-  return await apiRequest(`/api/quotas/${quotaId}`);
-}
-
-/**
  * Crea un nuevo cupo para un sector y tipo de comida.
  * @param {Object} payload
  * @param {number} payload.sectorId - ID del sector.

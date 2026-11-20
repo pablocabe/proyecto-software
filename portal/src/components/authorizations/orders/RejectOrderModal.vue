@@ -8,10 +8,6 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  orderId: {
-    type: [Number, String],
-    default: null,
-  },
   loading: {
     type: Boolean,
     default: false,

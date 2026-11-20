@@ -14,10 +14,6 @@ defineProps({
     type: Array,
     required: true,
   },
-  loading: {
-    type: Boolean,
-    default: false,
-  },
 });
 
 const headingId = useId();
@@ -43,9 +39,7 @@ function isNumericColumn(column) {
   <section class="card report-table">
     <h2 :id="headingId">{{ title }}</h2>
 
-    <p v-if="loading" role="status">Cargando datos...</p>
-
-    <p v-else-if="rows.length === 0" role="status">No hay datos para los filtros seleccionados.</p>
+    <p v-if="rows.length === 0" role="status">No hay datos para los filtros seleccionados.</p>
 
     <div v-else class="table-responsive">
       <table class="table table-sm table-hover align-middle mb-0" :aria-labelledby="headingId">

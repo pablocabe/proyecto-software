@@ -17,11 +17,6 @@ def today_ar() -> date:
     return datetime.now(ZONA_AR).date()
 
 
-def now_ar() -> datetime:
-    """Retorna la fecha y hora actual en la zona horaria de Argentina."""
-    return datetime.now(ZONA_AR)
-
-
 def parse_optional_date(date_string: str | None, default: date | None = None) -> date | None:
     """
     Convierte un string opcional en date. Si es None o vacío, retorna el default.

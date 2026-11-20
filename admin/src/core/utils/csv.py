@@ -43,12 +43,6 @@ def parse_csv(stream: Any) -> tuple[list[str], list[tuple[int, dict[str, str]]]]
     return headers, rows
 
 
-def read_csv(stream: Any) -> list[tuple[int, dict[str, str]]]:
-    """Lee un CSV y devuelve solo las filas de datos (compatibilidad)."""
-    _headers, rows = parse_csv(stream)
-    return rows
-
-
 def generate_csv_bytes(
     fieldnames: list[str],
     rows: Iterable[dict[str, Any]],

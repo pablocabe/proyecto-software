@@ -3,7 +3,6 @@ defineProps({
   requests: { type: Object, default: null },
   authorizations: { type: Object, default: null },
   deliveries: { type: Object, default: null },
-  loading: { type: Boolean, default: false },
 });
 
 function formatNumber(value) {
@@ -13,12 +12,7 @@ function formatNumber(value) {
 </script>
 
 <template>
-  <section
-    class="row g-3 mb-4"
-    aria-labelledby="report-kpis-heading"
-    :aria-busy="loading ? 'true' : undefined"
-    aria-live="polite"
-  >
+  <section class="row g-3 mb-4" aria-labelledby="report-kpis-heading" aria-live="polite">
     <h2 id="report-kpis-heading" class="visually-hidden">Indicadores de reportes</h2>
 
     <div class="col-12 col-lg-4">
@@ -26,7 +20,7 @@ function formatNumber(value) {
         <div class="card-body">
           <h3 class="h6 text-secondary">Pedidos</h3>
           <p class="fs-2 fw-bold mb-2">
-            {{ loading ? '...' : formatNumber(requests?.total_requested) }}
+            {{ formatNumber(requests?.total_requested) }}
           </p>
           <div class="small text-secondary">
             <div>Regulares: {{ formatNumber(requests?.regular) }}</div>
@@ -42,7 +36,7 @@ function formatNumber(value) {
         <div class="card-body">
           <h3 class="h6 text-secondary">Autorizaciones</h3>
           <p class="fs-2 fw-bold mb-2">
-            {{ loading ? '...' : formatNumber(authorizations?.total_authorized) }}
+            {{ formatNumber(authorizations?.total_authorized) }}
           </p>
           <div class="small text-secondary">
             <div>Solicitados: {{ formatNumber(authorizations?.total_requested) }}</div>
@@ -60,7 +54,7 @@ function formatNumber(value) {
         <div class="card-body">
           <h3 class="h6 text-secondary">Entregas</h3>
           <p class="fs-2 fw-bold mb-2">
-            {{ loading ? '...' : formatNumber(deliveries?.total_delivered) }}
+            {{ formatNumber(deliveries?.total_delivered) }}
           </p>
           <div class="small text-secondary">
             <div>Autorizados: {{ formatNumber(deliveries?.total_authorized) }}</div>

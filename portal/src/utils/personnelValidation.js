@@ -16,16 +16,6 @@ export function isValidDni(value) {
 }
 
 /**
- * Verifica si un nombre o apellido tiene formato válido (solo letras, espacios, guion o apóstrofe).
- * @param {string} value
- * @return {boolean}
- */
-export function isValidName(value) {
-  const trimmed = String(value ?? '').trim();
-  return Boolean(trimmed) && NAME_REGEX.test(trimmed);
-}
-
-/**
  * Determina si un registro de personal corresponde a un médico Residente.
  * @param {Object|null|undefined} person
  * @param {number|null} [residentTypeId=null]
