@@ -394,14 +394,25 @@ async function reloadSectorPersonnelPreservingResidents() {
   personnelList.value = Array.from(byId.values());
 }
 
+function requireAssignedSector() {
+  const sector = sessionStore.user?.sector;
+  if (!sector?.id) {
+    feedback.error('No hay sector asignado. No se puede gestionar personal fijo.');
+    return null;
+  }
+  return sector;
+}
+
 // Abrir modal para crear personal fijo
 function openCreatePersonnelModal() {
+  if (!requireAssignedSector()) return;
   personnelToEdit.value = null;
   showPersonnelModal.value = true;
 }
 
 // Abrir modal para editar personal fijo
 function handleEditPersonnel(person) {
+  if (!requireAssignedSector()) return;
   personnelToEdit.value = person;
   showPersonnelModal.value = true;
 }
@@ -817,7 +828,7 @@ async function handleSubmit() {
     <PersonnelFixedForm
       :show="showPersonnelModal"
       :person="personnelToEdit"
-      :sector="sessionStore.user?.sector || { id: 0, name: '' }"
+      :sector="sessionStore.user?.sector ?? null"
       :personnel-type-id="fijoTypeId"
       :menu-types="menuTypes"
       @close="showPersonnelModal = false"
