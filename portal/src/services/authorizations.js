@@ -1,8 +1,8 @@
 // Servicio para la gestión de Autorizaciones de Pedidos (Servicio de Alimentación).
-// Consume los endpoints expuestos en /api/authorizations, /api/authorization-dates,
-// /api/resident-lunches y /api/authorized-meals.
+// Consume los endpoints expuestos en /api/authorizations, /api/authorization-dates
+// y /api/resident-lunches.
 
-import { apiDownload, apiRequest, buildQueryString } from './api.js';
+import { apiRequest, buildQueryString } from './api.js';
 import { downloadSummaryCsv } from './summaries.js';
 
 /**
@@ -155,41 +155,8 @@ export async function generateResidentLunches({ startDate, endDate, excludedPers
   });
 }
 
-function buildCsvExportQuery(filters = {}) {
-  const params = normalizeAuthorizationFilters(filters);
-  if (!params.start_date || !params.end_date) {
-    throw new Error('El rango de fechas es obligatorio para exportar.');
-  }
-
-  delete params.page;
-  delete params.per_page;
-
-  return buildQueryString({
-    formato: 'csv',
-    ...params,
-  });
-}
-
 /**
- * Descarga el archivo CSV de comidas autorizadas para el rango seleccionado.
- * @param {Object} filters
- * @param {string} filters.startDate - Requerido YYYY-MM-DD.
- * @param {string} filters.endDate - Requerido YYYY-MM-DD.
- * @param {number} [filters.sectorId] - Opcional.
- * @param {number} [filters.mealTypeId] - Opcional.
- * @param {string} [filters.filename='comidas-autorizadas.csv']
- * @return {Promise<void>}
- */
-export async function downloadAuthorizedMealsCsv({
-  filename = 'comidas-autorizadas.csv',
-  ...filters
-} = {}) {
-  await apiDownload(`/api/authorized-meals${buildCsvExportQuery(filters)}`, filename);
-}
-
-/**
- * Descarga el archivo CSV de resumen con totales por sector, detallando viandas por comida y tipo de menú.
- * Consume GET /api/summaries/authorizations?formato=csv.
+ * Descarga el CSV de resumen de autorizaciones (GET /api/summaries/authorizations).
  * @param {Object} filters
  * @param {string} [filters.filename='resumen-totales-autorizaciones.csv']
  * @return {Promise<void>}

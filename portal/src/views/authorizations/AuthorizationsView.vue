@@ -8,9 +8,9 @@ import {
   authorizeOrder,
   rejectOrder,
   generateResidentLunches,
-  downloadAuthorizedMealsCsv,
   downloadAuthorizationsSummaryCsv,
 } from '../../services/authorizations.js';
+import { downloadAuthorizedMealsCsv } from '../../services/authorizedMeals.js';
 import { readPaginated } from '../../services/pagination.js';
 import { listMenuTypes } from '../../services/quotas.js';
 import { listSectors } from '../../services/sectors.js';
