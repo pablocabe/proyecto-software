@@ -273,7 +273,7 @@ const emit = defineEmits([
             v-for="d in activeDates"
             :key="d.date"
             type="button"
-            class="btn btn-xs rounded-pill"
+            class="btn btn-sm rounded-pill"
             :class="
               startDate === d.date && endDate === d.date ? 'btn-primary' : 'btn-outline-secondary'
             "

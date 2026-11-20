@@ -182,7 +182,7 @@ def reject_order(request_id: int):
 @authorizations_api_bp.route("/authorized-meals/", methods=["GET"])
 @api_permission_required("authorized_meal_index")
 def list_authorized_meals():
-    """GET /api/authorized-meals — consultar comidas autorizadas por fecha, DNI, sector o comida."""
+    """GET /api/authorized-meals — consultar comidas autorizadas (mismos filtros JSON/CSV)."""
 
     formato = (request.args.get("formato") or "").strip().lower()
     if formato and formato != "csv":
@@ -264,11 +264,21 @@ def list_authorized_meals():
         )
 
     # "400 si no se envía ningún filtro, para evitar traer todo el sistema de una."
-    if not any([fecha_str, dni, name, sector_id_str, meal_type_id_str]):
+    if not any(
+        [
+            fecha_str,
+            dni,
+            name,
+            sector_id_str,
+            meal_type_id_str,
+            menu_type_id_str,
+            condition_str,
+        ]
+    ):
         return api_error(
             "filter_required",
-            "Debe especificar al menos un parámetro de filtro (fecha, dni, nombre, sector o tipo "
-            "de comida).",
+            "Debe especificar al menos un parámetro de filtro (fecha, dni, nombre, sector, tipo "
+            "de comida, menú o condición).",
             400,
         )
 
@@ -276,6 +286,7 @@ def list_authorized_meals():
         specific_date = parse_optional_date(fecha_str)
         sector_id = parse_int(sector_id_str)
         meal_type_id = parse_int(meal_type_id_str)
+        menu_type_id = parse_int(menu_type_id_str)
         page, per_page = parse_page_args()
     except ValueError:
         return api_error("bad_request", "Formato de filtro, fecha o paginación inválido.", 400)
@@ -283,16 +294,26 @@ def list_authorized_meals():
     # El kiosco pide pending_only=1 para no traer viandas ya entregadas.
     pending_only = optional_bool("pending_only") is True
 
-    results, total = AuthorizationService.get_authorized_meals(
-        specific_date=specific_date,
-        dni=dni,
-        name=name,
-        sector_id=sector_id,
-        meal_type_id=meal_type_id,
-        pending_only=pending_only,
-        page=page,
-        per_page=per_page,
-    )
+    try:
+        results, total = AuthorizationService.get_authorized_meals(
+            specific_date=specific_date,
+            dni=dni,
+            name=name,
+            sector_id=sector_id,
+            meal_type_id=meal_type_id,
+            menu_type_id=menu_type_id,
+            condition=condition_str,
+            pending_only=pending_only,
+            page=page,
+            per_page=per_page,
+        )
+    except AuthorizationValidationError as e:
+        return api_error(
+            "bad_request" if e.status_code == 400 else "validation_error",
+            str(e),
+            e.status_code,
+            fields=e.errors if isinstance(e.errors, dict) else None,
+        )
 
     return paginated_json(results, total, page, per_page)
 

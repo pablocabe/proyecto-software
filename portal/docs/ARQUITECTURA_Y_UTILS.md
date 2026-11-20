@@ -68,7 +68,7 @@ portal/src/
   - `getSectorPersonnel`, `searchPersonnel`, `listPersonnelTypes()`, `listActiveResidents()`, `createPersonnel`, `updatePersonnel`, `deletePersonnel`.
 - **`summaries.js`:**
   - `getReportsOverview(params)`: panel de `/reportes` (un solo HTTP → pedidos + autorizaciones + entregas + sector + evolución).
-  - `getRequestsSummary`, `getAuthorizationsSummary`, `getDeliveriesSummary`: endpoints sueltos (CSV, cambio de agrupamiento de evolución).
+  - `getRequestsSummary`: endpoint suelto (cambio de agrupamiento de evolución). Overview + CSV cubren el resto.
   - `downloadSummaryCsv(type, filters)`.
   - Tipos de comida del filtro: usar `resolveMealHours(configStore.mealHours)` (igual que autorizaciones/cupos), no un fetch aparte.
 
@@ -83,7 +83,7 @@ Ningún archivo dentro de `src/utils/` depende de componentes Vue ni realiza lla
 - **Responsabilidad:** Centralizar la validación de formularios de personas (tanto `Personal Fijo` del Jefe como `Residentes` en Servicio de Alimentación y validación de DNI en el Kiosco de Comedor).
 - **Funciones que exporta:**
   - `isValidDni(value)`: Valida que el DNI tenga 7 u 8 dígitos numéricos (`DNI_REGEX`).
-  - `isValidName(value)`: Valida que un nombre o apellido solo contenga letras, tildes, espacios, guion o apóstrofe (`NAME_REGEX`).
+  - `NAME_REGEX`: letras, tildes, espacios, guion o apóstrofe (validación inline en formularios de personal).
   - `isResidentPerson(person, residentTypeId)`: Devuelve `true` si el objeto persona es de tipo **`Residente`** (por `personnel_type.name`, `personnel_type.id` o flag `is_resident`).
   - `emptyPersonnelErrors()`: Devuelve `{ firstName: '', lastName: '', dni: '', menuTypeId: '' }`.
   - `validatePersonnelFields({ firstName, lastName, dni, menuTypeId })`: Ejecuta todas las validaciones de campos obligatorios y formato, devolviendo `{ valid, errors }`.

@@ -693,7 +693,6 @@ onMounted(async () => {
     <RejectOrderModal
       v-model:reason="rejectionReason"
       :show="showRejectModal"
-      :order-id="rejectingOrderId"
       :loading="isRejectSubmitting"
       :error-message="rejectErrorMessage"
       :field-error="rejectFieldError"

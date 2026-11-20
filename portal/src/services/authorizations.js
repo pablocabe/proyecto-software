@@ -3,6 +3,7 @@
 // /api/resident-lunches y /api/authorized-meals.
 
 import { apiDownload, apiRequest, buildQueryString } from './api.js';
+import { downloadSummaryCsv } from './summaries.js';
 
 /**
  * Lista pedidos pendientes o autorizados con filtros multicriterio y paginación.
@@ -201,7 +202,27 @@ export async function downloadAuthorizedMealsCsv({
  */
 export async function downloadAuthorizationsSummaryCsv({
   filename = 'resumen-totales-autorizaciones.csv',
-  ...filters
+  startDate,
+  endDate,
+  sectorId,
+  mealTypeId,
+  menuTypeId,
+  condition,
+  status,
+  agrupamiento,
 } = {}) {
-  await apiDownload(`/api/summaries/authorizations${buildCsvExportQuery(filters)}`, filename);
+  return downloadSummaryCsv(
+    'authorizations',
+    {
+      start_date: startDate,
+      end_date: endDate,
+      sector_id: sectorId,
+      meal_type_id: mealTypeId,
+      menu_type_id: menuTypeId,
+      condition,
+      status,
+      agrupamiento,
+    },
+    filename,
+  );
 }

@@ -140,7 +140,11 @@ async function handleSaveQuota(payload) {
     if (payload.id) {
       await updateQuota(payload.id, payload);
       feedback.success('Cupo actualizado con éxito.');
-    } else if (Array.isArray(payload.mealTypeIds)) {
+    } else {
+      // QuotaFormModal siempre emite mealTypeIds al crear.
+      if (!Array.isArray(payload.mealTypeIds) || payload.mealTypeIds.length === 0) {
+        throw new Error('Seleccioná al menos una comida.');
+      }
       for (const mId of payload.mealTypeIds) {
         await createQuota({
           sectorId: payload.sectorId,
@@ -149,13 +153,7 @@ async function handleSaveQuota(payload) {
         });
         partialCreated++;
       }
-      if (partialCreated === 0) {
-        throw new Error('No se pudo configurar ningún cupo.');
-      }
       feedback.success(`Se configuraron los cupos para ${partialCreated} comida(s).`);
-    } else {
-      await createQuota(payload);
-      feedback.success('Cupo creado exitosamente.');
     }
     showModal.value = false;
     loadQuotas(page.value);

@@ -22,9 +22,15 @@ import { listSectors } from '../../services/sectors.js';
 import { listMenuTypes } from '../../services/quotas.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
-import { formatPeriodKey } from '../../utils/dates.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 import { resolveMealHours } from '../../utils/mealHours.js';
+
+import {
+  mapCountRows,
+  mapDetailRows,
+  mapGroupRows,
+  mapEvolutionRows,
+} from '../../utils/reportTableMappers.js';
 
 const feedback = useFeedbackStore();
 const configStore = useConfigurationStore();
@@ -76,6 +82,7 @@ const dateErrors = reactive({
 const sectors = ref([]);
 const mealTypes = computed(() => resolveMealHours(configStore.mealHours));
 const menuTypes = ref([]);
+const catalogsLoading = ref(false);
 const catalogsError = ref('');
 const catalogsErrorRetryable = ref(false);
 const requestsSummary = ref(null);
@@ -134,20 +141,14 @@ const mealColumns = [
   { key: 'requested', label: 'Pedidas' },
 ];
 
-const mealRows = computed(() => {
-  const byMeal = requestsSummary.value?.by_meal || {};
-  return Object.entries(byMeal).map(([meal, requested]) => ({ meal, requested }));
-});
+const mealRows = computed(() => mapCountRows(requestsSummary.value?.by_meal, 'meal'));
 
 const menuColumns = [
   { key: 'menu', label: 'Tipo de menú' },
   { key: 'requested', label: 'Pedidas' },
 ];
 
-const menuRows = computed(() => {
-  const byMenu = requestsSummary.value?.by_menu || {};
-  return Object.entries(byMenu).map(([menu, requested]) => ({ menu, requested }));
-});
+const menuRows = computed(() => mapCountRows(requestsSummary.value?.by_menu, 'menu'));
 
 const authorizationColumns = [
   { key: 'meal', label: 'Comida' },
@@ -156,15 +157,9 @@ const authorizationColumns = [
   { key: 'difference', label: 'Diferencia' },
 ];
 
-const authorizationRows = computed(() => {
-  const byMeal = authorizationsSummary.value?.by_meal || {};
-  return Object.entries(byMeal).map(([meal, data]) => ({
-    meal,
-    requested: data.requested,
-    authorized: data.authorized,
-    difference: data.difference,
-  }));
-});
+const authorizationRows = computed(() =>
+  mapDetailRows(authorizationsSummary.value?.by_meal, ['requested', 'authorized', 'difference']),
+);
 
 const deliveryColumns = [
   { key: 'meal', label: 'Comida' },
@@ -173,15 +168,9 @@ const deliveryColumns = [
   { key: 'difference', label: 'Diferencia' },
 ];
 
-const deliveryRows = computed(() => {
-  const byMeal = deliveriesSummary.value?.by_meal || {};
-  return Object.entries(byMeal).map(([meal, data]) => ({
-    meal,
-    authorized: data.authorized,
-    delivered: data.delivered,
-    difference: data.difference,
-  }));
-});
+const deliveryRows = computed(() =>
+  mapDetailRows(deliveriesSummary.value?.by_meal, ['authorized', 'delivered', 'difference']),
+);
 
 const sectorColumns = [
   { key: 'sector', label: 'Sector' },
@@ -191,16 +180,7 @@ const sectorColumns = [
   { key: 'resident_lunches', label: 'Almuerzos residentes' },
 ];
 
-const sectorRows = computed(() => {
-  const groups = sectorSummary.value?.groups || [];
-  return groups.map((group) => ({
-    sector: group.key,
-    requested: group.requested,
-    regular: group.regular,
-    exception: group.exception,
-    resident_lunches: group.resident_lunches,
-  }));
-});
+const sectorRows = computed(() => mapGroupRows(sectorSummary.value?.groups, 'sector'));
 
 const evolutionColumns = [
   { key: 'date', label: 'Período' },
@@ -210,17 +190,9 @@ const evolutionColumns = [
   { key: 'resident_lunches', label: 'Almuerzos residentes' },
 ];
 
-const evolutionRows = computed(() => {
-  const groups = evolutionSummary.value?.groups || [];
-  const grouping = evolutionGrouping.value;
-  return groups.map((group) => ({
-    date: formatPeriodKey(group.key, grouping),
-    requested: group.requested,
-    regular: group.regular,
-    exception: group.exception,
-    resident_lunches: group.resident_lunches,
-  }));
-});
+const evolutionRows = computed(() =>
+  mapEvolutionRows(evolutionSummary.value?.groups, evolutionGrouping.value),
+);
 
 function clearSummaries() {
   requestsSummary.value = null;
@@ -253,6 +225,16 @@ function validateDateRange() {
   }
   if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
     dateErrors.endDate = 'La fecha desde no puede ser posterior a la fecha hasta.';
+  }
+
+  if (filters.startDate && filters.endDate && !dateErrors.endDate) {
+    const start = Date.parse(`${filters.startDate}T00:00:00Z`);
+    const end = Date.parse(`${filters.endDate}T00:00:00Z`);
+    const days = (end - start) / (24 * 60 * 60 * 1000) + 1;
+
+    if (days > 366) {
+      dateErrors.endDate = 'El rango de fechas no puede superar los 366 días.';
+    }
   }
 
   return !dateErrors.startDate && !dateErrors.endDate;
@@ -402,39 +384,42 @@ function clearFilters() {
 }
 
 async function loadCatalogs() {
+  catalogsLoading.value = true;
   catalogsError.value = '';
   catalogsErrorRetryable.value = false;
 
-  const [sectorsResult, menusResult] = await Promise.allSettled([
-    listSectors({ status: 'todos' }),
-    listMenuTypes(),
-  ]);
+  try {
+    const [sectorsResult, menusResult] = await Promise.allSettled([
+      listSectors({ status: 'todos' }),
+      listMenuTypes(),
+    ]);
 
-  sectors.value = sectorsResult.status === 'fulfilled' ? sectorsResult.value : [];
-  menuTypes.value = menusResult.status === 'fulfilled' ? menusResult.value : [];
+    sectors.value = sectorsResult.status === 'fulfilled' ? sectorsResult.value : [];
+    menuTypes.value = menusResult.status === 'fulfilled' ? menusResult.value : [];
 
-  const failed = [];
+    const failed = [];
 
-  if (sectorsResult.status === 'rejected') {
-    failed.push({ name: 'sectores', error: sectorsResult.reason });
-  }
+    if (sectorsResult.status === 'rejected') {
+      failed.push({ name: 'sectores', error: sectorsResult.reason });
+    }
 
-  if (menusResult.status === 'rejected') {
-    failed.push({ name: 'tipos de menú', error: menusResult.reason });
-  }
+    if (menusResult.status === 'rejected') {
+      failed.push({ name: 'tipos de menú', error: menusResult.reason });
+    }
 
-  if (failed.length === 0) {
-    return;
-  }
+    if (failed.length === 0) return;
 
-  const message = `No se pudieron cargar: ${failed.map((item) => item.name).join(' y ')}.`;
-  const retryable = failed.some((item) => isRetryableApiError(item.error));
+    const message = `No se pudieron cargar: ${failed.map((item) => item.name).join(' y ')}.`;
+    const retryable = failed.some((item) => isRetryableApiError(item.error));
 
-  if (retryable) {
-    catalogsError.value = message;
-    catalogsErrorRetryable.value = true;
-  } else {
-    feedback.error(message);
+    if (retryable) {
+      catalogsError.value = message;
+      catalogsErrorRetryable.value = true;
+    } else {
+      feedback.error(message);
+    }
+  } finally {
+    catalogsLoading.value = false;
   }
 }
 
@@ -478,6 +463,7 @@ onMounted(() => {
       :sectors="sectors"
       :meal-types="mealTypes"
       :menu-types="menuTypes"
+      :catalogs-loading="catalogsLoading"
       :loading="loading"
       :busy="evolutionLoading"
       :has-active-filters="hasActiveFilters"
@@ -575,7 +561,6 @@ onMounted(() => {
         :requests="requestsSummary"
         :authorizations="authorizationsSummary"
         :deliveries="deliveriesSummary"
-        :loading="false"
       />
 
       <EmptyState
@@ -604,7 +589,6 @@ onMounted(() => {
           title="Resumen comparativo"
           :columns="comparisonColumns"
           :rows="comparisonRows"
-          :loading="loading"
         />
 
         <ReportTable
@@ -612,7 +596,6 @@ onMounted(() => {
           title="Pedidos por tipo de comida"
           :columns="mealColumns"
           :rows="mealRows"
-          :loading="loading"
         />
 
         <ReportTable
@@ -620,7 +603,6 @@ onMounted(() => {
           title="Autorizaciones por tipo de comida"
           :columns="authorizationColumns"
           :rows="authorizationRows"
-          :loading="loading"
         />
 
         <ReportTable
@@ -628,27 +610,26 @@ onMounted(() => {
           title="Entregas por tipo de comida"
           :columns="deliveryColumns"
           :rows="deliveryRows"
-          :loading="loading"
         />
 
-        <SectorChart v-if="sectorSummary" :groups="sectorSummary.groups || []" />
-
+        <SectorChart v-if="sectorSummary?.groups?.length" :groups="sectorSummary.groups" />
         <ReportTable
           v-if="sectorSummary"
           title="Pedidos por sector"
           :columns="sectorColumns"
           :rows="sectorRows"
-          :loading="loading"
         />
 
-        <MenuChart v-if="requestsSummary" :by-menu="requestsSummary.by_menu || {}" />
+        <MenuChart
+          v-if="requestsSummary && Object.keys(requestsSummary.by_menu || {}).length > 0"
+          :by-menu="requestsSummary.by_menu"
+        />
 
         <ReportTable
           v-if="requestsSummary"
           title="Pedidos por tipo de menú"
           :columns="menuColumns"
           :rows="menuRows"
-          :loading="loading"
         />
 
         <div class="mt-3 mb-2">
@@ -691,8 +672,8 @@ onMounted(() => {
 
         <template v-else>
           <EvolutionChart
-            v-if="evolutionSummary"
-            :groups="evolutionSummary.groups || []"
+            v-if="evolutionSummary?.groups?.length"
+            :groups="evolutionSummary.groups"
             :grouping="evolutionGrouping"
           />
 
@@ -700,7 +681,6 @@ onMounted(() => {
             title="Pedidos por período"
             :columns="evolutionColumns"
             :rows="evolutionRows"
-            :loading="false"
           />
         </template>
       </template>
