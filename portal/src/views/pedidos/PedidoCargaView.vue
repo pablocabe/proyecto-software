@@ -1,6 +1,6 @@
 <!-- Pantalla principal de Carga de Pedidos para el Jefe de Servicio -->
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
@@ -72,9 +72,11 @@ const startDate = ref('');
 const endDate = ref('');
 const excludedDates = ref([]); // array de strings YYYY-MM-DD
 
-// Horario de corte
+// Horario de corte (tick cada minuto para cruzar el cierre sin remount)
+const now = ref(new Date());
+let cutoffTickTimer = null;
 const cutoffTime = computed(() => configStore.orderCutoff);
-const minOrderDate = computed(() => getFirstAvailableDate(cutoffTime.value));
+const minOrderDate = computed(() => getFirstAvailableDate(cutoffTime.value, now.value));
 const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 
 function buildEmptySelectedMeals(meals = mealHours.value) {
@@ -92,12 +94,12 @@ const residentConflict = ref(null);
 // Cálculo de si la fecha seleccionada está abierta
 const isCurrentDateOpen = computed(() => {
   if (periodicity.value === 'diaria') {
-    return isOrderDateOpen(singleDate.value, cutoffTime.value);
+    return isOrderDateOpen(singleDate.value, cutoffTime.value, now.value);
   }
   // En semanal o mensual, chequeamos los días que efectivamente se van a cargar
   const activeDays = targetDays.value;
   if (activeDays.length === 0) return false;
-  return activeDays.every((d) => isOrderDateOpen(d, cutoffTime.value));
+  return activeDays.every((d) => isOrderDateOpen(d, cutoffTime.value, now.value));
 });
 
 // Lista de días que abarca el período menos los excluidos
@@ -141,7 +143,7 @@ async function loadInitialData() {
   quotasLoaded.value = false;
 
   // Fecha inicial por defecto: primera fecha abierta
-  const firstOpen = getFirstAvailableDate(cutoffTime.value);
+  const firstOpen = getFirstAvailableDate(cutoffTime.value, now.value);
   if (!singleDate.value) {
     singleDate.value = firstOpen;
     startDate.value = firstOpen;
@@ -262,6 +264,13 @@ async function loadInitialData() {
 
 onMounted(() => {
   loadInitialData();
+  cutoffTickTimer = setInterval(() => {
+    now.value = new Date();
+  }, 60_000);
+});
+
+onUnmounted(() => {
+  if (cutoffTickTimer) clearInterval(cutoffTickTimer);
 });
 
 watch(
@@ -271,7 +280,7 @@ watch(
       conflictDates.value = [];
       residentConflict.value = null;
       if (!newVal) {
-        singleDate.value = getFirstAvailableDate(cutoffTime.value);
+        singleDate.value = getFirstAvailableDate(cutoffTime.value, now.value);
       }
       loadInitialData();
     }
@@ -282,7 +291,7 @@ watch(
 watch(periodicity, (newVal) => {
   conflictDates.value = [];
   residentConflict.value = null;
-  const base = getFirstAvailableDate(cutoffTime.value);
+  const base = getFirstAvailableDate(cutoffTime.value, now.value);
   if (newVal === 'semanal') {
     startDate.value = base;
     endDate.value = addDays(base, 6);
