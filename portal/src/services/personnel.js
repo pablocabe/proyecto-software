@@ -40,18 +40,11 @@ export async function searchPersonnel({
 }
 
 /**
- * Lista los tipos de personal para obtener el ID de 'Residente' y 'Personal Fijo'.
- */
-export async function getPersonnelTypes() {
-  return await apiRequest('/api/personnel-types');
-}
-
-/**
  * Obtiene el listado completo de tipos de personal disponibles (normalizado en array).
  * @return {Promise<Array<{id: number, name: string}>>}
  */
 export async function listPersonnelTypes() {
-  return unwrapDataArray(await getPersonnelTypes());
+  return unwrapDataArray(await apiRequest('/api/personnel-types'));
 }
 
 /**

@@ -93,16 +93,9 @@ export async function getSectorQuotas() {
 }
 
 /**
- * Consulta el catálogo de tipos de menú predefinidos.
- */
-export async function getMenuTypes() {
-  return await apiRequest('/api/menu-types');
-}
-
-/**
  * Obtiene el listado normalizado en array de tipos de menú disponibles.
  * @return {Promise<Array<{id: number, name: string}>>}
  */
 export async function listMenuTypes() {
-  return unwrapDataArray(await getMenuTypes());
+  return unwrapDataArray(await apiRequest('/api/menu-types'));
 }
