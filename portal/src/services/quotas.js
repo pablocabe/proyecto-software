@@ -13,10 +13,10 @@ import { unwrapDataArray } from './pagination.js';
  */
 export async function listQuotas(filters = {}) {
   const params = {
-    sector_id: filters.sectorId || filters.sector_id,
-    meal_type_id: filters.mealTypeId || filters.meal_type_id,
+    sector_id: filters.sectorId,
+    meal_type_id: filters.mealTypeId,
     page: filters.page,
-    per_page: filters.perPage || filters.per_page,
+    per_page: filters.perPage,
   };
 
   return await apiRequest(`/api/quotas${buildQueryString(params)}`);

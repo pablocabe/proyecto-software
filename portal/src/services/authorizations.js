@@ -6,22 +6,22 @@ import { apiDownload, apiRequest, buildQueryString } from './api.js';
 import { downloadSummaryCsv } from './summaries.js';
 
 /**
- * Normaliza filtros comunes entre camelCase y snake_case para las consultas de autorizaciones.
+ * Mapea filtros de UI (camelCase) al query snake_case de la API.
  * @param {Object} [filters={}]
- * @return {Object} Objeto con claves en snake_case
+ * @return {Object}
  */
 function normalizeAuthorizationFilters(filters = {}) {
   return {
-    start_date: filters.startDate || filters.start_date,
-    end_date: filters.endDate || filters.end_date,
-    sector_id: filters.sectorId || filters.sector_id,
-    meal_type_id: filters.mealTypeId || filters.meal_type_id,
-    menu_type_id: filters.menuTypeId || filters.menu_type_id,
+    start_date: filters.startDate,
+    end_date: filters.endDate,
+    sector_id: filters.sectorId,
+    meal_type_id: filters.mealTypeId,
+    menu_type_id: filters.menuTypeId,
     condition: filters.condition,
     status: filters.status,
     agrupamiento: filters.agrupamiento,
     page: filters.page,
-    per_page: filters.perPage || filters.per_page,
+    per_page: filters.perPage,
   };
 }
 
@@ -82,9 +82,9 @@ export async function getAuthorizationDetail(requestId) {
  * Soporta control de concurrencia optimista vía `updated_at`.
  * @param {number|string} requestId - ID del pedido.
  * @param {Object} payload
- * @param {Array<{request_detail_id: number, is_authorized?: boolean, status?: string}>} payload.authorizations - Lista de decisiones.
- * @param {string} [payload.updatedAt] - Marca de tiempo ISO del pedido para detectar conflictos (409).
- * @return {Promise<Object>} Pedido actualizado y totales consolidados.
+ * @param {Array<{request_detail_id: number, is_authorized?: boolean, status?: string}>} payload.authorizations
+ * @param {string} [payload.updatedAt] - ISO del pedido (optimistic lock → 409).
+ * @return {Promise<Object>}
  */
 export async function authorizeOrder(requestId, { authorizations, updatedAt } = {}) {
   if (!requestId) {
@@ -94,11 +94,10 @@ export async function authorizeOrder(requestId, { authorizations, updatedAt } = 
     throw new Error('Debe proporcionar al menos una vianda a autorizar.');
   }
 
-  // Normalizar payload compatible con OrderAuthorizationDTO
   const body = {
     authorizations: authorizations.map((item) => ({
-      request_detail_id: item.request_detail_id || item.requestDetailId || item.id,
-      is_authorized: item.is_authorized ?? item.isAuthorized,
+      request_detail_id: item.request_detail_id,
+      is_authorized: item.is_authorized,
       status: item.status,
     })),
     updated_at: updatedAt || null,
