@@ -33,9 +33,7 @@ async function loadTurnDeliveries() {
   loading.value = true;
   errorMessage.value = '';
   try {
-    const parsed = readPaginated(
-      await getTurnDeliveries(getTodayApiDate(), mealTypeId, 1),
-    );
+    const parsed = readPaginated(await getTurnDeliveries(getTodayApiDate(), mealTypeId, 1));
     recentDeliveries.value = parsed.items;
     page.value = parsed.page || 1;
     total.value = parsed.total || 0;
@@ -56,9 +54,7 @@ async function loadMore() {
   errorMessage.value = '';
   try {
     const nextPage = page.value + 1;
-    const parsed = readPaginated(
-      await getTurnDeliveries(getTodayApiDate(), mealTypeId, nextPage),
-    );
+    const parsed = readPaginated(await getTurnDeliveries(getTodayApiDate(), mealTypeId, nextPage));
     recentDeliveries.value = [...recentDeliveries.value, ...parsed.items];
     page.value = parsed.page || nextPage;
     total.value = parsed.total || total.value;

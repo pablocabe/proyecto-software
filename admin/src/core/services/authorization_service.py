@@ -140,9 +140,7 @@ class AuthorizationService:
             raise AuthorizationForbiddenError("No tenés permiso para esta operación.")
 
     @staticmethod
-    def calculate_order_totals(
-        order: Order, requests_list: list | None = None
-    ) -> dict[str, Any]:
+    def calculate_order_totals(order: Order, requests_list: list | None = None) -> dict[str, Any]:
         """Calcula de forma atómica los totales pedidos, autorizados y pendientes.
 
         Mantiene la condición Regular / Excepción y discrimina por comida y menú.
