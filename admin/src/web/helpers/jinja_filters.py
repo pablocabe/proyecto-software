@@ -1,12 +1,10 @@
 """Filtros Jinja de la app."""
 
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from flask import Flask
 
-# Argentina es UTC-3 todo el año; la base guarda el instante en UTC
-ZONA_AR = ZoneInfo("America/Argentina/Buenos_Aires")
+from core.utils.dates import ZONA_AR
 
 
 def hora_ar(fecha: datetime | None) -> str:

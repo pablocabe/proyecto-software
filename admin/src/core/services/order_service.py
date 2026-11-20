@@ -1,7 +1,6 @@
 """Servicio de lógica de negocio de pedidos."""
 
 from datetime import date, datetime, time, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 from sqlalchemy.exc import IntegrityError
 
@@ -22,11 +21,8 @@ from core.services.role_service import RoleService
 from core.services.request_detail_service import RequestDetailService
 from core.services.system_setting_service import SystemSettingService
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO
-from core.utils.dates import generate_date_range
+from core.utils.dates import ZONA_AR, generate_date_range
 from core.validators.order_validator import OrderCreateDTO
-
-# Misma zona que hora_ar usa para mostrar created_at. Acá es la hora de pared del corte.
-ZONA_AR = ZoneInfo("America/Argentina/Buenos_Aires")
 
 
 class OrderService:
