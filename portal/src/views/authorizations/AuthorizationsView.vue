@@ -419,17 +419,10 @@ async function executeGenerateResidentLunches() {
   }
 }
 
-// Exportación CSV
+// Exportación CSV (mismos filtros que el resumen: incluye status)
 async function handleDownloadCsv() {
   isDownloadingCsv.value = true;
   try {
-    const currentStatus = filters.value.status;
-    const normalizedStatus = (currentStatus || '').toLowerCase().trim();
-    const isNonAuthorizedFilter =
-      normalizedStatus === 'confirmado' ||
-      normalizedStatus === 'rechazado' ||
-      normalizedStatus === 'en revisión' ||
-      normalizedStatus === 'en revision';
     await downloadAuthorizedMealsCsv({
       startDate: startDate.value,
       endDate: endDate.value,
@@ -437,15 +430,9 @@ async function handleDownloadCsv() {
       mealTypeId: filters.value.mealTypeId || undefined,
       menuTypeId: filters.value.menuTypeId || undefined,
       condition: filters.value.condition || undefined,
-      status: isNonAuthorizedFilter ? undefined : currentStatus || undefined,
+      status: filters.value.status || undefined,
     });
-    if (isNonAuthorizedFilter) {
-      feedback.warning(
-        'El estado filtrado no contiene viandas aprobadas; se exportaron todas las comidas autorizadas del período.',
-      );
-    } else {
-      feedback.success('Detalle de comensales CSV descargado con éxito.');
-    }
+    feedback.success('Detalle de comensales CSV descargado con éxito.');
   } catch (err) {
     feedback.error(messageForApiError(err, 'Error al descargar el archivo CSV.'));
   } finally {

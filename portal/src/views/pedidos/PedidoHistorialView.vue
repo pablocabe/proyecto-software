@@ -1,6 +1,6 @@
 <!-- Pantalla de Historial de Pedidos para el Jefe de Servicio -->
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
@@ -58,7 +58,9 @@ const hasActiveFilters = computed(() =>
 const menuTypes = ref([]);
 const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 
-// Horario de corte
+// Horario de corte (tick cada minuto para cruzar el cierre sin remount)
+const now = ref(new Date());
+let cutoffTickTimer = null;
 const cutoffTime = computed(() => configStore.orderCutoff);
 
 // Modal de detalle
@@ -136,14 +138,14 @@ function handleResetFilters() {
 
 function canEditOrDelete(order) {
   if (order.status !== 'Confirmado') return false;
-  return isOrderDateOpen(order.load_date, cutoffTime.value);
+  return isOrderDateOpen(order.load_date, cutoffTime.value, now.value);
 }
 
 function getDisabledReason(order) {
   if (order.status !== 'Confirmado') {
     return 'Solo se pueden modificar o anular pedidos en estado Confirmado.';
   }
-  if (!isOrderDateOpen(order.load_date, cutoffTime.value)) {
+  if (!isOrderDateOpen(order.load_date, cutoffTime.value, now.value)) {
     return `Superó el horario límite de modificación (${cutoffTime.value} hs del día anterior).`;
   }
   return '';
@@ -189,12 +191,19 @@ function formatMealsSummary(totalsByMeal) {
 }
 
 onMounted(async () => {
+  cutoffTickTimer = setInterval(() => {
+    now.value = new Date();
+  }, 60_000);
   try {
     menuTypes.value = await listMenuTypes();
   } catch (err) {
     console.error('Error cargando tipos de menú:', err);
   }
   fetchOrders(1);
+});
+
+onUnmounted(() => {
+  if (cutoffTickTimer) clearInterval(cutoffTickTimer);
 });
 </script>
 

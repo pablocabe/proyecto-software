@@ -8,6 +8,7 @@ from web.config import ProductionConfig
 def test_development_config_loads_with_local_defaults(monkeypatch):
     """El entorno de desarrollo debe levantar sin exigir variables de producción."""
     from core import database
+
     monkeypatch.setattr(database, "create_tables", lambda: None)
     app = create_app("development")
     assert app.config["SECRET_KEY"] == "dev-only-change-me-hospital-ludovica-32b"
@@ -71,6 +72,7 @@ def test_production_succeeds_with_valid_config(monkeypatch):
     monkeypatch.setattr(ProductionConfig, "SQLALCHEMY_ENGINES", {"default": valid_db})
 
     from core import database
+
     monkeypatch.setattr(database, "create_tables", lambda: None)
 
     app = create_app("production")
@@ -89,6 +91,7 @@ def test_production_succeeds_with_vault_config_system_secret_key(monkeypatch):
     monkeypatch.setattr(ProductionConfig, "SQLALCHEMY_ENGINES", {"default": valid_db})
 
     from core import database
+
     monkeypatch.setattr(database, "create_tables", lambda: None)
 
     app = create_app("production")

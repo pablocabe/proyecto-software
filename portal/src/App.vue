@@ -1,10 +1,11 @@
 <script setup>
 import { onMounted, onUnmounted, ref, computed } from 'vue';
-import { RouterView, useRoute } from 'vue-router';
+import { RouterView, useRoute, useRouter } from 'vue-router';
 
 import { ApiError, setMaintenanceHandler } from './services/api.js';
 import { useConfigurationStore } from './stores/configuration.js';
 import { useSessionStore } from './stores/session.js';
+import { homeRouteName, roleAllowed } from './utils/roles.js';
 import MaintenanceView from './views/MaintenanceView.vue';
 
 import AppLayout from './layouts/AppLayout.vue';
@@ -16,6 +17,7 @@ const MAINTENANCE_POLL_MS = 15000;
 const configuration = useConfigurationStore();
 const session = useSessionStore();
 const route = useRoute();
+const router = useRouter();
 
 const status = ref('loading');
 const message = ref('');
@@ -50,6 +52,28 @@ function showMaintenance(text) {
   startPolling();
 }
 
+// En setup (no en onMounted): un 503 del guard en la navegación inicial ya abre la pantalla.
+setMaintenanceHandler(showMaintenance);
+
+/** Si el guard dejó al usuario en login durante el 503, al salir hay que mandarlo al home. */
+function resumeAfterMaintenance() {
+  if (!session.user || route.name !== 'login') {
+    return;
+  }
+  const redirectPath = route.query.redirect;
+  if (typeof redirectPath === 'string' && redirectPath !== '') {
+    const target = router.resolve(redirectPath);
+    if (roleAllowed(target?.meta?.roles, session.user.role)) {
+      router.replace({ path: redirectPath });
+      return;
+    }
+  }
+  const home = homeRouteName(session.user.role);
+  if (home) {
+    router.replace({ name: home });
+  }
+}
+
 async function refresh() {
   if (pending.value) {
     return;
@@ -73,7 +97,12 @@ async function refresh() {
     stopPolling();
     status.value = 'ready';
     message.value = '';
+    resumeAfterMaintenance();
   } catch (error) {
+    // Ya en mantenimiento: un blip de red no corta el poll ni cambia la pantalla.
+    if (status.value === 'maintenance') {
+      return;
+    }
     stopPolling();
     status.value = 'error';
     message.value = error instanceof ApiError ? error.message : 'No se pudo leer la configuración.';
@@ -83,7 +112,6 @@ async function refresh() {
 }
 
 onMounted(() => {
-  setMaintenanceHandler(showMaintenance);
   refresh();
 });
 

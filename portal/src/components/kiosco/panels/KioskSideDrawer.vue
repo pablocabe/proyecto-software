@@ -21,8 +21,8 @@ const emit = defineEmits(['close']);
   ></div>
 
   <div
-    class="kiosk-side-panel position-fixed top-0 end-0 h-100 bg-body shadow-lg d-flex flex-column"
-    style="z-index: 1050; animation: slideIn 0.3s ease-out"
+    class="kiosk-side-panel kiosk-slide-in position-fixed top-0 end-0 h-100 bg-body shadow-lg d-flex flex-column"
+    style="z-index: 1050"
   >
     <div class="p-4 d-flex justify-content-between align-items-center" :class="headerClass">
       <h4 class="mb-0 fw-bold">{{ title }}</h4>
@@ -41,6 +41,10 @@ const emit = defineEmits(['close']);
 </template>
 
 <style scoped>
+.kiosk-slide-in {
+  animation: slideIn 0.3s ease-out;
+}
+
 @keyframes slideIn {
   from {
     transform: translateX(100%);

@@ -146,9 +146,8 @@ onUnmounted(() => {
       style="z-index: 1060; width: 90%; max-width: 500px"
     >
       <div
-        class="alert alert-danger shadow-lg d-flex align-items-center gap-3 fs-5 fw-bold"
+        class="alert alert-danger shadow-lg d-flex align-items-center gap-3 fs-5 fw-bold kiosk-fade-in-down"
         role="alert"
-        style="animation: fadeInDown 0.3s ease-out"
       >
         <AppIcon name="exclamation-octagon" :size="28" class="flex-shrink-0" />
         <span>{{ errorMessage }}</span>
@@ -335,3 +334,20 @@ onUnmounted(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.kiosk-fade-in-down {
+  animation: fadeInDown 0.3s ease-out;
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+</style>

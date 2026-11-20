@@ -37,6 +37,7 @@ export const useSessionStore = defineStore('session', () => {
     try {
       user.value = await apiRequest('/api/auth/me');
     } catch (error) {
+      // Login/Google ya responden 503 en mantenimiento; si /me falla, el token no sirve.
       clearLocal();
       throw error;
     }

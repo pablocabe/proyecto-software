@@ -36,13 +36,19 @@ class SystemSettingService:
         return bool(settings and settings.is_maintenance)
 
     @staticmethod
-    def get_maintenance_message() -> str:
-        """Mensaje a mostrar en modo mantenimiento (con fallback)."""
-        settings = SystemSettingRepository.get_settings()
+    def _resolved_maintenance_message(settings: SystemSetting | None) -> str:
+        """Mensaje de mantenimiento con el mismo fallback que el 503."""
         if settings is None:
             return _DEFAULT_MAINTENANCE_MESSAGE
         message = (settings.maintenance_message or "").strip()
         return message or _DEFAULT_MAINTENANCE_MESSAGE
+
+    @staticmethod
+    def get_maintenance_message() -> str:
+        """Mensaje a mostrar en modo mantenimiento (con fallback)."""
+        return SystemSettingService._resolved_maintenance_message(
+            SystemSettingRepository.get_settings()
+        )
 
     @staticmethod
     def update(dto: SystemSettingUpdateDTO) -> SystemSetting:
@@ -85,7 +91,9 @@ class SystemSettingService:
         return {
             "items_per_page": settings.items_per_page,
             "is_maintenance": settings.is_maintenance,
-            "maintenance_message": settings.maintenance_message or "",
+            "maintenance_message": SystemSettingService._resolved_maintenance_message(
+                settings
+            ),
             "order_cutoff": format_clock(settings.order_cutoff),
             "meal_hours": meal_hours,
         }

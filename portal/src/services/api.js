@@ -6,6 +6,7 @@
 // Un 503 es el mantenimiento del resto de /api. No borra el token: la pantalla
 // lo muestra y, al salir, la sesión sigue si el token sigue vigente.
 
+/** Error HTTP tipado de la API (status, code, message, fields). */
 export class ApiError extends Error {
   constructor(status, code, message, fields = null) {
     super(message);
@@ -17,10 +18,15 @@ export class ApiError extends Error {
 }
 
 const TOKEN_KEY = 'portal_access_token';
+/** Tope para JSON; evita spinners eternos si la red se cuelga. */
+const REQUEST_TIMEOUT_MS = 15_000;
+/** CSV / blobs pueden tardar más que un JSON típico. */
+const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 let onUnauthorized = null;
 let onMaintenance = null;
 
+/** Lee el access token JWT desde sessionStorage, o null si no hay. */
 export function readAccessToken() {
   try {
     const value = sessionStorage.getItem(TOKEN_KEY);
@@ -33,6 +39,7 @@ export function readAccessToken() {
   }
 }
 
+/** Arma el query string (`?a=1&b=2`); omite null, undefined y vacíos. */
 export function buildQueryString(params = {}) {
   const query = new URLSearchParams();
 
@@ -46,10 +53,12 @@ export function buildQueryString(params = {}) {
   return serialized ? `?${serialized}` : '';
 }
 
+/** Persiste el access token en sessionStorage. */
 export function saveAccessToken(token) {
   sessionStorage.setItem(TOKEN_KEY, token);
 }
 
+/** Elimina el access token de sessionStorage. */
 export function clearAccessToken() {
   try {
     sessionStorage.removeItem(TOKEN_KEY);
@@ -58,10 +67,12 @@ export function clearAccessToken() {
   }
 }
 
+/** Registra el callback ante 401 (cierre de sesión / redirect al login). */
 export function setUnauthorizedHandler(handler) {
   onUnauthorized = typeof handler === 'function' ? handler : null;
 }
 
+/** Registra el callback ante 503 (pantalla de mantenimiento). */
 export function setMaintenanceHandler(handler) {
   onMaintenance = typeof handler === 'function' ? handler : null;
 }
@@ -108,16 +119,22 @@ async function parseJsonSafe(response) {
   }
 }
 
-async function executeFetch(path, options) {
+async function executeFetch(path, options, timeoutMs = REQUEST_TIMEOUT_MS) {
   const url = `${baseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
   let response;
   try {
-    response = await fetch(url, options);
-  } catch {
+    response = await fetch(url, {
+      ...options,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
     throw new ApiError(
       0,
-      'network',
-      'No se pudo conectar con el servidor. Intentá de nuevo en unos minutos.',
+      timedOut ? 'timeout' : 'network',
+      timedOut
+        ? 'La solicitud tardó demasiado. Intentá de nuevo.'
+        : 'No se pudo conectar con el servidor. Intentá de nuevo en unos minutos.',
     );
   }
 
@@ -137,6 +154,7 @@ async function executeFetch(path, options) {
   return response;
 }
 
+/** Request JSON autenticado contra la API. */
 export async function apiRequest(path, { method = 'GET', body } = {}) {
   const headers = { Accept: 'application/json', ...authorizationHeaders() };
   if (body !== undefined) {
@@ -152,11 +170,16 @@ export async function apiRequest(path, { method = 'GET', body } = {}) {
   return await parseJsonSafe(response);
 }
 
+/** Descarga un archivo (CSV/blob) y dispara el save del navegador. */
 export async function apiDownload(path, defaultFilename = 'descarga.csv') {
-  const response = await executeFetch(path, {
-    method: 'GET',
-    headers: authorizationHeaders(),
-  });
+  const response = await executeFetch(
+    path,
+    {
+      method: 'GET',
+      headers: authorizationHeaders(),
+    },
+    DOWNLOAD_TIMEOUT_MS,
+  );
 
   const blob = await response.blob();
   const downloadUrl = window.URL.createObjectURL(blob);

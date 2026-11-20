@@ -1,6 +1,6 @@
 <!-- Pantalla principal de Carga de Pedidos para el Jefe de Servicio -->
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
@@ -10,7 +10,6 @@ import {
   getSectorPersonnel,
   listPersonnelTypes,
   deletePersonnel,
-  getPersonnel,
 } from '../../services/personnel.js';
 import { getSectorQuotas, listMenuTypes } from '../../services/quotas.js';
 import { fetchAllPages, unwrapDataArray } from '../../services/pagination.js';
@@ -72,9 +71,11 @@ const startDate = ref('');
 const endDate = ref('');
 const excludedDates = ref([]); // array de strings YYYY-MM-DD
 
-// Horario de corte
+// Horario de corte (tick cada minuto para cruzar el cierre sin remount)
+const now = ref(new Date());
+let cutoffTickTimer = null;
 const cutoffTime = computed(() => configStore.orderCutoff);
-const minOrderDate = computed(() => getFirstAvailableDate(cutoffTime.value));
+const minOrderDate = computed(() => getFirstAvailableDate(cutoffTime.value, now.value));
 const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 
 function buildEmptySelectedMeals(meals = mealHours.value) {
@@ -92,12 +93,12 @@ const residentConflict = ref(null);
 // Cálculo de si la fecha seleccionada está abierta
 const isCurrentDateOpen = computed(() => {
   if (periodicity.value === 'diaria') {
-    return isOrderDateOpen(singleDate.value, cutoffTime.value);
+    return isOrderDateOpen(singleDate.value, cutoffTime.value, now.value);
   }
   // En semanal o mensual, chequeamos los días que efectivamente se van a cargar
   const activeDays = targetDays.value;
   if (activeDays.length === 0) return false;
-  return activeDays.every((d) => isOrderDateOpen(d, cutoffTime.value));
+  return activeDays.every((d) => isOrderDateOpen(d, cutoffTime.value, now.value));
 });
 
 // Lista de días que abarca el período menos los excluidos
@@ -141,7 +142,7 @@ async function loadInitialData() {
   quotasLoaded.value = false;
 
   // Fecha inicial por defecto: primera fecha abierta
-  const firstOpen = getFirstAvailableDate(cutoffTime.value);
+  const firstOpen = getFirstAvailableDate(cutoffTime.value, now.value);
   if (!singleDate.value) {
     singleDate.value = firstOpen;
     startDate.value = firstOpen;
@@ -214,25 +215,16 @@ async function loadInitialData() {
             if (!loadedMeals[mId].includes(pId)) {
               loadedMeals[mId].push(pId);
             }
-            const exists = personnelList.value.some((p) => p.id === pId);
-            if (!exists) {
-              let personData = null;
-              try {
-                personData = await getPersonnel(pId);
-              } catch {
-                // Fallback si falla la llamada puntual
-              }
-              const isRes = personData ? isResidentPerson(personData) : true; // Fallback: quien no esté precargado del sector es comensal externo / residente
+            // Fuera del sector: el detalle del pedido ya trae nombre/DNI/menú (sin N+1).
+            if (!personnelList.value.some((p) => p.id === pId)) {
               personnelList.value.push({
                 id: pId,
-                first_name: personData?.first_name || req.personnel_first_name || '',
-                last_name: personData?.last_name || req.personnel_last_name || '',
-                dni: personData?.dni || req.personnel_dni || '',
-                menu_type: personData?.menu_type || { id: req.menu_type_id, name: req.menu_type },
-                personnel_type: personData?.personnel_type || {
-                  name: isRes ? 'Residente' : 'Personal Fijo',
-                },
-                is_resident: isRes,
+                first_name: req.personnel_first_name || '',
+                last_name: req.personnel_last_name || '',
+                dni: req.personnel_dni || '',
+                menu_type: { id: req.menu_type_id, name: req.menu_type },
+                personnel_type: { name: 'Residente' },
+                is_resident: true,
               });
             }
           }
@@ -262,6 +254,13 @@ async function loadInitialData() {
 
 onMounted(() => {
   loadInitialData();
+  cutoffTickTimer = setInterval(() => {
+    now.value = new Date();
+  }, 60_000);
+});
+
+onUnmounted(() => {
+  if (cutoffTickTimer) clearInterval(cutoffTickTimer);
 });
 
 watch(
@@ -271,7 +270,7 @@ watch(
       conflictDates.value = [];
       residentConflict.value = null;
       if (!newVal) {
-        singleDate.value = getFirstAvailableDate(cutoffTime.value);
+        singleDate.value = getFirstAvailableDate(cutoffTime.value, now.value);
       }
       loadInitialData();
     }
@@ -282,7 +281,7 @@ watch(
 watch(periodicity, (newVal) => {
   conflictDates.value = [];
   residentConflict.value = null;
-  const base = getFirstAvailableDate(cutoffTime.value);
+  const base = getFirstAvailableDate(cutoffTime.value, now.value);
   if (newVal === 'semanal') {
     startDate.value = base;
     endDate.value = addDays(base, 6);
@@ -394,14 +393,25 @@ async function reloadSectorPersonnelPreservingResidents() {
   personnelList.value = Array.from(byId.values());
 }
 
+function requireAssignedSector() {
+  const sector = sessionStore.user?.sector;
+  if (!sector?.id) {
+    feedback.error('No hay sector asignado. No se puede gestionar personal fijo.');
+    return null;
+  }
+  return sector;
+}
+
 // Abrir modal para crear personal fijo
 function openCreatePersonnelModal() {
+  if (!requireAssignedSector()) return;
   personnelToEdit.value = null;
   showPersonnelModal.value = true;
 }
 
 // Abrir modal para editar personal fijo
 function handleEditPersonnel(person) {
+  if (!requireAssignedSector()) return;
   personnelToEdit.value = person;
   showPersonnelModal.value = true;
 }
@@ -817,7 +827,7 @@ async function handleSubmit() {
     <PersonnelFixedForm
       :show="showPersonnelModal"
       :person="personnelToEdit"
-      :sector="sessionStore.user?.sector || { id: 0, name: '' }"
+      :sector="sessionStore.user?.sector ?? null"
       :personnel-type-id="fijoTypeId"
       :menu-types="menuTypes"
       @close="showPersonnelModal = false"

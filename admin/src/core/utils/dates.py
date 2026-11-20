@@ -103,6 +103,24 @@ def generate_date_range(start_date: date, end_date: date) -> list[date]:
     return [start_date + timedelta(days=i) for i in range(delta.days + 1)]
 
 
+# Tope alineado con Reportes del portal (`validateDateRange` → 366 días inclusive).
+MAX_QUERY_RANGE_DAYS = 366
+
+
+def date_range_day_count(start_date: date, end_date: date) -> int:
+    """Cantidad de días del rango inclusive (mismo día → 1)."""
+    return (end_date - start_date).days + 1
+
+
+def date_range_exceeds_max(
+    start_date: date,
+    end_date: date,
+    max_days: int = MAX_QUERY_RANGE_DAYS,
+) -> bool:
+    """True si el rango inclusive supera el tope (p. ej. summaries / resident-lunches)."""
+    return date_range_day_count(start_date, end_date) > max_days
+
+
 def period_range_is_valid(periodicity: str, start_date: date, end_date: date) -> bool:
     """True si el rango encaja con la periodicidad declarada (enunciado: fecha o rango).
 

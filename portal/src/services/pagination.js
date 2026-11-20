@@ -1,6 +1,7 @@
 // Lector del envelope uniforme de listados API:
 // { data: [...], pagination: { page, per_page, total, total_pages } }
 
+/** Normaliza el envelope paginado de la API a camelCase. */
 export function readPaginated(payload) {
   const pagination = payload?.pagination ?? {};
   return {
@@ -12,12 +13,7 @@ export function readPaginated(payload) {
   };
 }
 
-/**
- * Concatena todas las páginas de un listado paginado.
- * @param {(page: number) => Promise<unknown>} fetchPage - pide la página N y devuelve el envelope API.
- * @param {{ maxPages?: number }} [options]
- * @return {Promise<Array>}
- */
+/** Concatena todas las páginas de un listado paginado. */
 export async function fetchAllPages(fetchPage, { maxPages } = {}) {
   const first = readPaginated(await fetchPage(1));
   const items = [...first.items];
@@ -32,11 +28,7 @@ export async function fetchAllPages(fetchPage, { maxPages } = {}) {
   return items;
 }
 
-/**
- * Normaliza respuestas de catálogo o listado que pueden venir como array directo o en `{ data: [...] }`.
- * @param {unknown} payload
- * @return {Array}
- */
+/** Devuelve un array desde un listado directo o desde `{ data: [...] }`. */
 export function unwrapDataArray(payload) {
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload?.data)) return payload.data;

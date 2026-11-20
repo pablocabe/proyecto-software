@@ -20,7 +20,7 @@ const props = defineProps({
   },
   sector: {
     type: Object,
-    required: true,
+    default: null,
   },
   personnelTypeId: {
     type: Number,
@@ -97,6 +97,10 @@ function validate() {
   errors.value = result.errors;
   if (!props.personnelTypeId) {
     globalError.value = 'No se pudo identificar el tipo de personal fijo.';
+    return false;
+  }
+  if (!props.sector?.id) {
+    globalError.value = 'No hay sector asignado. No se puede guardar el personal.';
     return false;
   }
   return result.valid;
