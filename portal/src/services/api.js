@@ -33,6 +33,19 @@ export function readAccessToken() {
   }
 }
 
+export function buildQueryString(params = {}) {
+  const query = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== null && value !== undefined && value !== '') {
+      query.set(key, String(value));
+    }
+  }
+
+  const serialized = query.toString();
+  return serialized ? `?${serialized}` : '';
+}
+
 export function saveAccessToken(token) {
   sessionStorage.setItem(TOKEN_KEY, token);
 }
@@ -81,17 +94,6 @@ function errorFromPayload(status, payload) {
       ? body.message
       : 'No se pudo completar la operación.';
   return new ApiError(status, body.code || 'http_error', message, body.fields || null);
-}
-
-export function buildQueryString(params = {}) {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== null && value !== undefined && value !== '') {
-      query.set(key, String(value));
-    }
-  }
-  const serialized = query.toString();
-  return serialized ? `?${serialized}` : '';
 }
 
 async function parseJsonSafe(response) {
