@@ -9,6 +9,7 @@ from core.models.authorization import Authorization
 from core.models.order import Order
 from core.models.request_detail import RequestDetail
 from core.models.personnel import Personnel
+from core.models.delivery import Delivery
 from core.constants.authorizations import AUTHORIZATION_STATUS_AUTORIZADA
 
 
@@ -58,6 +59,7 @@ class AuthorizationRepository:
         menu_type_id: int | None = None,
         condition: str | None = None,
         person_id: int | None = None,
+        pending_only: bool = False,
         page: int | None = None,
         per_page: int | None = None,
     ) -> tuple[list[RequestDetail], int]:
@@ -73,6 +75,7 @@ class AuthorizationRepository:
             select(RequestDetail)
             .join(RequestDetail.authorization)
             .join(RequestDetail.personnel)
+            .outerjoin(Delivery, Delivery.authorization_id == Authorization.id)
             .options(
                 selectinload(RequestDetail.personnel).selectinload(Personnel.sector),
                 selectinload(RequestDetail.meal_type),
@@ -118,6 +121,9 @@ class AuthorizationRepository:
 
         if condition is not None:
             stmt = stmt.where(RequestDetail.condition == condition)
+
+        if pending_only:
+            stmt = stmt.where(Delivery.id.is_(None))
 
         count_stmt = select(func.count()).select_from(stmt.subquery())
         total = db.session.scalar(count_stmt) or 0

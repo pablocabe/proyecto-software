@@ -243,6 +243,7 @@ def list_authorized_meals():
                 name=name,
                 sector_id=sector_id,
                 meal_type_id=meal_type_id,
+                pending_only=True,
                 menu_type_id=menu_type_id,
                 condition=condition_str,
                 status=status_str,

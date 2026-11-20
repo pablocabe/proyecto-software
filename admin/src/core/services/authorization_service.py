@@ -605,6 +605,7 @@ class AuthorizationService:
         menu_type_id: int | None = None,
         condition: str | None = None,
         person_id: int | None = None,
+        pending_only: bool = False,
         page: int | None = None,
         per_page: int | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
@@ -623,6 +624,7 @@ class AuthorizationService:
             menu_type_id=menu_type_id,
             condition=normalized_condition,
             person_id=person_id,
+            pending_only=pending_only,
             page=page,
             per_page=per_page,
         )
@@ -646,6 +648,7 @@ class AuthorizationService:
                         "first_name": req.personnel.first_name,
                         "last_name": req.personnel.last_name,
                         "sector_id": req.personnel.sector_id,
+                        "sector_name": req.personnel.sector.name if req.personnel.sector else "Sin sector",
                     },
                     "authorization_id": auth.id if auth else None,
                     "is_delivered": is_delivered,
@@ -752,6 +755,7 @@ class AuthorizationService:
         target_date = meal_date or date.today()
         results, _total = AuthorizationService.get_authorized_meals(
             person_id=person_id,
+            pending_only=True,
             specific_date=target_date,
         )
         return results
