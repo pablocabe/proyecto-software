@@ -79,6 +79,11 @@ class OrderRepository:
         db.session.rollback()
 
     @staticmethod
+    def refresh(order: Order) -> None:
+        """Actualiza la instancia de Order con los datos actuales de la base de datos."""
+        db.session.refresh(order)
+
+    @staticmethod
     def find_conflicts_for_sector_in_dates(
         sector_id: int,
         dates: list[date],

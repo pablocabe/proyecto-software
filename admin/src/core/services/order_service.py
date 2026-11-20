@@ -3,8 +3,6 @@
 from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy.exc import IntegrityError
-
-from core.database import db
 from core.exceptions.order import (
     OrderBadRequestError,
     OrderConflictError,
@@ -153,7 +151,7 @@ class OrderService:
             # Paso 3: Confirmar transacción completa
             OrderRepository.commit()
             for o in created_orders:
-                db.session.refresh(o)
+                OrderRepository.refresh(o)
             return created_orders
 
         except IntegrityError:
@@ -330,10 +328,12 @@ class OrderService:
         meal_data: dict,
     ) -> Order:
         """
-        Modifica un pedido si está en estado 'Confirmado'.
+        Modifica un pedido si está en estado 'Confirmado' o 'Rechazado'.
         - Si sector_id viene, el pedido tiene que ser de ese sector (alcance del jefe).
         - Verifica que el pedido modificado siga correspondiendo a una única fecha.
         - Si alguna fecha del pedido o del rango nuevo ya superó el corte, no se modifica.
+        - Si el pedido estaba en estado 'Rechazado', limpia rejection_reason para que
+          vuelva a 'Confirmado' y sea revisable nuevamente por Alimentación.
         - Conserva el orden original de incorporación de las personas que permanecen,
           agrega las nuevas al final y promueve la primera excepción si se liberó un cupo regular.
         - Actualiza `order.updated_at` para el control de concurrencia optimista.
@@ -353,10 +353,10 @@ class OrderService:
             OrderService.dates_of(order) + generate_date_range(start_date, end_date)
         )
         status = OrderService.get_order_status(order)
-        if status != "Confirmado":
+        if status not in ("Confirmado", "Rechazado"):
             raise OrderConflictError(
-                f"Solo se pueden modificar pedidos en estado 'Confirmado'. El pedido se encuentra "
-                f"en estado '{status}'."
+                f"Solo se pueden modificar pedidos en estado 'Confirmado' o 'Rechazado'. El pedido "
+                f"se encuentra en estado '{status}'."
             )
 
         if start_date != order.load_date:
@@ -378,9 +378,10 @@ class OrderService:
                 meal_data=meal_data,
             )
             order.load_date = start_date
+            order.rejection_reason = None
             order.updated_at = datetime.now(timezone.utc)
             OrderRepository.commit()
-            db.session.refresh(order)
+            OrderRepository.refresh(order)
             return order
         except IntegrityError:
             OrderRepository.rollback()

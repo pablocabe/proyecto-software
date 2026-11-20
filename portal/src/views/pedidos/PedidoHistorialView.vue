@@ -136,14 +136,29 @@ function handleResetFilters() {
   fetchOrders(1);
 }
 
-function canEditOrDelete(order) {
+function canEdit(order) {
+  if (order.status !== 'Confirmado' && order.status !== 'Rechazado') return false;
+  return isOrderDateOpen(order.load_date, cutoffTime.value, now.value);
+}
+
+function canDelete(order) {
   if (order.status !== 'Confirmado') return false;
   return isOrderDateOpen(order.load_date, cutoffTime.value, now.value);
 }
 
-function getDisabledReason(order) {
+function getEditDisabledReason(order) {
+  if (order.status !== 'Confirmado' && order.status !== 'Rechazado') {
+    return 'Solo se pueden modificar pedidos en estado Confirmado o Rechazado.';
+  }
+  if (!isOrderDateOpen(order.load_date, cutoffTime.value, now.value)) {
+    return `Superó el horario límite de modificación (${cutoffTime.value} hs del día anterior).`;
+  }
+  return '';
+}
+
+function getDeleteDisabledReason(order) {
   if (order.status !== 'Confirmado') {
-    return 'Solo se pueden modificar o anular pedidos en estado Confirmado.';
+    return 'Solo se pueden anular pedidos en estado Confirmado.';
   }
   if (!isOrderDateOpen(order.load_date, cutoffTime.value, now.value)) {
     return `Superó el horario límite de modificación (${cutoffTime.value} hs del día anterior).`;
@@ -157,12 +172,12 @@ function openDetail(orderId) {
 }
 
 function handleEdit(order) {
-  if (!canEditOrDelete(order)) return;
+  if (!canEdit(order)) return;
   router.push({ name: 'jefe-pedidos', query: { edit: order.id } });
 }
 
 function askDelete(order) {
-  if (!canEditOrDelete(order)) return;
+  if (!canDelete(order)) return;
   orderToDelete.value = order;
   showDeleteDialog.value = true;
 }
@@ -399,8 +414,8 @@ onUnmounted(() => {
                     <button
                       type="button"
                       class="btn btn-outline-primary"
-                      :disabled="!canEditOrDelete(order)"
-                      :title="getDisabledReason(order) || 'Modificar comensales o viandas'"
+                      :disabled="!canEdit(order)"
+                      :title="getEditDisabledReason(order) || 'Modificar comensales o viandas'"
                       @click="handleEdit(order)"
                     >
                       Editar
@@ -410,8 +425,8 @@ onUnmounted(() => {
                     <button
                       type="button"
                       class="btn btn-outline-danger"
-                      :disabled="!canEditOrDelete(order)"
-                      :title="getDisabledReason(order) || 'Cancelar y eliminar pedido'"
+                      :disabled="!canDelete(order)"
+                      :title="getDeleteDisabledReason(order) || 'Cancelar y eliminar pedido'"
                       @click="askDelete(order)"
                     >
                       Cancelar
