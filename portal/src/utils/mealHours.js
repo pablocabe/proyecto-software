@@ -1,16 +1,8 @@
 // Comida en curso según meal_hours (start/end) de GET /api/configuration.
 // Zona: America/Argentina/Buenos_Aires (igual que el corte).
+// La lista normalizada vive en el store (`configuration.mealHours`).
 
 import { argentinaDateTime } from './dates.js';
-
-/**
- * Normaliza la lista de horarios de comida provista por GET /api/configuration.
- * @param {Array<{id: number, name: string}>|null|undefined} mealHours
- * @returns {Array<{id: number, name: string}>}
- */
-export function resolveMealHours(mealHours) {
-  return Array.isArray(mealHours) ? mealHours : [];
-}
 
 /**
  * Determina si un tipo de comida (objeto `{ id, name }` o nombre) corresponde a Almuerzo.

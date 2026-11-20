@@ -1,6 +1,7 @@
 <!-- Pantalla de Historial de Pedidos para el Jefe de Servicio -->
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { storeToRefs } from 'pinia';
 import { useRouter } from 'vue-router';
 import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
@@ -12,7 +13,6 @@ import { toDisplayDate, toDisplayDateTime, getDayName } from '../../utils/dates.
 import { ORDER_STATUS_OPTIONS } from '../../utils/catalogs.js';
 import { isOrderDateOpen } from '../../utils/cutoff.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
-import { resolveMealHours } from '../../utils/mealHours.js';
 
 import PedidoStatusBadge from '../../components/pedidos/history/PedidoStatusBadge.vue';
 import PedidoDetailModal from '../../components/pedidos/history/PedidoDetailModal.vue';
@@ -24,6 +24,7 @@ import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 const router = useRouter();
 const sessionStore = useSessionStore();
 const configStore = useConfigurationStore();
+const { mealHours } = storeToRefs(configStore);
 const feedback = useFeedbackStore();
 
 // Estado del listado
@@ -56,7 +57,6 @@ const hasActiveFilters = computed(() =>
 
 // Catálogos para filtros
 const menuTypes = ref([]);
-const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 
 // Horario de corte (tick cada minuto para cruzar el cierre sin remount)
 const now = ref(new Date());

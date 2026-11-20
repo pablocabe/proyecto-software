@@ -1,6 +1,7 @@
 <!-- Pantalla principal de Carga de Pedidos para el Jefe de Servicio -->
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { storeToRefs } from 'pinia';
 import { useRouter, useRoute } from 'vue-router';
 import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
@@ -24,7 +25,7 @@ import {
 import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
 import { estimateQuotaConditions, estimateMenuCounts } from '../../utils/quotaEstimate.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
-import { resolveMealHours, isLunchMeal } from '../../utils/mealHours.js';
+import { isLunchMeal } from '../../utils/mealHours.js';
 import { isResidentPerson } from '../../utils/personnelValidation.js';
 
 import CutoffBanner from '../../components/pedidos/entry/CutoffBanner.vue';
@@ -44,6 +45,7 @@ const editingOrderId = computed(() => (route.query.edit ? Number(route.query.edi
 const isEditing = computed(() => !!editingOrderId.value);
 const sessionStore = useSessionStore();
 const configStore = useConfigurationStore();
+const { mealHours } = storeToRefs(configStore);
 const feedback = useFeedbackStore();
 
 // Estado general
@@ -84,7 +86,6 @@ let cutoffTickTimer = null;
 const cutoffTime = computed(() => configStore.orderCutoff);
 const minOrderDate = computed(() => getFirstAvailableDate(cutoffTime.value, now.value));
 const maxEndDate = computed(() => getMaxEndDateForPeriod(periodicity.value, startDate.value));
-const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 
 function buildEmptySelectedMeals(meals = mealHours.value) {
   return Object.fromEntries((meals || []).map((m) => [m.id, []]));

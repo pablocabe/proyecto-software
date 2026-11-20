@@ -20,7 +20,7 @@ portal/src/
 
 1. **Nunca usar `fetch()` directo en vistas, componentes o servicios secundarios:** Todo llamado a la API debe pasar por `apiRequest()` o `apiDownload()` de `src/services/api.js`.
 2. **No duplicar regex ni validaciones en componentes `.vue`:** Las validaciones de DNI, nombres y errores `409`/`422` de fichas de personal viven en `src/utils/personnelValidation.js`.
-3. **No exponer IDs internos (`#12`, `Sector #4`) en la interfaz:** Siempre mostrar nombres legibles resolviéndolos con los catálogos (`listSectors`, `listMenuTypes`, `resolveMealHours`).
+3. **No exponer IDs internos (`#12`, `Sector #4`) en la interfaz:** Siempre mostrar nombres legibles resolviéndolos con los catálogos (`listSectors`, `listMenuTypes`, `configStore.mealHours`).
 
 ---
 
@@ -70,7 +70,7 @@ portal/src/
   - `getReportsOverview(params)`: panel de `/reportes` (un solo HTTP → pedidos + autorizaciones + entregas + sector + evolución).
   - `getRequestsSummary`: endpoint suelto (cambio de agrupamiento de evolución). Overview + CSV cubren el resto.
   - `downloadSummaryCsv(type, filters)`.
-  - Tipos de comida del filtro: usar `resolveMealHours(configStore.mealHours)` (igual que autorizaciones/cupos), no un fetch aparte.
+  - Tipos de comida del filtro: usar `configStore.mealHours` (igual que autorizaciones/cupos), no un fetch aparte.
 
 ---
 
@@ -89,11 +89,10 @@ Ningún archivo dentro de `src/utils/` depende de componentes Vue ni realiza lla
   - `validatePersonnelFields({ firstName, lastName, dni, menuTypeId })`: Ejecuta todas las validaciones de campos obligatorios y formato, devolviendo `{ valid, errors }`.
   - `parsePersonnelApiError(err, fallbackMessage)`: Traduce errores `409 Conflict` (`dni_taken`, `jefe_other_sector`, `jefe_same_sector`) y `422` de `/api/personnel` a `{ fieldErrors, globalError }` para mostrarlos debajo de cada input.
 
-### `src/utils/mealHours.js` — Tipos de Comida y Turno en Curso
+### `src/utils/mealHours.js` — Turno en Curso y Detección de Almuerzo
 
-- **Responsabilidad:** Resolver el catálogo de comidas y sus horarios configurados desde `GET /api/configuration` sin hardcodear IDs de base de datos.
+- **Responsabilidad:** Reglas de dominio sobre la lista de comidas ya normalizada en `configStore.mealHours` (viene de `GET /api/configuration`; el store siempre expone un array, `[]` si aún no cargó).
 - **Funciones que exporta:**
-  - `resolveMealHours(mealHours)`: Normaliza el array `meal_hours` de `configStore.mealHours`.
   - `isLunchMeal(meal)`: Devuelve `true` si la comida corresponde a **`Almuerzo`** por nombre (usado para excluir el almuerzo en los botones rápidos de residentes rotativos).
   - `getCurrentMeal(mealHours, now)`: Determina qué comida está en curso según la hora oficial argentina.
 

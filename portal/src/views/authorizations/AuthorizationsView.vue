@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
 import { useDatePeriod } from '../../composables/useDatePeriod.js';
 import {
   listAuthorizations,
@@ -18,7 +19,6 @@ import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
 import { toDisplayDate } from '../../utils/dates.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
-import { resolveMealHours } from '../../utils/mealHours.js';
 
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
@@ -33,6 +33,7 @@ import ResidentLunchesModal from '../../components/authorizations/residents/Resi
 
 const feedback = useFeedbackStore();
 const configStore = useConfigurationStore();
+const { mealHours: mealTypes } = storeToRefs(configStore);
 
 // Períodos y fechas con Composable
 const {
@@ -59,7 +60,6 @@ const pagination = ref({
 });
 const sectors = ref([]);
 const menuTypes = ref([]);
-const mealTypes = computed(() => resolveMealHours(configStore.mealHours));
 const activeDates = ref([]);
 const datesError = ref('');
 

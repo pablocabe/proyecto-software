@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted } from 'vue';
+import { onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
 
 import ReportFilters from '../../components/reportes/ReportFilters.vue';
 import ReportKpis from '../../components/reportes/ReportKpis.vue';
@@ -14,11 +15,10 @@ import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
 
 import { useConfigurationStore } from '../../stores/configuration.js';
-import { resolveMealHours } from '../../utils/mealHours.js';
 import { useReportesQuery } from '../../composables/useReportesQuery.js';
 
 const configStore = useConfigurationStore();
-const mealTypes = computed(() => resolveMealHours(configStore.mealHours));
+const { mealHours: mealTypes } = storeToRefs(configStore);
 
 const {
   filters,
