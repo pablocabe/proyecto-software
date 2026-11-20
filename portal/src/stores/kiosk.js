@@ -182,60 +182,55 @@ export const useKioskStore = defineStore('kiosk', () => {
   }
 
   async function confirmDelivery() {
+    // Guard en store: el :disabled de la UI no alcanza ante doble click / Enter.
+    if (isSubmitting.value) return;
+
     if (!apiOnline.value) {
       setErrorMessage('Sin conexión con el servidor. No se puede registrar la entrega.');
       return;
     }
 
-    isSubmitting.value = true;
+    const ids = cart.value.map((item) => item.request_detail_id).filter(Boolean);
+    if (ids.length === 0) {
+      setErrorMessage('Seleccioná al menos una vianda para entregar.');
+      return;
+    }
 
-    try {
-      const ids = cart.value.map((item) => item.request_detail_id).filter(Boolean);
-
-      if (ids.length === 0) {
-        setErrorMessage('Seleccioná al menos una vianda para entregar.');
-        isSubmitting.value = false;
+    const payload = { request_detail_ids: ids };
+    if (pickup.value.mode === 'third') {
+      const thirdPartyDni = String(pickup.value.dni || '').trim();
+      const thirdPartyName = String(pickup.value.name || '').trim();
+      if (!isValidDni(thirdPartyDni) || !thirdPartyName) {
+        setErrorMessage('Ingresá el nombre y un DNI válido de 7 u 8 dígitos para quien retira.');
         return;
       }
-
-      const payload = { request_detail_ids: ids };
-      if (pickup.value.mode === 'third') {
-        const thirdPartyDni = String(pickup.value.dni || '').trim();
-        const thirdPartyName = String(pickup.value.name || '').trim();
-        if (!isValidDni(thirdPartyDni) || !thirdPartyName) {
-          setErrorMessage('Ingresá el nombre y un DNI válido de 7 u 8 dígitos para quien retira.');
-          isSubmitting.value = false;
-          return;
-        }
-        payload.pickup_dni = thirdPartyDni;
-        payload.pickup_person = thirdPartyName;
-      } else {
-        // Una sola persona en el carrito → titular implícito si no eligieron otra.
-        const personId =
-          pickup.value.personId || (cartPeople.value.length === 1 ? cartPeople.value[0].id : null);
-        if (!personId) {
-          setErrorMessage('Elegí quién retira las viandas.');
-          isSubmitting.value = false;
-          return;
-        }
-        payload.pickup_person_id = personId;
+      payload.pickup_dni = thirdPartyDni;
+      payload.pickup_person = thirdPartyName;
+    } else {
+      // Una sola persona en el carrito → titular implícito si no eligieron otra.
+      const personId =
+        pickup.value.personId || (cartPeople.value.length === 1 ? cartPeople.value[0].id : null);
+      if (!personId) {
+        setErrorMessage('Elegí quién retira las viandas.');
+        return;
       }
+      payload.pickup_person_id = personId;
+    }
 
+    isSubmitting.value = true;
+    try {
       await createDelivery(payload);
+      step.value = 'success';
+      setTimeout(() => {
+        if (step.value === 'success') reset();
+      }, 3000);
     } catch (e) {
       console.error('Falló el registro de entrega:', e);
       if (e?.status === 409) handleDeliveryConflict(e);
       else setErrorMessage(messageForApiError(e, 'No se pudo registrar la entrega.'));
+    } finally {
       isSubmitting.value = false;
-      return;
     }
-
-    isSubmitting.value = false;
-    step.value = 'success';
-
-    setTimeout(() => {
-      if (step.value === 'success') reset();
-    }, 3000);
   }
 
   const HEALTH_POLL_MS = 30000;
