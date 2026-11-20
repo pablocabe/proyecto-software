@@ -34,6 +34,13 @@ class RequestDetailRepository:
     @staticmethod
     def delete_by_order_id(order_id: int) -> None:
         """Elimina de la base de datos todas las solicitudes de un pedido realizando flush."""
+        # Paso 1: Eliminar primero las autorizaciones hijas para respetar la foreign key
+        req_ids = select(RequestDetail.id).where(RequestDetail.order_id == order_id)
+        db.session.execute(
+            delete(Authorization).where(Authorization.request_detail_id.in_(req_ids))
+        )
+
+        # Paso 2: Eliminar solicitudes de este pedido
         db.session.execute(delete(RequestDetail).where(RequestDetail.order_id == order_id))
         db.session.flush()
 

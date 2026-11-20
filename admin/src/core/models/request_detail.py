@@ -31,7 +31,7 @@ class RequestDetail(BaseModel):
 
     # Una solicitud puede tener una autorizacion (0..1)
     authorization: Mapped["Authorization | None"] = relationship(
-        back_populates="request_detail", uselist=False
+        back_populates="request_detail", uselist=False, cascade="all, delete-orphan"
     )
 
     def __repr__(self) -> str:

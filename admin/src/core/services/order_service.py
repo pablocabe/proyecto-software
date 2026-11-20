@@ -359,6 +359,12 @@ class OrderService:
                 f"se encuentra en estado '{status}'."
             )
 
+        for req in order.requests:
+            if req.authorization and req.authorization.delivery is not None:
+                raise OrderConflictError(
+                    "No se puede modificar un pedido que ya cuenta con viandas entregadas."
+                )
+
         if start_date != order.load_date:
             conflicts = OrderRepository.find_conflicts_for_sector_in_dates(
                 order.sector_id, [start_date], exclude_order_id=order.id
@@ -383,12 +389,14 @@ class OrderService:
             OrderRepository.commit()
             OrderRepository.refresh(order)
             return order
-        except IntegrityError:
+        except IntegrityError as err:
             OrderRepository.rollback()
-            raise OrderConflictError(
-                f"Ya existe otro pedido registrado para el sector en la fecha "
-                f"{start_date.isoformat()}."
-            )
+            if "uq_orders_sector_load_date" in str(err).lower():
+                raise OrderConflictError(
+                    f"Ya existe otro pedido registrado para el sector en la fecha "
+                    f"{start_date.isoformat()}."
+                )
+            raise
         except Exception:
             OrderRepository.rollback()
             raise

@@ -214,9 +214,15 @@ class OrderRepository:
         """
         Elimina en cascada y de forma atómica un pedido y todas sus solicitudes asociadas.
         """
-        # Paso 1: Eliminar primero las solicitudes hijas para respetar la foreign key
+        # Paso 1: Eliminar primero las autorizaciones hijas de las solicitudes del pedido
+        req_ids = select(RequestDetail.id).where(RequestDetail.order_id == order.id)
+        db.session.execute(
+            delete(Authorization).where(Authorization.request_detail_id.in_(req_ids))
+        )
+
+        # Paso 2: Eliminar solicitudes hijas para respetar la foreign key
         db.session.execute(delete(RequestDetail).where(RequestDetail.order_id == order.id))
 
-        # Paso 2: Eliminar el pedido padre
+        # Paso 3: Eliminar el pedido padre
         db.session.delete(order)
         db.session.commit()
