@@ -6,6 +6,26 @@ import { apiDownload, apiRequest, buildQueryString } from './api.js';
 import { downloadSummaryCsv } from './summaries.js';
 
 /**
+ * Normaliza filtros comunes entre camelCase y snake_case para las consultas de autorizaciones.
+ * @param {Object} [filters={}]
+ * @return {Object} Objeto con claves en snake_case
+ */
+function normalizeAuthorizationFilters(filters = {}) {
+  return {
+    start_date: filters.startDate || filters.start_date,
+    end_date: filters.endDate || filters.end_date,
+    sector_id: filters.sectorId || filters.sector_id,
+    meal_type_id: filters.mealTypeId || filters.meal_type_id,
+    menu_type_id: filters.menuTypeId || filters.menu_type_id,
+    condition: filters.condition,
+    status: filters.status,
+    agrupamiento: filters.agrupamiento,
+    page: filters.page,
+    per_page: filters.perPage || filters.per_page,
+  };
+}
+
+/**
  * Lista pedidos pendientes o autorizados con filtros multicriterio y paginación.
  * @param {Object} filters
  * @param {string} [filters.startDate] - Fecha inicial en formato YYYY-MM-DD.
@@ -20,18 +40,7 @@ import { downloadSummaryCsv } from './summaries.js';
  * @return {Promise<{data: Array, pagination: Object}>}
  */
 export async function listAuthorizations(filters = {}) {
-  const params = {
-    start_date: filters.startDate || filters.start_date,
-    end_date: filters.endDate || filters.end_date,
-    sector_id: filters.sectorId || filters.sector_id,
-    meal_type_id: filters.mealTypeId || filters.meal_type_id,
-    menu_type_id: filters.menuTypeId || filters.menu_type_id,
-    condition: filters.condition,
-    status: filters.status,
-    page: filters.page,
-    per_page: filters.perPage || filters.per_page,
-  };
-
+  const params = normalizeAuthorizationFilters(filters);
   return await apiRequest(`/api/authorizations${buildQueryString(params)}`);
 }
 
@@ -44,11 +53,12 @@ export async function listAuthorizations(filters = {}) {
  * @param {number} [options.sectorId] - Opcional para filtrar por sector.
  * @return {Promise<{data: Array<{date: string, total_orders: number, pending_count: number}>}>}
  */
-export async function getAuthorizationDates({ startDate, endDate, sectorId } = {}) {
+export async function getAuthorizationDates(options = {}) {
+  const { start_date, end_date, sector_id } = normalizeAuthorizationFilters(options);
   const params = {
-    start_date: startDate,
-    end_date: endDate,
-    sector_id: sectorId,
+    start_date,
+    end_date,
+    sector_id,
   };
 
   return await apiRequest(`/api/authorization-dates${buildQueryString(params)}`);
@@ -146,30 +156,18 @@ export async function generateResidentLunches({ startDate, endDate, excludedPers
   });
 }
 
-function buildCsvExportQuery({
-  startDate,
-  endDate,
-  sectorId,
-  mealTypeId,
-  menuTypeId,
-  condition,
-  status,
-  agrupamiento,
-} = {}) {
-  if (!startDate || !endDate) {
+function buildCsvExportQuery(filters = {}) {
+  const params = normalizeAuthorizationFilters(filters);
+  if (!params.start_date || !params.end_date) {
     throw new Error('El rango de fechas es obligatorio para exportar.');
   }
 
+  delete params.page;
+  delete params.per_page;
+
   return buildQueryString({
     formato: 'csv',
-    start_date: startDate,
-    end_date: endDate,
-    sector_id: sectorId,
-    meal_type_id: mealTypeId,
-    menu_type_id: menuTypeId,
-    condition,
-    status,
-    agrupamiento,
+    ...params,
   });
 }
 
@@ -194,35 +192,16 @@ export async function downloadAuthorizedMealsCsv({
  * Descarga el archivo CSV de resumen con totales por sector, detallando viandas por comida y tipo de menú.
  * Consume GET /api/summaries/authorizations?formato=csv.
  * @param {Object} filters
- * @param {string} filters.startDate - Requerido YYYY-MM-DD.
- * @param {string} filters.endDate - Requerido YYYY-MM-DD.
- * @param {number} [filters.sectorId] - Opcional.
  * @param {string} [filters.filename='resumen-totales-autorizaciones.csv']
  * @return {Promise<void>}
  */
 export async function downloadAuthorizationsSummaryCsv({
   filename = 'resumen-totales-autorizaciones.csv',
-  startDate,
-  endDate,
-  sectorId,
-  mealTypeId,
-  menuTypeId,
-  condition,
-  status,
-  agrupamiento,
+  ...filters
 } = {}) {
-  return downloadSummaryCsv(
-    'authorizations',
-    {
-      start_date: startDate,
-      end_date: endDate,
-      sector_id: sectorId,
-      meal_type_id: mealTypeId,
-      menu_type_id: menuTypeId,
-      condition,
-      status,
-      agrupamiento,
-    },
-    filename,
-  );
+  const params = normalizeAuthorizationFilters(filters);
+  delete params.page;
+  delete params.per_page;
+
+  return downloadSummaryCsv('authorizations', params, filename);
 }
