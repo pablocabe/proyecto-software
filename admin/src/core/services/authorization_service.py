@@ -633,6 +633,9 @@ class AuthorizationService:
         for req in meals:
             auth = req.authorization
             is_delivered = auth.delivery is not None if auth else False
+            # Misma semántica que CSV/filtro: sector del pedido (residentes viven
+            # en "Residentes" vía order; la ficha puede no tener sector).
+            sector_id, sector_name = AuthorizationService._sector_from_request(req)
             results.append(
                 {
                     "request_detail_id": req.id,
@@ -647,10 +650,8 @@ class AuthorizationService:
                         "dni": req.personnel.dni,
                         "first_name": req.personnel.first_name,
                         "last_name": req.personnel.last_name,
-                        "sector_id": req.personnel.sector_id,
-                        "sector_name": (
-                            req.personnel.sector.name if req.personnel.sector else "Sin sector"
-                        ),
+                        "sector_id": sector_id,
+                        "sector_name": sector_name or "Sin sector",
                     },
                     "authorization_id": auth.id if auth else None,
                     "is_delivered": is_delivered,
@@ -658,6 +659,15 @@ class AuthorizationService:
             )
 
         return results, total
+
+    @staticmethod
+    def _sector_from_request(req: RequestDetail) -> tuple[int | None, str | None]:
+        """Sector operativo de la vianda: pedido primero, luego ficha de personal."""
+        if req.order is not None and req.order.sector is not None:
+            return req.order.sector_id, req.order.sector.name or None
+        if req.personnel is not None and req.personnel.sector is not None:
+            return req.personnel.sector_id, req.personnel.sector.name or None
+        return None, None
 
     @staticmethod
     def export_authorized_meals_rows(
@@ -711,11 +721,7 @@ class AuthorizationService:
                     "meals": set(),
                 },
             )
-            sector_name = ""
-            if req.order is not None and req.order.sector is not None:
-                sector_name = req.order.sector.name or ""
-            elif person.sector is not None:
-                sector_name = person.sector.name or ""
+            _sector_id, sector_name = AuthorizationService._sector_from_request(req)
             if sector_name:
                 bucket["sectors"].add(sector_name)
             if req.menu_type is not None and req.menu_type.name:
