@@ -17,6 +17,10 @@ export class ApiError extends Error {
 }
 
 const TOKEN_KEY = 'portal_access_token';
+/** Tope para JSON; evita spinners eternos si la red se cuelga. */
+const REQUEST_TIMEOUT_MS = 15_000;
+/** CSV / blobs pueden tardar más que un JSON típico. */
+const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 let onUnauthorized = null;
 let onMaintenance = null;
@@ -108,16 +112,22 @@ async function parseJsonSafe(response) {
   }
 }
 
-async function executeFetch(path, options) {
+async function executeFetch(path, options, timeoutMs = REQUEST_TIMEOUT_MS) {
   const url = `${baseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
   let response;
   try {
-    response = await fetch(url, options);
-  } catch {
+    response = await fetch(url, {
+      ...options,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
     throw new ApiError(
       0,
-      'network',
-      'No se pudo conectar con el servidor. Intentá de nuevo en unos minutos.',
+      timedOut ? 'timeout' : 'network',
+      timedOut
+        ? 'La solicitud tardó demasiado. Intentá de nuevo.'
+        : 'No se pudo conectar con el servidor. Intentá de nuevo en unos minutos.',
     );
   }
 
@@ -153,10 +163,14 @@ export async function apiRequest(path, { method = 'GET', body } = {}) {
 }
 
 export async function apiDownload(path, defaultFilename = 'descarga.csv') {
-  const response = await executeFetch(path, {
-    method: 'GET',
-    headers: authorizationHeaders(),
-  });
+  const response = await executeFetch(
+    path,
+    {
+      method: 'GET',
+      headers: authorizationHeaders(),
+    },
+    DOWNLOAD_TIMEOUT_MS,
+  );
 
   const blob = await response.blob();
   const downloadUrl = window.URL.createObjectURL(blob);
