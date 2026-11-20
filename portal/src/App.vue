@@ -52,6 +52,9 @@ function showMaintenance(text) {
   startPolling();
 }
 
+// En setup (no en onMounted): un 503 del guard en la navegación inicial ya abre la pantalla.
+setMaintenanceHandler(showMaintenance);
+
 /** Si el guard dejó al usuario en login durante el 503, al salir hay que mandarlo al home. */
 function resumeAfterMaintenance() {
   if (!session.user || route.name !== 'login') {
@@ -96,6 +99,10 @@ async function refresh() {
     message.value = '';
     resumeAfterMaintenance();
   } catch (error) {
+    // Ya en mantenimiento: un blip de red no corta el poll ni cambia la pantalla.
+    if (status.value === 'maintenance') {
+      return;
+    }
     stopPolling();
     status.value = 'error';
     message.value = error instanceof ApiError ? error.message : 'No se pudo leer la configuración.';
@@ -105,7 +112,6 @@ async function refresh() {
 }
 
 onMounted(() => {
-  setMaintenanceHandler(showMaintenance);
   refresh();
 });
 
