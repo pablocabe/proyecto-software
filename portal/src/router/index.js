@@ -9,7 +9,7 @@ import {
   homeRouteName,
   roleAllowed,
 } from '../utils/roles.js';
-import { readAccessToken } from '../services/api.js';
+import { ApiError, readAccessToken } from '../services/api.js';
 import { useSessionStore } from '../stores/session';
 import HomeView from '../views/HomeView.vue';
 
@@ -104,12 +104,17 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   const session = useSessionStore();
+  let blockedByMaintenance = false;
 
   if (!session.user && readAccessToken() !== null) {
     try {
       await session.restore();
-    } catch {
-      // Si el token es inválido o expiró, restore limpia la sesión local
+    } catch (error) {
+      // 503: mantenimiento. El token sigue; no es sesión inválida.
+      // 401: restore ya hizo clearLocal. Red/5xx: token sigue, sin user.
+      if (error instanceof ApiError && error.status === 503) {
+        blockedByMaintenance = true;
+      }
     }
   }
 
@@ -122,8 +127,12 @@ router.beforeEach(async (to) => {
     if (home) return { name: home };
   }
 
-  // Sino es pública y no hay sesión, manda al login con redirección
+  // Sin sesión en ruta privada → login. Si /me falló por 503, el token sigue:
+  // no mandar al login (App muestra MaintenanceView; al salir restore recupera el user).
   if (!isPublic && !isAuthenticated) {
+    if (blockedByMaintenance) {
+      return;
+    }
     return { name: 'login', query: { redirect: to.fullPath } };
   }
 

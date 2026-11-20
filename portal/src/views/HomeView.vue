@@ -152,6 +152,11 @@ async function handleGoogleCallback(response) {
 }
 
 onMounted(() => {
+  // Tras salir de mantenimiento (o F5 con token), el guard pudo dejar la ruta en login.
+  if (session.user) {
+    redirectByRole();
+    return;
+  }
   initGoogleSignIn();
 });
 </script>

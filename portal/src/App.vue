@@ -1,10 +1,11 @@
 <script setup>
 import { onMounted, onUnmounted, ref, computed } from 'vue';
-import { RouterView, useRoute } from 'vue-router';
+import { RouterView, useRoute, useRouter } from 'vue-router';
 
 import { ApiError, setMaintenanceHandler } from './services/api.js';
 import { useConfigurationStore } from './stores/configuration.js';
 import { useSessionStore } from './stores/session.js';
+import { homeRouteName, roleAllowed } from './utils/roles.js';
 import MaintenanceView from './views/MaintenanceView.vue';
 
 import AppLayout from './layouts/AppLayout.vue';
@@ -16,6 +17,7 @@ const MAINTENANCE_POLL_MS = 15000;
 const configuration = useConfigurationStore();
 const session = useSessionStore();
 const route = useRoute();
+const router = useRouter();
 
 const status = ref('loading');
 const message = ref('');
@@ -50,6 +52,25 @@ function showMaintenance(text) {
   startPolling();
 }
 
+/** Si el guard dejó al usuario en login durante el 503, al salir hay que mandarlo al home. */
+function resumeAfterMaintenance() {
+  if (!session.user || route.name !== 'login') {
+    return;
+  }
+  const redirectPath = route.query.redirect;
+  if (typeof redirectPath === 'string' && redirectPath !== '') {
+    const target = router.resolve(redirectPath);
+    if (roleAllowed(target?.meta?.roles, session.user.role)) {
+      router.replace({ path: redirectPath });
+      return;
+    }
+  }
+  const home = homeRouteName(session.user.role);
+  if (home) {
+    router.replace({ name: home });
+  }
+}
+
 async function refresh() {
   if (pending.value) {
     return;
@@ -73,6 +94,7 @@ async function refresh() {
     stopPolling();
     status.value = 'ready';
     message.value = '';
+    resumeAfterMaintenance();
   } catch (error) {
     stopPolling();
     status.value = 'error';

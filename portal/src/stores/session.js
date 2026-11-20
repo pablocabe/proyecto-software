@@ -37,7 +37,10 @@ export const useSessionStore = defineStore('session', () => {
     try {
       user.value = await apiRequest('/api/auth/me');
     } catch (error) {
-      clearLocal();
+      // 503: mantenimiento. El token no se toca (igual que restore); la UI abre la pantalla.
+      if (!(error instanceof ApiError && error.status === 503)) {
+        clearLocal();
+      }
       throw error;
     }
     return user.value;
