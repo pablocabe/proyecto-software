@@ -3,11 +3,14 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSessionStore } from '../stores/session';
 import { useTheme } from '../composables/useTheme.js';
+import TurnDeliveriesPanel from '../components/kiosco/TurnDeliveriesPanel.vue';
+import DayTotalsPanel from '../components/kiosco/DayTotalsPanel.vue';
 
 const router = useRouter();
 const session = useSessionStore();
 const isMenuOpen = ref(false);
 const { isDarkMode, toggleTheme } = useTheme();
+const activePanel = ref(null);
 
 const handleLogout = () => {
   session.logout();
@@ -17,6 +20,11 @@ const handleLogout = () => {
 const toggleMenu = () => {
   isMenuOpen.value = !isMenuOpen.value;
 };
+
+function openPanel(panel) {
+  activePanel.value = panel;
+  isMenuOpen.value = false;
+}
 </script>
 
 <template>
@@ -24,6 +32,9 @@ const toggleMenu = () => {
     <main class="flex-grow-1 d-flex flex-column p-4">
       <RouterView />
     </main>
+
+    <TurnDeliveriesPanel v-if="activePanel === 'turn'" @close="activePanel = null" />
+    <DayTotalsPanel v-if="activePanel === 'totals'" @close="activePanel = null" />
 
     <div class="position-absolute bottom-0 end-0 p-3">
       <div class="d-flex gap-2 align-items-end">
@@ -55,11 +66,18 @@ const toggleMenu = () => {
           >
             <li><h6 class="dropdown-header">Sector Comedor</h6></li>
 
-            <li><button class="dropdown-item" type="button" @click.prevent>Entregas del turno</button></li>
-            <li><button class="dropdown-item" type="button" @click.prevent>Totales del día</button></li>
-            <li><button class="dropdown-item" type="button" @click.prevent>Registrar vianda</button></li>
+            <li>
+              <button class="dropdown-item" type="button" @click="openPanel('turn')">
+                Entregas del turno
+              </button>
+            </li>
+            <li>
+              <button class="dropdown-item" type="button" @click="openPanel('totals')">
+                Totales del día
+              </button>
+            </li>
 
-            <li><hr class="dropdown-divider"></li>
+            <li><hr class="dropdown-divider" /></li>
 
             <li>
               <button class="dropdown-item text-danger" type="button" @click="handleLogout">
