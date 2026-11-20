@@ -140,11 +140,17 @@ class AuthorizationService:
             raise AuthorizationForbiddenError("No tenés permiso para esta operación.")
 
     @staticmethod
-    def calculate_order_totals(order: Order) -> dict[str, Any]:
+    def calculate_order_totals(
+        order: Order, requests_list: list | None = None
+    ) -> dict[str, Any]:
         """Calcula de forma atómica los totales pedidos, autorizados y pendientes.
 
         Mantiene la condición Regular / Excepción y discrimina por comida y menú.
+        Si se pasa ``requests_list``, los totales se limitan a esas viandas (p. ej. filtros
+        del listado); el ``status`` del pedido sigue calculándose sobre el pedido completo.
         """
+        reqs = requests_list if requests_list is not None else order.requests
+
         requested_by_meal: dict[str, int] = {}
         requested_by_menu: dict[str, int] = {}
         requested_regular = 0
@@ -158,7 +164,7 @@ class AuthorizationService:
         total_rejected = 0
         total_pending = 0
 
-        for req in order.requests:
+        for req in reqs:
             meal_name = req.meal_type.type if req.meal_type else str(req.meal_type_id)
             menu_name = req.menu_type.name if req.menu_type else str(req.menu_type_id)
 
@@ -185,7 +191,7 @@ class AuthorizationService:
             else:
                 total_pending += 1
 
-        total_requested = len(order.requests)
+        total_requested = len(reqs)
         total_authorized = sum(authorized_by_meal.values())
         status = OrderService.get_order_status(order)
 
@@ -553,7 +559,19 @@ class AuthorizationService:
 
         results: list[dict[str, Any]] = []
         for o in orders:
-            totals = AuthorizationService.calculate_order_totals(o)
+            # Totales de la fila solo con viandas que matchean los filtros (como GET /requests).
+            reqs = list(o.requests)
+            if start_date is not None:
+                reqs = [r for r in reqs if r.meal_date >= start_date]
+            if end_date is not None:
+                reqs = [r for r in reqs if r.meal_date <= end_date]
+            if meal_type_id is not None:
+                reqs = [r for r in reqs if r.meal_type_id == meal_type_id]
+            if menu_type_id is not None:
+                reqs = [r for r in reqs if r.menu_type_id == menu_type_id]
+            if normalized_condition is not None:
+                reqs = [r for r in reqs if r.condition == normalized_condition]
+            totals = AuthorizationService.calculate_order_totals(o, reqs)
             results.append(
                 {
                     "id": o.id,
