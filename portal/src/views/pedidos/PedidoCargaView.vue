@@ -10,7 +10,6 @@ import {
   getSectorPersonnel,
   listPersonnelTypes,
   deletePersonnel,
-  getPersonnel,
 } from '../../services/personnel.js';
 import { getSectorQuotas, listMenuTypes } from '../../services/quotas.js';
 import { fetchAllPages, unwrapDataArray } from '../../services/pagination.js';
@@ -216,25 +215,16 @@ async function loadInitialData() {
             if (!loadedMeals[mId].includes(pId)) {
               loadedMeals[mId].push(pId);
             }
-            const exists = personnelList.value.some((p) => p.id === pId);
-            if (!exists) {
-              let personData = null;
-              try {
-                personData = await getPersonnel(pId);
-              } catch {
-                // Fallback si falla la llamada puntual
-              }
-              const isRes = personData ? isResidentPerson(personData) : true; // Fallback: quien no esté precargado del sector es comensal externo / residente
+            // Fuera del sector: el detalle del pedido ya trae nombre/DNI/menú (sin N+1).
+            if (!personnelList.value.some((p) => p.id === pId)) {
               personnelList.value.push({
                 id: pId,
-                first_name: personData?.first_name || req.personnel_first_name || '',
-                last_name: personData?.last_name || req.personnel_last_name || '',
-                dni: personData?.dni || req.personnel_dni || '',
-                menu_type: personData?.menu_type || { id: req.menu_type_id, name: req.menu_type },
-                personnel_type: personData?.personnel_type || {
-                  name: isRes ? 'Residente' : 'Personal Fijo',
-                },
-                is_resident: isRes,
+                first_name: req.personnel_first_name || '',
+                last_name: req.personnel_last_name || '',
+                dni: req.personnel_dni || '',
+                menu_type: { id: req.menu_type_id, name: req.menu_type },
+                personnel_type: { name: 'Residente' },
+                is_resident: true,
               });
             }
           }
