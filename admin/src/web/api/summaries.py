@@ -9,7 +9,11 @@ from flask import Blueprint, Response, g, jsonify, request
 from core.constants.roles import ROLE_JEFE_DE_SERVICIO, ROLE_SERVICIO_ALIMENTACION
 from core.services.summary_service import SummaryService
 from core.utils.csv import generate_csv_bytes
-from core.utils.dates import parse_optional_date
+from core.utils.dates import (
+    MAX_QUERY_RANGE_DAYS,
+    date_range_exceeds_max,
+    parse_optional_date,
+)
 from web.helpers.api_errors import api_error
 from web.helpers.api_pagination import parse_int
 from web.helpers.jwt_auth import api_permission_required, role_name_of
@@ -86,6 +90,21 @@ def _parse_common_filters():
     return start_date, end_date, meal_type_id, menu_type_id
 
 
+def _date_range_error(start_date, end_date):
+    """Valida orden y tope de días cuando ambas fechas vienen informadas."""
+    if start_date is None or end_date is None:
+        return None
+    if end_date < start_date:
+        return api_error("bad_request", "El rango de fechas es inválido.", 400)
+    if date_range_exceeds_max(start_date, end_date):
+        return api_error(
+            "bad_request",
+            f"El rango de fechas no puede superar los {MAX_QUERY_RANGE_DAYS} días.",
+            400,
+        )
+    return None
+
+
 def _csv_access_error(start_date, end_date):
     """El CSV no se pagina y el rango es obligatorio. Solo lo pide Alimentación."""
     if role_name_of(g.api_user) != ROLE_SERVICIO_ALIMENTACION:
@@ -96,9 +115,7 @@ def _csv_access_error(start_date, end_date):
         )
     if start_date is None or end_date is None:
         return api_error("bad_request", "El rango de fechas es obligatorio.", 400)
-    if end_date < start_date:
-        return api_error("bad_request", "El rango de fechas es inválido.", 400)
-    return None
+    return _date_range_error(start_date, end_date)
 
 
 def _respond(summary: dict, filename: str, formato: str | None):
@@ -142,6 +159,10 @@ def _summary_query():
         )
     if formato == "csv":
         error = _csv_access_error(start_date, end_date)
+        if error is not None:
+            return None, None, error
+    else:
+        error = _date_range_error(start_date, end_date)
         if error is not None:
             return None, None, error
     return (

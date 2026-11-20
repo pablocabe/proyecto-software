@@ -32,6 +32,8 @@ from core.constants.authorizations import (
     ORDER_STATUSES,
 )
 from core.utils.dates import (
+    MAX_QUERY_RANGE_DAYS,
+    date_range_exceeds_max,
     format_api_date,
     format_iso_datetime,
     generate_date_range,
@@ -849,6 +851,10 @@ class AuthorizationService:
         today = today_ar()
         if end_date < start_date:
             raise AuthorizationBadRequestError("El rango de fechas es inválido.")
+        if date_range_exceeds_max(start_date, end_date):
+            raise AuthorizationBadRequestError(
+                f"El rango de fechas no puede superar los {MAX_QUERY_RANGE_DAYS} días."
+            )
         if start_date < today or end_date < today:
             raise AuthorizationBadRequestError(
                 "El rango de fechas no puede incluir fechas pasadas."
