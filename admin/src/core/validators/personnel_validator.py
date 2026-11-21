@@ -5,6 +5,8 @@ import re
 from pydantic import BaseModel, Field, field_validator
 from pydantic_core import PydanticCustomError
 
+from core.validators.common import clean_strip_str, validate_dni_digits
+
 # Letras, incluidas tildes y ñ. Un espacio, un guion o un apóstrofe solo entre palabras.
 _NAME_PATTERN = re.compile(r"^[^\W\d_]+(?:[ '\-][^\W\d_]+)*$")
 
@@ -50,9 +52,7 @@ class PersonnelFormDTO(BaseModel):
     @classmethod
     def strip_dni(cls, value: object) -> object:
         """Saca espacios de los costados. El DNI sigue siendo texto."""
-        if isinstance(value, str):
-            return value.strip()
-        return value
+        return clean_strip_str(value)
 
     @field_validator("dni")
     @classmethod
@@ -62,9 +62,7 @@ class PersonnelFormDTO(BaseModel):
         Se deja como texto: pasarlo a int borraría un cero a la izquierda.
         El tope de 8 es el String(8) de la columna.
         """
-        if not value.isdigit() or not 7 <= len(value) <= 8:
-            raise PydanticCustomError("dni_digits", "DNI must have 7 or 8 digits")
-        return value
+        return validate_dni_digits(value)
 
     @field_validator("sector_id", mode="before")
     @classmethod

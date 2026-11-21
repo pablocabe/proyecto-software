@@ -6,6 +6,8 @@ from typing import Any
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from core.validators.common import clean_strip_str, validate_dni_digits
+
 
 class DeliveryCreateDTO(BaseModel):
     """Payload para registrar una entrega en el Sector Comedor (POST /api/deliveries).
@@ -102,7 +104,7 @@ class DeliveryCreateDTO(BaseModel):
         """Normaliza el DNI a string sin espacios."""
         if v is None:
             return None
-        cleaned = str(v).strip()
+        cleaned = clean_strip_str(str(v))
         return cleaned or None
 
     @field_validator("pickup_dni")
@@ -111,12 +113,7 @@ class DeliveryCreateDTO(BaseModel):
         """Exige que el DNI del tercero tenga 7 u 8 dígitos numéricos."""
         if v is None:
             return None
-        if not v.isdigit() or not 7 <= len(v) <= 8:
-            raise PydanticCustomError(
-                "dni_digits",
-                "Pickup DNI must have 7 or 8 digits",
-            )
-        return v
+        return validate_dni_digits(v, error_msg="Pickup DNI must have 7 or 8 digits")
 
     @model_validator(mode="after")
     def validate_payload(self) -> "DeliveryCreateDTO":

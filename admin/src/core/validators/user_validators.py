@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
 
 from core.utils.hashing import BCRYPT_MAX_PASSWORD_BYTES, fits_bcrypt_password
+from core.validators.common import clean_strip_str, validate_dni_digits
 from core.validators.email import assert_email_format, normalize_email
 
 # Letras, incluidas tildes y ñ. Un espacio, un guion o un apóstrofe solo entre palabras.
@@ -74,9 +75,7 @@ class UserFormDTO(BaseModel):
     @classmethod
     def strip_dni(cls, value: object) -> object:
         """Saca espacios de los costados. El DNI sigue siendo texto."""
-        if isinstance(value, str):
-            return value.strip()
-        return value
+        return clean_strip_str(value)
 
     @field_validator("dni")
     @classmethod
@@ -85,9 +84,7 @@ class UserFormDTO(BaseModel):
 
         Se deja como texto: pasarlo a int borraría un cero a la izquierda.
         """
-        if not value.isdigit() or not 7 <= len(value) <= 8:
-            raise PydanticCustomError("dni_digits", "DNI must have 7 or 8 digits")
-        return value
+        return validate_dni_digits(value)
 
 
 class UserCreateDTO(UserFormDTO):

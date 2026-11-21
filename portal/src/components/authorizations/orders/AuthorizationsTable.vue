@@ -1,5 +1,6 @@
 <script setup>
-import { getTodayApiDate, toDisplayDate } from '../../../utils/dates.js';
+import { isPastDate, toDisplayDate } from '../../../utils/dates.js';
+import PedidoStatusBadge from '../../pedidos/history/PedidoStatusBadge.vue';
 import AppIcon from '../../ui/AppIcon.vue';
 
 defineProps({
@@ -12,7 +13,7 @@ defineProps({
 const emit = defineEmits(['inspect', 'reject']);
 
 function isPastOrder(order) {
-  return Boolean(order?.load_date && order.load_date < getTodayApiDate());
+  return isPastDate(order?.load_date);
 }
 
 function canRejectOrder(order) {
@@ -130,26 +131,15 @@ function hasKeys(obj) {
 
             <!-- Estado -->
             <td>
-              <span v-if="order.status === 'Autorizado'" class="badge badge-status-authorized">
-                Autorizado
-              </span>
-              <div v-else-if="order.status === 'Rechazado'">
-                <span class="badge badge-status-rejected" :title="order.rejection_reason">
-                  Rechazado
-                </span>
-                <div
-                  v-if="order.rejection_reason"
-                  class="small text-danger mt-1 text-truncate"
-                  style="max-width: 180px"
-                  :title="order.rejection_reason"
-                >
-                  {{ order.rejection_reason }}
-                </div>
+              <PedidoStatusBadge :status="order.status" />
+              <div
+                v-if="order.status === 'Rechazado' && order.rejection_reason"
+                class="small text-danger mt-1 text-truncate"
+                style="max-width: 180px"
+                :title="order.rejection_reason"
+              >
+                {{ order.rejection_reason }}
               </div>
-              <span v-else-if="order.status === 'Confirmado'" class="badge badge-status-pending">
-                Confirmado
-              </span>
-              <span v-else class="badge badge-status-review"> {{ order.status }} </span>
             </td>
 
             <!-- Acciones -->

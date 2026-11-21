@@ -1,7 +1,7 @@
 // Servicios para consultar el personal del sector, buscar residentes y tipos de personal.
 import { apiRequest, buildQueryString } from './api.js';
 import { fetchAllPages, unwrapDataArray } from './pagination.js';
-import { isResidentPerson } from '../utils/personnelValidation.js';
+import { findPersonnelTypeId, isResidentPerson } from '../utils/personnelValidation.js';
 
 /**
  * Lista el personal activo perteneciente al sector del Jefe.
@@ -58,8 +58,7 @@ export async function listActiveResidents({ residentTypeId = null } = {}) {
   let effectiveTypeId = residentTypeId;
   if (effectiveTypeId == null) {
     const types = await listPersonnelTypes();
-    const residentType = types.find((t) => (t.name || '').toLowerCase() === 'residente');
-    effectiveTypeId = residentType?.id ?? null;
+    effectiveTypeId = findPersonnelTypeId(types, 'residente');
   }
 
   const baseParams = {

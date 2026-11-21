@@ -1,5 +1,5 @@
 <script setup>
-import { ORDER_CONDITION_OPTIONS } from '../../../utils/catalogs.js';
+import { ORDER_CONDITION_OPTIONS, ORDER_STATUS_OPTIONS } from '../../../utils/catalogs.js';
 import { toDisplayDate } from '../../../utils/dates.js';
 
 defineProps({
@@ -29,7 +29,7 @@ defineProps({
   },
   status: {
     type: String,
-    default: 'confirmado',
+    default: 'Confirmado',
   },
   viewMode: {
     type: String,
@@ -256,10 +256,9 @@ const emit = defineEmits([
               emit('change');
             "
           >
-            <option value="confirmado">Confirmados</option>
-            <option value="en revisión">En revisión</option>
-            <option value="autorizado">Autorizados</option>
-            <option value="rechazado">Rechazados</option>
+            <option v-for="opt in ORDER_STATUS_OPTIONS" :key="opt.value" :value="opt.value">
+              {{ opt.label }}
+            </option>
             <option value="">Todos</option>
           </select>
         </div>

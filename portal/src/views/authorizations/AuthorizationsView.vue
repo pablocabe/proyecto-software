@@ -70,7 +70,7 @@ const filters = ref({
   mealTypeId: '',
   menuTypeId: '',
   condition: '',
-  status: 'confirmado',
+  status: 'Confirmado',
 });
 
 // Modales y acciones

@@ -30,6 +30,19 @@ export function isResidentPerson(person, residentTypeId = null) {
   return typeName === 'residente' || person.is_resident === true;
 }
 
+/**
+ * Busca el ID de un tipo de personal por su nombre (comparación insensible a mayúsculas/espacios).
+ * @param {Array<{id: number, name: string}>} [types=[]]
+ * @param {string} [typeName='']
+ * @return {number|null}
+ */
+export function findPersonnelTypeId(types = [], typeName = '') {
+  if (!Array.isArray(types) || !typeName) return null;
+  const target = String(typeName).trim().toLowerCase();
+  const found = types.find((t) => (t?.name || '').trim().toLowerCase() === target);
+  return found ? found.id : null;
+}
+
 export const DNI_CONFLICT_MESSAGES = {
   dni_taken: 'Ya existe una persona registrada con este DNI.',
   jefe_other_sector: 'No podés agregar a esta persona porque es jefe de otro sector.',

@@ -26,7 +26,7 @@ import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
 import { estimateQuotaConditions, estimateMenuCounts } from '../../utils/quotaEstimate.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
 import { isLunchMeal } from '../../utils/mealHours.js';
-import { isResidentPerson } from '../../utils/personnelValidation.js';
+import { findPersonnelTypeId, isResidentPerson } from '../../utils/personnelValidation.js';
 
 import CutoffBanner from '../../components/pedidos/entry/CutoffBanner.vue';
 import QuotaSummary from '../../components/pedidos/entry/QuotaSummary.vue';
@@ -196,10 +196,8 @@ async function loadInitialData() {
 
     if (typesRes.status === 'fulfilled') {
       const typesList = typesRes.value;
-      const resType = typesList.find((t) => t.name?.toLowerCase() === 'residente');
-      if (resType) residenteTypeId.value = resType.id;
-      const fType = typesList.find((t) => t.name?.toLowerCase() === 'personal fijo');
-      if (fType) fijoTypeId.value = fType.id;
+      residenteTypeId.value = findPersonnelTypeId(typesList, 'residente');
+      fijoTypeId.value = findPersonnelTypeId(typesList, 'personal fijo');
     }
 
     if (menusRes.status === 'fulfilled') {

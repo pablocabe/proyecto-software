@@ -58,6 +58,16 @@ export function getTodayApiDate(now = new Date()) {
 }
 
 /**
+ * Determina si una fecha YYYY-MM-DD es estrictamente anterior a hoy en Argentina.
+ * @param {string|null|undefined} dateStr
+ * @return {boolean}
+ */
+export function isPastDate(dateStr) {
+  if (!dateStr) return false;
+  return String(dateStr).slice(0, 10) < getTodayApiDate();
+}
+
+/**
  * Convierte YYYY-MM-DD a dd/mm/aaaa. No interpreta la cadena como instante.
  */
 export function toDisplayDate(apiDateStr) {
@@ -77,7 +87,7 @@ export function toDisplayDate(apiDateStr) {
  * @param {string} key
  * @param {'dia'|'semana'|'mes'|null} [grouping]
  */
-export function toDisplayPeriod(key, grouping = null) {
+export function formatPeriodKey(key, grouping = null) {
   if (!key) return '';
   const value = String(key);
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -93,6 +103,8 @@ export function toDisplayPeriod(key, grouping = null) {
   }
   return value;
 }
+
+export const toDisplayPeriod = formatPeriodKey;
 
 /**
  * Suma días a una fecha YYYY-MM-DD, en el calendario, sin zona horaria.
@@ -152,8 +164,6 @@ export function toDisplayDateTime(isoStr) {
   if (!parts) return isoStr ? isoStr : '';
   return `${pad(parts.day)}/${pad(parts.month)}/${parts.year} ${pad(parts.hour)}:${pad(parts.minute)}`;
 }
-
-export const formatPeriodKey = toDisplayPeriod;
 
 /**
  * Calcula la fecha máxima permitida para un período a partir de una fecha de inicio.

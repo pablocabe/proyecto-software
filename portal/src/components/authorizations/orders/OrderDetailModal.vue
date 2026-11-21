@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { useModalFocus } from '../../../composables/useModalFocus.js';
-import { getTodayApiDate, toDisplayDate } from '../../../utils/dates.js';
+import { isPastDate, toDisplayDate } from '../../../utils/dates.js';
 import AppIcon from '../../ui/AppIcon.vue';
 
 const props = defineProps({
@@ -39,13 +39,7 @@ const orderId = computed(() => {
 });
 
 // Determina si el pedido pertenece a un día anterior al actual (modo solo lectura según enunciado)
-const isPastOrder = computed(() => {
-  if (!props.orderDetail) return false;
-  const loadDateStr = props.orderDetail.load_date;
-  if (!loadDateStr) return false;
-  const today = getTodayApiDate();
-  return loadDateStr < today;
-});
+const isPastOrder = computed(() => isPastDate(props.orderDetail?.load_date));
 
 const hasDelivered = computed(() =>
   Boolean(props.orderDetail?.requests?.some((r) => r.authorization?.is_delivered)),
