@@ -1,18 +1,18 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { storeToRefs } from 'pinia';
 import { useConfigurationStore } from '@/stores/configuration';
 import { useKioskStore } from '@/stores/kiosk';
-import { getCurrentMeal, resolveMealHours } from '@/utils/mealHours.js';
+import { getCurrentMeal } from '@/utils/mealHours.js';
 
 const configuration = useConfigurationStore();
+const { mealHours: meals } = storeToRefs(configuration);
 const kioskStore = useKioskStore();
 const isOpen = ref(false);
 const bannerRef = ref(null);
 // Dispara el computed cada minuto para cruzar ventanas horarias sin remount.
 const now = ref(new Date());
 let tickTimer = null;
-
-const meals = computed(() => resolveMealHours(configuration.mealHours));
 
 const automaticMeal = computed(() => getCurrentMeal(meals.value, now.value));
 

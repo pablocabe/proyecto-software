@@ -1,6 +1,7 @@
 <!-- Pantalla principal de Carga de Pedidos para el Jefe de Servicio -->
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { storeToRefs } from 'pinia';
 import { useRouter, useRoute } from 'vue-router';
 import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
@@ -13,12 +14,19 @@ import {
 } from '../../services/personnel.js';
 import { getSectorQuotas, listMenuTypes } from '../../services/quotas.js';
 import { fetchAllPages, unwrapDataArray } from '../../services/pagination.js';
-import { toDisplayDate, addDays, getDatesInRange, getDayName } from '../../utils/dates.js';
+import {
+  toDisplayDate,
+  addDays,
+  getDatesInRange,
+  getDayName,
+  getMaxEndDateForPeriod,
+  isPeriodRangeValid,
+} from '../../utils/dates.js';
 import { isOrderDateOpen, getFirstAvailableDate } from '../../utils/cutoff.js';
 import { estimateQuotaConditions, estimateMenuCounts } from '../../utils/quotaEstimate.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
-import { resolveMealHours, isLunchMeal } from '../../utils/mealHours.js';
-import { isResidentPerson } from '../../utils/personnelValidation.js';
+import { isLunchMeal } from '../../utils/mealHours.js';
+import { findPersonnelTypeId, isResidentPerson } from '../../utils/personnelValidation.js';
 
 import CutoffBanner from '../../components/pedidos/entry/CutoffBanner.vue';
 import QuotaSummary from '../../components/pedidos/entry/QuotaSummary.vue';
@@ -37,6 +45,7 @@ const editingOrderId = computed(() => (route.query.edit ? Number(route.query.edi
 const isEditing = computed(() => !!editingOrderId.value);
 const sessionStore = useSessionStore();
 const configStore = useConfigurationStore();
+const { mealHours } = storeToRefs(configStore);
 const feedback = useFeedbackStore();
 
 // Estado general
@@ -76,7 +85,7 @@ const now = ref(new Date());
 let cutoffTickTimer = null;
 const cutoffTime = computed(() => configStore.orderCutoff);
 const minOrderDate = computed(() => getFirstAvailableDate(cutoffTime.value, now.value));
-const mealHours = computed(() => resolveMealHours(configStore.mealHours));
+const maxEndDate = computed(() => getMaxEndDateForPeriod(periodicity.value, startDate.value));
 
 function buildEmptySelectedMeals(meals = mealHours.value) {
   return Object.fromEntries((meals || []).map((m) => [m.id, []]));
@@ -187,10 +196,8 @@ async function loadInitialData() {
 
     if (typesRes.status === 'fulfilled') {
       const typesList = typesRes.value;
-      const resType = typesList.find((t) => t.name?.toLowerCase() === 'residente');
-      if (resType) residenteTypeId.value = resType.id;
-      const fType = typesList.find((t) => t.name?.toLowerCase() === 'personal fijo');
-      if (fType) fijoTypeId.value = fType.id;
+      residenteTypeId.value = findPersonnelTypeId(typesList, 'residente');
+      fijoTypeId.value = findPersonnelTypeId(typesList, 'personal fijo');
     }
 
     if (menusRes.status === 'fulfilled') {
@@ -294,6 +301,15 @@ watch(periodicity, (newVal) => {
     const monthStr = String(m).padStart(2, '0');
     endDate.value = `${y}-${monthStr}-${String(lastDay).padStart(2, '0')}`;
     excludedDates.value = [];
+  }
+});
+
+// Cuando cambia startDate en semanal o mensual, aseguramos que endDate no supere el tope
+watch(startDate, (newStart) => {
+  if (!newStart) return;
+  const maxDate = getMaxEndDateForPeriod(periodicity.value, newStart);
+  if (maxDate && (!endDate.value || endDate.value < newStart || endDate.value > maxDate)) {
+    endDate.value = maxDate;
   }
 });
 
@@ -472,6 +488,14 @@ function toggleExcludeDay(dateStr) {
 
 watch([singleDate, startDate, endDate, periodicity], () => {
   fieldErrors.value.period = '';
+  if (periodicity.value === 'diaria') {
+    excludedDates.value = [];
+  } else if (startDate.value && endDate.value && startDate.value <= endDate.value) {
+    const range = new Set(getDatesInRange(startDate.value, endDate.value));
+    excludedDates.value = excludedDates.value.filter((d) => range.has(d));
+  } else {
+    excludedDates.value = [];
+  }
 });
 
 // Envío del pedido a la API
@@ -501,6 +525,20 @@ async function handleSubmit() {
     return;
   }
 
+  // Validación de topes de rango según periodicidad (alineado con period_range_is_valid)
+  if (
+    periodicity.value !== 'diaria' &&
+    !isPeriodRangeValid(periodicity.value, startDate.value, endDate.value)
+  ) {
+    const msg =
+      periodicity.value === 'semanal'
+        ? 'La periodicidad semanal no puede superar los 7 días corridos.'
+        : 'La periodicidad mensual debe corresponder al mismo mes calendario.';
+    fieldErrors.value.period = msg;
+    feedback.error(msg);
+    return;
+  }
+
   // Construcción del payload
   const payload = {
     periodicity: periodicity.value,
@@ -512,8 +550,10 @@ async function handleSubmit() {
   } else {
     payload.start_date = startDate.value;
     payload.end_date = endDate.value;
-    if (excludedDates.value.length > 0) {
-      payload.excluded_dates = excludedDates.value;
+    const validRange = new Set(getDatesInRange(startDate.value, endDate.value));
+    const cleanExcluded = excludedDates.value.filter((d) => validRange.has(d));
+    if (cleanExcluded.length > 0) {
+      payload.excluded_dates = cleanExcluded;
     }
   }
 
@@ -707,7 +747,13 @@ async function handleSubmit() {
                   type="date"
                   class="form-control"
                   :min="startDate || minOrderDate"
+                  :max="maxEndDate"
                 />
+                <div class="form-text small">
+                  {{
+                    periodicity === 'semanal' ? 'Máximo 7 días corridos' : 'Mismo mes calendario'
+                  }}
+                </div>
               </div>
             </template>
           </div>

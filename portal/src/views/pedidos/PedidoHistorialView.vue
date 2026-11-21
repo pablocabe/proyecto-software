@@ -1,6 +1,7 @@
 <!-- Pantalla de Historial de Pedidos para el Jefe de Servicio -->
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { storeToRefs } from 'pinia';
 import { useRouter } from 'vue-router';
 import { useSessionStore } from '../../stores/session.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
@@ -12,7 +13,6 @@ import { toDisplayDate, toDisplayDateTime, getDayName } from '../../utils/dates.
 import { ORDER_STATUS_OPTIONS } from '../../utils/catalogs.js';
 import { isOrderDateOpen } from '../../utils/cutoff.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
-import { resolveMealHours } from '../../utils/mealHours.js';
 
 import PedidoStatusBadge from '../../components/pedidos/history/PedidoStatusBadge.vue';
 import PedidoDetailModal from '../../components/pedidos/history/PedidoDetailModal.vue';
@@ -24,6 +24,7 @@ import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 const router = useRouter();
 const sessionStore = useSessionStore();
 const configStore = useConfigurationStore();
+const { mealHours } = storeToRefs(configStore);
 const feedback = useFeedbackStore();
 
 // Estado del listado
@@ -56,7 +57,6 @@ const hasActiveFilters = computed(() =>
 
 // Catálogos para filtros
 const menuTypes = ref([]);
-const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 
 // Horario de corte (tick cada minuto para cruzar el cierre sin remount)
 const now = ref(new Date());
@@ -136,14 +136,29 @@ function handleResetFilters() {
   fetchOrders(1);
 }
 
-function canEditOrDelete(order) {
+function canEdit(order) {
+  if (order.status !== 'Confirmado' && order.status !== 'Rechazado') return false;
+  return isOrderDateOpen(order.load_date, cutoffTime.value, now.value);
+}
+
+function canDelete(order) {
   if (order.status !== 'Confirmado') return false;
   return isOrderDateOpen(order.load_date, cutoffTime.value, now.value);
 }
 
-function getDisabledReason(order) {
+function getEditDisabledReason(order) {
+  if (order.status !== 'Confirmado' && order.status !== 'Rechazado') {
+    return 'Solo se pueden modificar pedidos en estado Confirmado o Rechazado.';
+  }
+  if (!isOrderDateOpen(order.load_date, cutoffTime.value, now.value)) {
+    return `Superó el horario límite de modificación (${cutoffTime.value} hs del día anterior).`;
+  }
+  return '';
+}
+
+function getDeleteDisabledReason(order) {
   if (order.status !== 'Confirmado') {
-    return 'Solo se pueden modificar o anular pedidos en estado Confirmado.';
+    return 'Solo se pueden anular pedidos en estado Confirmado.';
   }
   if (!isOrderDateOpen(order.load_date, cutoffTime.value, now.value)) {
     return `Superó el horario límite de modificación (${cutoffTime.value} hs del día anterior).`;
@@ -157,12 +172,12 @@ function openDetail(orderId) {
 }
 
 function handleEdit(order) {
-  if (!canEditOrDelete(order)) return;
+  if (!canEdit(order)) return;
   router.push({ name: 'jefe-pedidos', query: { edit: order.id } });
 }
 
 function askDelete(order) {
-  if (!canEditOrDelete(order)) return;
+  if (!canDelete(order)) return;
   orderToDelete.value = order;
   showDeleteDialog.value = true;
 }
@@ -399,8 +414,8 @@ onUnmounted(() => {
                     <button
                       type="button"
                       class="btn btn-outline-primary"
-                      :disabled="!canEditOrDelete(order)"
-                      :title="getDisabledReason(order) || 'Modificar comensales o viandas'"
+                      :disabled="!canEdit(order)"
+                      :title="getEditDisabledReason(order) || 'Modificar comensales o viandas'"
                       @click="handleEdit(order)"
                     >
                       Editar
@@ -410,8 +425,8 @@ onUnmounted(() => {
                     <button
                       type="button"
                       class="btn btn-outline-danger"
-                      :disabled="!canEditOrDelete(order)"
-                      :title="getDisabledReason(order) || 'Cancelar y eliminar pedido'"
+                      :disabled="!canDelete(order)"
+                      :title="getDeleteDisabledReason(order) || 'Cancelar y eliminar pedido'"
                       @click="askDelete(order)"
                     >
                       Cancelar

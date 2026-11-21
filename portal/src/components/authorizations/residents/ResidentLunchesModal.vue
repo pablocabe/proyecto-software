@@ -9,6 +9,7 @@ import {
 import { useFeedbackStore } from '../../../stores/feedback.js';
 import { getTodayApiDate } from '../../../utils/dates.js';
 import { isRetryableApiError, messageForApiError } from '../../../utils/httpErrors.js';
+import { findPersonnelTypeId } from '../../../utils/personnelValidation.js';
 import ResidentFormCard from './ResidentFormCard.vue';
 import ResidentLunchesResult from './ResidentLunchesResult.vue';
 import ResidentSelectionList from './ResidentSelectionList.vue';
@@ -77,8 +78,7 @@ async function fetchResidents() {
   try {
     if (!residenteTypeId.value) {
       const types = await listPersonnelTypes();
-      const resType = types.find((t) => (t.name || '').toLowerCase() === 'residente');
-      if (resType) residenteTypeId.value = resType.id;
+      residenteTypeId.value = findPersonnelTypeId(types, 'residente');
     }
     residents.value = await listActiveResidents({ residentTypeId: residenteTypeId.value });
     const validIds = new Set(residents.value.map((r) => r.id));

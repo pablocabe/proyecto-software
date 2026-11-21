@@ -1,9 +1,29 @@
 // Servicio para la gestión de Autorizaciones de Pedidos (Servicio de Alimentación).
-// Consume los endpoints expuestos en /api/authorizations, /api/authorization-dates,
-// /api/resident-lunches y /api/authorized-meals.
+// Consume los endpoints expuestos en /api/authorizations, /api/authorization-dates
+// y /api/resident-lunches.
 
-import { apiDownload, apiRequest, buildQueryString } from './api.js';
+import { apiRequest, buildQueryString } from './api.js';
 import { downloadSummaryCsv } from './summaries.js';
+
+/**
+ * Mapea filtros de UI (camelCase) al query snake_case de la API.
+ * @param {Object} [filters={}]
+ * @return {Object}
+ */
+function normalizeAuthorizationFilters(filters = {}) {
+  return {
+    start_date: filters.startDate,
+    end_date: filters.endDate,
+    sector_id: filters.sectorId,
+    meal_type_id: filters.mealTypeId,
+    menu_type_id: filters.menuTypeId,
+    condition: filters.condition,
+    status: filters.status,
+    agrupamiento: filters.agrupamiento,
+    page: filters.page,
+    per_page: filters.perPage,
+  };
+}
 
 /**
  * Lista pedidos pendientes o autorizados con filtros multicriterio y paginación.
@@ -20,18 +40,7 @@ import { downloadSummaryCsv } from './summaries.js';
  * @return {Promise<{data: Array, pagination: Object}>}
  */
 export async function listAuthorizations(filters = {}) {
-  const params = {
-    start_date: filters.startDate || filters.start_date,
-    end_date: filters.endDate || filters.end_date,
-    sector_id: filters.sectorId || filters.sector_id,
-    meal_type_id: filters.mealTypeId || filters.meal_type_id,
-    menu_type_id: filters.menuTypeId || filters.menu_type_id,
-    condition: filters.condition,
-    status: filters.status,
-    page: filters.page,
-    per_page: filters.perPage || filters.per_page,
-  };
-
+  const params = normalizeAuthorizationFilters(filters);
   return await apiRequest(`/api/authorizations${buildQueryString(params)}`);
 }
 
@@ -44,11 +53,12 @@ export async function listAuthorizations(filters = {}) {
  * @param {number} [options.sectorId] - Opcional para filtrar por sector.
  * @return {Promise<{data: Array<{date: string, total_orders: number, pending_count: number}>}>}
  */
-export async function getAuthorizationDates({ startDate, endDate, sectorId } = {}) {
+export async function getAuthorizationDates(options = {}) {
+  const { start_date, end_date, sector_id } = normalizeAuthorizationFilters(options);
   const params = {
-    start_date: startDate,
-    end_date: endDate,
-    sector_id: sectorId,
+    start_date,
+    end_date,
+    sector_id,
   };
 
   return await apiRequest(`/api/authorization-dates${buildQueryString(params)}`);
@@ -72,9 +82,9 @@ export async function getAuthorizationDetail(requestId) {
  * Soporta control de concurrencia optimista vía `updated_at`.
  * @param {number|string} requestId - ID del pedido.
  * @param {Object} payload
- * @param {Array<{request_detail_id: number, is_authorized?: boolean, status?: string}>} payload.authorizations - Lista de decisiones.
- * @param {string} [payload.updatedAt] - Marca de tiempo ISO del pedido para detectar conflictos (409).
- * @return {Promise<Object>} Pedido actualizado y totales consolidados.
+ * @param {Array<{request_detail_id: number, is_authorized?: boolean, status?: string}>} payload.authorizations
+ * @param {string} [payload.updatedAt] - ISO del pedido (optimistic lock → 409).
+ * @return {Promise<Object>}
  */
 export async function authorizeOrder(requestId, { authorizations, updatedAt } = {}) {
   if (!requestId) {
@@ -84,11 +94,10 @@ export async function authorizeOrder(requestId, { authorizations, updatedAt } = 
     throw new Error('Debe proporcionar al menos una vianda a autorizar.');
   }
 
-  // Normalizar payload compatible con OrderAuthorizationDTO
   const body = {
     authorizations: authorizations.map((item) => ({
-      request_detail_id: item.request_detail_id || item.requestDetailId || item.id,
-      is_authorized: item.is_authorized ?? item.isAuthorized,
+      request_detail_id: item.request_detail_id,
+      is_authorized: item.is_authorized,
       status: item.status,
     })),
     updated_at: updatedAt || null,
@@ -146,83 +155,19 @@ export async function generateResidentLunches({ startDate, endDate, excludedPers
   });
 }
 
-function buildCsvExportQuery({
-  startDate,
-  endDate,
-  sectorId,
-  mealTypeId,
-  menuTypeId,
-  condition,
-  status,
-  agrupamiento,
-} = {}) {
-  if (!startDate || !endDate) {
-    throw new Error('El rango de fechas es obligatorio para exportar.');
-  }
-
-  return buildQueryString({
-    formato: 'csv',
-    start_date: startDate,
-    end_date: endDate,
-    sector_id: sectorId,
-    meal_type_id: mealTypeId,
-    menu_type_id: menuTypeId,
-    condition,
-    status,
-    agrupamiento,
-  });
-}
-
 /**
- * Descarga el archivo CSV de comidas autorizadas para el rango seleccionado.
+ * Descarga el CSV de resumen de autorizaciones (GET /api/summaries/authorizations).
  * @param {Object} filters
- * @param {string} filters.startDate - Requerido YYYY-MM-DD.
- * @param {string} filters.endDate - Requerido YYYY-MM-DD.
- * @param {number} [filters.sectorId] - Opcional.
- * @param {number} [filters.mealTypeId] - Opcional.
- * @param {string} [filters.filename='comidas-autorizadas.csv']
- * @return {Promise<void>}
- */
-export async function downloadAuthorizedMealsCsv({
-  filename = 'comidas-autorizadas.csv',
-  ...filters
-} = {}) {
-  await apiDownload(`/api/authorized-meals${buildCsvExportQuery(filters)}`, filename);
-}
-
-/**
- * Descarga el archivo CSV de resumen con totales por sector, detallando viandas por comida y tipo de menú.
- * Consume GET /api/summaries/authorizations?formato=csv.
- * @param {Object} filters
- * @param {string} filters.startDate - Requerido YYYY-MM-DD.
- * @param {string} filters.endDate - Requerido YYYY-MM-DD.
- * @param {number} [filters.sectorId] - Opcional.
  * @param {string} [filters.filename='resumen-totales-autorizaciones.csv']
  * @return {Promise<void>}
  */
 export async function downloadAuthorizationsSummaryCsv({
   filename = 'resumen-totales-autorizaciones.csv',
-  startDate,
-  endDate,
-  sectorId,
-  mealTypeId,
-  menuTypeId,
-  condition,
-  status,
-  agrupamiento,
+  ...filters
 } = {}) {
-  return downloadSummaryCsv(
-    'authorizations',
-    {
-      start_date: startDate,
-      end_date: endDate,
-      sector_id: sectorId,
-      meal_type_id: mealTypeId,
-      menu_type_id: menuTypeId,
-      condition,
-      status,
-      agrupamiento,
-    },
-    filename,
-  );
+  const params = normalizeAuthorizationFilters(filters);
+  delete params.page;
+  delete params.per_page;
+
+  return downloadSummaryCsv('authorizations', params, filename);
 }

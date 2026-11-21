@@ -1,6 +1,7 @@
 // Parámetros de GET /api/configuration. No pide token.
 // orderCutoff, mealHours e itemsPerPage se publican para las pantallas.
-// Si todavía no hay respuesta, orderCutoff usa DEFAULT_ORDER_CUTOFF (cutoff.js).
+// Si todavía no hay respuesta, orderCutoff usa DEFAULT_ORDER_CUTOFF (cutoff.js)
+// y mealHours es [] hasta que cargue meal_hours.
 
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
@@ -23,10 +24,7 @@ export const useConfigurationStore = defineStore('configuration', () => {
 
   const mealHours = computed(() => {
     const hours = configuration.value?.meal_hours;
-    if (!Array.isArray(hours) || hours.length === 0) {
-      return null;
-    }
-    return hours;
+    return Array.isArray(hours) ? hours : [];
   });
 
   const itemsPerPage = computed(() => {

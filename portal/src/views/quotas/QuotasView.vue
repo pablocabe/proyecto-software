@@ -1,12 +1,12 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
 import { listQuotas, createQuota, updateQuota, deleteQuota } from '../../services/quotas.js';
 import { readPaginated } from '../../services/pagination.js';
 import { listSectors } from '../../services/sectors.js';
 import { useFeedbackStore } from '../../stores/feedback.js';
 import { useConfigurationStore } from '../../stores/configuration.js';
 import { isRetryableApiError, messageForApiError } from '../../utils/httpErrors.js';
-import { resolveMealHours } from '../../utils/mealHours.js';
 import LoadingBlock from '../../components/layout/LoadingBlock.vue';
 import EmptyState from '../../components/layout/EmptyState.vue';
 import AppPagination from '../../components/ui/AppPagination.vue';
@@ -17,6 +17,7 @@ import QuotaFormModal from '../../components/quotas/QuotaFormModal.vue';
 
 const feedback = useFeedbackStore();
 const configStore = useConfigurationStore();
+const { mealHours } = storeToRefs(configStore);
 
 const isLoading = ref(false);
 const loadError = ref('');
@@ -34,8 +35,6 @@ const page = ref(1);
 const totalPages = ref(1);
 const totalRecords = ref(0);
 
-// Misma fuente que pedidos/kiosco: meal_hours de GET /api/configuration.
-const mealHours = computed(() => resolveMealHours(configStore.mealHours));
 const mealNames = computed(() =>
   Object.fromEntries(mealHours.value.map((meal) => [meal.id, meal.name])),
 );

@@ -1,21 +1,7 @@
 <script setup>
-import { computed } from 'vue';
 import { Line } from 'vue-chartjs';
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-} from 'chart.js';
 import { formatPeriodKey } from '../../../utils/dates.js';
-
-import { useTheme } from '../../../composables/useTheme.js';
-import { chartColors, reportChartOptions } from '../../../utils/chartTheme.js';
-
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
+import { useReportChart } from '../../../composables/useReportChart.js';
 
 const props = defineProps({
   groups: {
@@ -29,12 +15,8 @@ const props = defineProps({
   },
 });
 
-const { theme } = useTheme();
-
-const chartData = computed(() => {
-  theme.value;
-  const { accent } = chartColors();
-  return {
+const { chartData, chartOptions } = useReportChart(
+  ({ accent }) => ({
     labels: props.groups.map((group) => formatPeriodKey(group.key, props.grouping)),
     datasets: [
       {
@@ -47,13 +29,9 @@ const chartData = computed(() => {
         pointHoverRadius: 8,
       },
     ],
-  };
-});
-
-const chartOptions = computed(() => {
-  theme.value;
-  return reportChartOptions({ rotateX: true });
-});
+  }),
+  { rotateX: true },
+);
 </script>
 
 <template>

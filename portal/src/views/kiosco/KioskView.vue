@@ -53,7 +53,7 @@ function mealStatus(vianda) {
 }
 
 const reviewCards = computed(() => {
-  const hours = configStore.mealHours || [];
+  const hours = configStore.mealHours;
   const viandas = currentPerson.value?.lista_viandas || [];
 
   if (hours.length === 0) {

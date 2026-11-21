@@ -1,7 +1,7 @@
 # Documentación del Proyecto — Hospital "Sor María Ludovica"
 ## Sistema de Gestión del Servicio de Alimentación y Dietética (Etapa 1)
 
-Bienvenido al centro de documentación técnica y funcional del proyecto. Este repositorio contiene las especificaciones, decisiones de arquitectura, estándares de desarrollo y herramientas de prueba para la **Etapa 1** (Aplicación Privada en Flask + Jinja, Modelo de Datos Relacional y API REST).
+Bienvenido al centro de documentación técnica y funcional del proyecto. Este repositorio contiene las especificaciones, decisiones de arquitectura, estándares de desarrollo y herramientas de prueba de la **Etapa 1** (aplicación privada en Flask + Jinja, modelo relacional y API REST) y el contrato de las ampliaciones de la **Etapa 2**.
 
 ---
 
@@ -12,6 +12,7 @@ A continuación se presenta el catálogo completo de documentos disponibles en e
 | Documento | Enfoque Principal | Audiencia Objetivo | Temas Clave |
 |---|---|---|---|
 | **[`ENUNCIADO.md`](./ENUNCIADO.md)** | Especificación Oficial | Todos / Docentes | Requisitos funcionales, roles, permisos (`modulo_accion`), endpoints exigidos (§9) y criterios de evaluación. |
+| **[`AMPLIACIONES_API_ETAPA2.md`](./AMPLIACIONES_API_ETAPA2.md)** | Contrato de la API — Etapa 2 | Desarrolladores / Portal | Endpoints nuevos y cambios sobre la Etapa 1: entrada, salida, reglas y errores reales (`google`, `configuration`, `health`, pedidos, autorizaciones, cupos, entregas, resúmenes y CSV). |
 | **[`RULES.md`](./RULES.md)** | Estándares del Equipo | Desarrolladores | Stack (Python 3.14.4, Poetry 2.4.1), Git/GitLab, Conventional Commits, capas MVC, imports en cabecera y cruce entre dominios. |
 | **[`DOMAIN.md`](./DOMAIN.md)** | Vocabulario de Negocio | Todos | Lenguaje ubicuo: sectores, personal, turnos de comida, cupos, solicitudes, autorizaciones, entregas y trazabilidad. |
 | **[`EXCEPCIONES_Y_MANEJO_DE_ERRORES.md`](./EXCEPCIONES_Y_MANEJO_DE_ERRORES.md)** | Arquitectura de Errores | Desarrolladores | Jerarquía de excepciones (`src/core/exceptions/`), SRP, manejadores centralizados (`src/web/handlers/error.py`), discriminación JSON/HTML y mapeo HTTP. |
@@ -20,9 +21,9 @@ A continuación se presenta el catálogo completo de documentos disponibles en e
 | **[`LAYOUT.md`](./LAYOUT.md)** | Diseño UI Privada | Desarrolladores Web | Cáscara Jinja (`layout.html`), herencia de bloques (`title`, `content`), navbar responsive, mensajes flash Bootstrap y modo oscuro. |
 | **[`UTILS.md`](./UTILS.md)** | Utilidades Transversales | Desarrolladores | Hash y verificación de credenciales con salt (Argon2id/bcrypt) y adaptador puro de fechas ISO (`YYYY-MM-DD`). |
 | **[`ZONA_HORARIA.md`](./ZONA_HORARIA.md)** | Manejo Temporal | Desarrolladores | Almacenamiento riguroso en UTC (`timestamptz` / JWT) y conversión a hora de Argentina (`America/Argentina/Buenos_Aires`) únicamente en vistas. |
-| **[`JWT.md`](./JWT.md)** | Access token de la API | Vencimiento de 8 horas y revocación con `users.token_version`. |
-| **[`hospital-viandas-seed.postman_collection.json`](./hospital-viandas-seed.postman_collection.json)** | Pruebas de API | QA / Desarrolladores | Colección Postman v2.1.0 con 54 peticiones agrupadas en 9 carpetas, con captura automática de Bearer JWT y variables de entorno. |
-| **[`personal_ejemplo.csv`](./personal_ejemplo.csv)** | Fixtures de Prueba | QA / Desarrolladores | Archivo modelo delimitado por comas para pruebas de carga masiva de personal por sector. |
+| **[`JWT.md`](./JWT.md)** | Access token de la API | Desarrolladores | Vencimiento de 8 horas y revocación con `users.token_version`. |
+| **[`hospital-viandas-seed.postman_collection.json`](./hospital-viandas-seed.postman_collection.json)** | Pruebas de API | Desarrolladores | Colección Postman v2.1.0 con 54 peticiones agrupadas en 9 carpetas, con captura automática de Bearer JWT y variables de entorno. |
+| **[`personal_ejemplo.csv`](./personal_ejemplo.csv)** | Fixtures de Prueba | Desarrolladores | Archivo modelo delimitado por comas para pruebas de carga masiva de personal por sector. |
 
 ---
 
@@ -30,6 +31,7 @@ A continuación se presenta el catálogo completo de documentos disponibles en e
 
 ### 1. Especificación y Negocio
 - **[ENUNCIADO.md](./ENUNCIADO.md)**: El pliego de requisitos de la cátedra de Proyecto de Software 2026. Detalla los 4 roles del sistema (*Administrador*, *Jefe de Servicio*, *Servicio de Alimentación*, *Sector Comedor*), las pantallas de la app privada y los contratos de la API REST.
+- **[AMPLIACIONES_API_ETAPA2.md](./AMPLIACIONES_API_ETAPA2.md)**: Contrato de lo implementado en la Etapa 2. Ficha por endpoint (tipo, permiso, entrada, salida, reglas y errores) para login con Google, configuración pública, health, pedidos, autorizaciones, cupos, entregas, resúmenes y CSV.
 - **[DOMAIN.md](./DOMAIN.md)**: Glosario unificado. Si dos desarrolladores dudan de qué significa "vianda regular", "excepción", "bloqueo" o "cupo semanal", la definición oficial vive en este archivo.
 
 ### 2. Estándares, Git y Convenciones

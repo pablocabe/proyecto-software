@@ -58,6 +58,16 @@ export function getTodayApiDate(now = new Date()) {
 }
 
 /**
+ * Determina si una fecha YYYY-MM-DD es estrictamente anterior a hoy en Argentina.
+ * @param {string|null|undefined} dateStr
+ * @return {boolean}
+ */
+export function isPastDate(dateStr) {
+  if (!dateStr) return false;
+  return String(dateStr).slice(0, 10) < getTodayApiDate();
+}
+
+/**
  * Convierte YYYY-MM-DD a dd/mm/aaaa. No interpreta la cadena como instante.
  */
 export function toDisplayDate(apiDateStr) {
@@ -77,7 +87,7 @@ export function toDisplayDate(apiDateStr) {
  * @param {string} key
  * @param {'dia'|'semana'|'mes'|null} [grouping]
  */
-export function toDisplayPeriod(key, grouping = null) {
+export function formatPeriodKey(key, grouping = null) {
   if (!key) return '';
   const value = String(key);
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -93,6 +103,8 @@ export function toDisplayPeriod(key, grouping = null) {
   }
   return value;
 }
+
+export const toDisplayPeriod = formatPeriodKey;
 
 /**
  * Suma días a una fecha YYYY-MM-DD, en el calendario, sin zona horaria.
@@ -153,4 +165,53 @@ export function toDisplayDateTime(isoStr) {
   return `${pad(parts.day)}/${pad(parts.month)}/${parts.year} ${pad(parts.hour)}:${pad(parts.minute)}`;
 }
 
-export const formatPeriodKey = toDisplayPeriod;
+/**
+ * Calcula la fecha máxima permitida para un período a partir de una fecha de inicio.
+ * - semanal: 7 días corridos inclusive (startDate + 6 días).
+ * - mensual: último día del mes calendario de startDate.
+ * - diaria: el mismo día.
+ *
+ * @param {'diaria'|'semanal'|'mensual'|string} periodicity
+ * @param {string} startDateStr YYYY-MM-DD
+ * @returns {string|undefined} YYYY-MM-DD
+ */
+export function getMaxEndDateForPeriod(periodicity, startDateStr) {
+  if (!startDateStr) return undefined;
+  if (periodicity === 'semanal' || periodicity === 'semana') {
+    return addDays(startDateStr, 6);
+  }
+  if (periodicity === 'mensual' || periodicity === 'mes') {
+    const [y, m] = String(startDateStr).split('-').map(Number);
+    const lastDay = new Date(y, m, 0).getDate();
+    return ymd(y, m, lastDay);
+  }
+  if (periodicity === 'diaria' || periodicity === 'dia') {
+    return startDateStr;
+  }
+  return undefined;
+}
+
+/**
+ * Valida si un rango de fechas encaja con la periodicidad declarada
+ * (equivalente en el cliente de period_range_is_valid de dates.py).
+ *
+ * @param {'diaria'|'semanal'|'mensual'|string} periodicity
+ * @param {string} startDateStr YYYY-MM-DD
+ * @param {string} endDateStr YYYY-MM-DD
+ * @returns {boolean}
+ */
+export function isPeriodRangeValid(periodicity, startDateStr, endDateStr) {
+  if (!startDateStr || !endDateStr || startDateStr > endDateStr) return false;
+  if (periodicity === 'diaria') {
+    return startDateStr === endDateStr;
+  }
+  if (periodicity === 'semanal') {
+    return endDateStr <= addDays(startDateStr, 6);
+  }
+  if (periodicity === 'mensual') {
+    const [y1, m1] = String(startDateStr).split('-').slice(0, 2);
+    const [y2, m2] = String(endDateStr).split('-').slice(0, 2);
+    return y1 === y2 && m1 === m2;
+  }
+  return false;
+}

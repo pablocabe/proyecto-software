@@ -14,7 +14,7 @@ class Authorization(BaseModel):
     id: Mapped[int] = mapped_column(primary_key=True)
     # unique=True garantiza la relación 1 a 1 con la solicitud
     request_detail_id: Mapped[int] = mapped_column(
-        ForeignKey("request_details.id"), unique=True
+        ForeignKey("request_details.id", ondelete="CASCADE"), unique=True
     )  # idSolicitud
     status: Mapped[str] = mapped_column(String(50))  # Estado: Autorizada/Rechazada
     previous_status: Mapped[str | None] = mapped_column(String(50), nullable=True, default=None)
