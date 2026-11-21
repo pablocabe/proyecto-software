@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import bootstrap from 'bootstrap/dist/js/bootstrap.bundle.min.js';
+import { Offcanvas } from 'bootstrap';
 
 import { roleAllowed } from '../../utils/roles.js';
 import { useSessionStore } from '../../stores/session';
@@ -10,14 +10,18 @@ const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
 
-router.afterEach(() => {
+function closeMobileSidebar() {
   const el = document.getElementById('sidebarMenu');
   if (el) {
-    const instance = bootstrap?.Offcanvas?.getInstance(el);
+    const instance = Offcanvas?.getInstance(el) || window?.bootstrap?.Offcanvas?.getInstance(el);
     if (instance) {
       instance.hide();
     }
   }
+}
+
+router.afterEach(() => {
+  closeMobileSidebar();
 });
 
 const visibleItems = computed(() => {
@@ -60,8 +64,7 @@ const visibleItems = computed(() => {
               class="nav-link"
               active-class="active"
               :aria-current="route.name === item.name ? 'page' : undefined"
-              data-bs-dismiss="offcanvas"
-              data-bs-target="#sidebarMenu"
+              @click="closeMobileSidebar"
             >
               {{ item.label }}
             </RouterLink>
