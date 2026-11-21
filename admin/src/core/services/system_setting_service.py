@@ -91,9 +91,7 @@ class SystemSettingService:
         return {
             "items_per_page": settings.items_per_page,
             "is_maintenance": settings.is_maintenance,
-            "maintenance_message": SystemSettingService._resolved_maintenance_message(
-                settings
-            ),
+            "maintenance_message": SystemSettingService._resolved_maintenance_message(settings),
             "order_cutoff": format_clock(settings.order_cutoff),
             "meal_hours": meal_hours,
         }
